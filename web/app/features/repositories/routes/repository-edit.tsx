@@ -4,7 +4,6 @@ import {
   Code,
   Group,
   NativeSelect,
-  Paper,
   SimpleGrid,
   Stack,
   Text,
@@ -104,114 +103,103 @@ export default function EditRepository({ actionData, loaderData }: Route.Compone
         title={`Edit ${repository.name}`}
       />
 
-      <Paper maw={900} p="lg" withBorder>
-        <Form method="post">
-          <Stack gap="lg">
-            <Text c="dimmed" size="sm">
-              Credential fields contain configured logical names only. Secret values are never
-              entered or stored here.
+      <Stack gap="lg" maw={900} renderRoot={(props) => <Form {...props} method="post" />}>
+        {actionData?.error ? (
+          <Alert
+            color="red"
+            title={actionData.intent === "test" ? "Connection test failed" : "Update failed"}
+          >
+            {actionData.error}
+          </Alert>
+        ) : null}
+        {actionData?.test ? (
+          <Alert
+            color={actionData.test.status === "succeeded" ? "green" : "red"}
+            title={
+              actionData.test.status === "succeeded" ? "Connection succeeded" : "Connection failed"
+            }
+          >
+            {actionData.test.status === "succeeded"
+              ? actionData.test.commitSha
+                ? `The tracked branch is reachable at ${actionData.test.commitSha.slice(0, 12)}.`
+                : "The tracked branch is reachable."
+              : actionData.test.diagnostic}
+          </Alert>
+        ) : null}
+
+        <input name="cloneUrl" type="hidden" value={repository.cloneUrl} />
+        <input name="branch" type="hidden" value={repository.branch} />
+        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+          <Stack gap={2}>
+            <Text c="dimmed" size="xs">
+              Clone URL
             </Text>
-
-            {actionData?.error ? (
-              <Alert
-                color="red"
-                title={actionData.intent === "test" ? "Connection test failed" : "Update failed"}
-              >
-                {actionData.error}
-              </Alert>
-            ) : null}
-            {actionData?.test ? (
-              <Alert
-                color={actionData.test.status === "succeeded" ? "green" : "red"}
-                title={
-                  actionData.test.status === "succeeded"
-                    ? "Connection succeeded"
-                    : "Connection failed"
-                }
-              >
-                {actionData.test.status === "succeeded"
-                  ? actionData.test.commitSha
-                    ? `The tracked branch is reachable at ${actionData.test.commitSha.slice(0, 12)}.`
-                    : "The tracked branch is reachable."
-                  : actionData.test.diagnostic}
-              </Alert>
-            ) : null}
-
-            <input name="cloneUrl" type="hidden" value={repository.cloneUrl} />
-            <input name="branch" type="hidden" value={repository.branch} />
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <Stack gap={2}>
-                <Text c="dimmed" size="xs">
-                  Clone URL
-                </Text>
-                <Code>{repository.cloneUrl}</Code>
-              </Stack>
-              <Stack gap={2}>
-                <Text c="dimmed" size="xs">
-                  Tracked branch
-                </Text>
-                <Code>{repository.branch}</Code>
-              </Stack>
-            </SimpleGrid>
-
-            <NativeSelect
-              data={[
-                { label: "Observed branch heads", value: "observedHeads" },
-                { label: "Disabled", value: "disabled" },
-                { label: "Complete tracked branch history", value: "trackedBranchHistory" },
-              ]}
-              defaultValue={repository.commitIndexing}
-              description="Exact SHAs used by Runs and catalogs are retained in every mode."
-              label="Commit indexing"
-              name="commitIndexing"
-            />
-
-            <TextInput
-              defaultValue={repository.commitUrlTemplate}
-              description="Optional for self-hosted or nonstandard Git providers; include one {sha} placeholder"
-              label="Commit URL template"
-              maxLength={2048}
-              name="commitUrlTemplate"
-              placeholder="https://git.example.com/team/repository/-/commit/{sha}"
-            />
-
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
-              <TextInput
-                defaultValue={repository.refreshCredentialName}
-                description="Server-side credential used by refresh and connection tests"
-                label="Refresh credential name"
-                maxLength={63}
-                name="refreshCredentialName"
-                pattern="[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
-              />
-              <TextInput
-                defaultValue={repository.checkoutCredentialName}
-                description="Logical credential resolved inside execution clusters"
-                label="Checkout credential name"
-                maxLength={63}
-                name="checkoutCredentialName"
-                pattern="[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
-              />
-            </SimpleGrid>
-
-            <Group justify="flex-end">
-              <Button
-                formNoValidate
-                loading={testing}
-                name="intent"
-                type="submit"
-                value="test"
-                variant="default"
-              >
-                Test connection
-              </Button>
-              <Button loading={saving} name="intent" type="submit" value="save">
-                Save changes
-              </Button>
-            </Group>
+            <Code>{repository.cloneUrl}</Code>
           </Stack>
-        </Form>
-      </Paper>
+          <Stack gap={2}>
+            <Text c="dimmed" size="xs">
+              Tracked branch
+            </Text>
+            <Code>{repository.branch}</Code>
+          </Stack>
+        </SimpleGrid>
+
+        <NativeSelect
+          data={[
+            { label: "Observed branch heads", value: "observedHeads" },
+            { label: "Disabled", value: "disabled" },
+            { label: "Complete tracked branch history", value: "trackedBranchHistory" },
+          ]}
+          defaultValue={repository.commitIndexing}
+          description="Exact SHAs used by Runs and catalogs are retained in every mode."
+          label="Commit indexing"
+          name="commitIndexing"
+        />
+
+        <TextInput
+          defaultValue={repository.commitUrlTemplate}
+          description="Optional for self-hosted or nonstandard Git providers; include one {sha} placeholder"
+          label="Commit URL template"
+          maxLength={2048}
+          name="commitUrlTemplate"
+          placeholder="https://git.example.com/team/repository/-/commit/{sha}"
+        />
+
+        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+          <TextInput
+            defaultValue={repository.refreshCredentialName}
+            description="Server-side credential used by refresh and connection tests"
+            label="Refresh credential name"
+            maxLength={63}
+            name="refreshCredentialName"
+            pattern="[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+          />
+          <TextInput
+            defaultValue={repository.checkoutCredentialName}
+            description="Logical credential resolved inside execution clusters"
+            label="Checkout credential name"
+            maxLength={63}
+            name="checkoutCredentialName"
+            pattern="[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+          />
+        </SimpleGrid>
+
+        <Group justify="flex-end">
+          <Button
+            formNoValidate
+            loading={testing}
+            name="intent"
+            type="submit"
+            value="test"
+            variant="default"
+          >
+            Test connection
+          </Button>
+          <Button loading={saving} name="intent" type="submit" value="save">
+            Save changes
+          </Button>
+        </Group>
+      </Stack>
     </Stack>
   );
 }

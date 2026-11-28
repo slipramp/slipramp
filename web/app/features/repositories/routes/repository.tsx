@@ -11,12 +11,15 @@ import { Link, Outlet, useFetcher, useLocation } from "react-router";
 
 import { createServerAPIClient } from "~/api/client.server";
 import {
+  getRepositoryCatalog,
   listRepositories,
   listRepositoryRefreshAttempts,
   refreshRepository,
   type Repository,
 } from "~/api/generated";
 import { getProductPrincipal } from "~/features/auth/product-authentication.server";
+import { CommitReference } from "~/features/commits/git-commit";
+import { RelativeTime } from "~/shared/display-values";
 import { PageBackLink } from "~/shared/page-back-link";
 import { PageHeader, PageHeaderFact, PageHeaderFacts } from "~/shared/page";
 import { formValue, problemDetail } from "~/shared/form-data";
@@ -28,6 +31,7 @@ import type { Route } from "./+types/repository";
 
 export type RepositoryOutletContext = {
   repository: Repository;
+  targetCount: number | undefined;
 };
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -36,10 +40,12 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 export async function loader({ context, params, request }: Route.LoaderArgs) {
   const client = createServerAPIClient(request, context);
-  const [repositoriesResult, principal] = await Promise.all([
+  const [repositoriesResult, catalogResult, principal] = await Promise.all([
     listRepositories({ client, query: { limit: 200 } }),
+    getRepositoryCatalog({ client, path: { repositoryId: params.repositoryId } }),
     getProductPrincipal(context),
   ]);
+  const catalog = catalogResult.data;
   const repository = repositoriesResult.data?.items.find((item) => item.id === params.repositoryId);
   const attemptsResult = repository?.refresh.failureReason
     ? await listRepositoryRefreshAttempts({
@@ -51,6 +57,11 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
 
   return {
     apiAvailable: repositoriesResult.data !== undefined,
+    catalog: catalog && {
+      commit: catalog.commit,
+      createdAt: catalog.createdAt,
+      targetCount: catalog.targets.length,
+    },
     latestRefreshOutcome: attemptsResult?.data?.items[0]?.outcome,
     principal,
     repository,
@@ -113,7 +124,7 @@ export default function RepositoryDetail({ actionData, loaderData }: Route.Compo
     );
   }
 
-  const repository = loaderData.repository;
+  const { catalog, repository } = loaderData;
   const isAdmin = loaderData.principal?.role === "admin";
   const refreshSubmitting = refreshFetcher.state !== "idle";
   const operationData = refreshFetcher.data ?? actionData;
@@ -170,6 +181,16 @@ export default function RepositoryDetail({ actionData, loaderData }: Route.Compo
             <PageHeaderFact label="Branch">
               <Code>{repository.branch}</Code>
             </PageHeaderFact>
+            {catalog ? (
+              <>
+                <PageHeaderFact label="Active commit">
+                  <CommitReference commit={catalog.commit} repositoryId={repository.id} />
+                </PageHeaderFact>
+                <PageHeaderFact label="Accepted">
+                  <RelativeTime value={catalog.createdAt} />
+                </PageHeaderFact>
+              </>
+            ) : null}
           </PageHeaderFacts>
         }
         title={repository.name}
@@ -244,7 +265,7 @@ export default function RepositoryDetail({ actionData, loaderData }: Route.Compo
         </Tabs.List>
 
         <Tabs.Panel pt="lg" value={activeTab}>
-          <Outlet context={{ repository }} />
+          <Outlet context={{ repository, targetCount: catalog?.targetCount }} />
         </Tabs.Panel>
       </Tabs>
     </Stack>

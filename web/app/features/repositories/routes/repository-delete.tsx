@@ -1,4 +1,4 @@
-import { Alert, Button, Paper, Stack, TextInput } from "@mantine/core";
+import { Alert, Button, Stack, TextInput } from "@mantine/core";
 import { IconTrash } from "@tabler/icons-react";
 import { Form, redirect, useNavigation } from "react-router";
 
@@ -82,39 +82,35 @@ export default function DeleteRepository({ actionData, loaderData }: Route.Compo
         title={`Remove ${repository.name}`}
       />
 
-      <Paper maw={700} p="lg" withBorder>
-        <Form method="post">
-          <Stack gap="lg">
-            <Alert color="red" title="This removes the repository from Slipramp">
-              Historical Runs and durable references are retained. Removing a Target or repository
-              never destroys infrastructure.
-            </Alert>
+      <Stack gap="lg" maw={700} renderRoot={(props) => <Form {...props} method="post" />}>
+        <Alert color="red" title="This removes the repository from Slipramp">
+          Historical Runs and durable references are retained. Removing a Target or repository never
+          destroys infrastructure.
+        </Alert>
 
-            {actionData?.error ? (
-              <Alert color="red" title="Repository not removed">
-                {actionData.error}
-              </Alert>
-            ) : null}
+        {actionData?.error ? (
+          <Alert color="red" title="Repository not removed">
+            {actionData.error}
+          </Alert>
+        ) : null}
 
-            <TextInput
-              autoComplete="off"
-              description={`Type ${repository.name} to confirm.`}
-              label="Repository name"
-              name="confirmation"
-              required
-            />
+        <TextInput
+          autoComplete="off"
+          description={`Type ${repository.name} to confirm.`}
+          label="Repository name"
+          name="confirmation"
+          required
+        />
 
-            <Button
-              color="red"
-              leftSection={<IconTrash size={17} />}
-              loading={navigation.state === "submitting"}
-              type="submit"
-            >
-              Remove repository
-            </Button>
-          </Stack>
-        </Form>
-      </Paper>
+        <Button
+          color="red"
+          leftSection={<IconTrash size={17} />}
+          loading={navigation.state === "submitting"}
+          type="submit"
+        >
+          Remove repository
+        </Button>
+      </Stack>
     </Stack>
   );
 }
