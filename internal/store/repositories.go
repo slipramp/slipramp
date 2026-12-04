@@ -204,7 +204,13 @@ func (d *Database) UpdateRepository(
 }
 
 func (d *Database) RemoveRepository(ctx context.Context, repositoryID uuid.UUID, removedAt time.Time) error {
-	rowsAffected, err := d.queries.RemoveRepository(
+	tx, err := d.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin repository removal: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	queries := d.queries.WithTx(tx)
+	rowsAffected, err := queries.RemoveRepository(
 		ctx,
 		storedb.RemoveRepositoryParams{
 			RemovedAt: pgtype.Timestamptz{
@@ -225,7 +231,10 @@ func (d *Database) RemoveRepository(ctx context.Context, repositoryID uuid.UUID,
 		return repository.ErrNotFound
 	}
 
-	return nil
+	if err := queries.RemoveRepositoryTargetOutputs(ctx, databaseUUID(repositoryID)); err != nil {
+		return fmt.Errorf("remove published Target outputs: %w", err)
+	}
+	return tx.Commit(ctx)
 }
 
 func repositoryFromCreateRow(row storedb.CreateRepositoryRow) repository.Repository {

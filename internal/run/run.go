@@ -77,7 +77,7 @@ var (
 	ErrPlacementNotFound   = errors.New("run placement not found")
 	ErrRunNotFound         = errors.New("run not found")
 	ErrRunNotFinished      = errors.New("run is not finished")
-	ErrLatestRerunInputs   = errors.New("latest rerun does not support artifact inputs")
+	ErrLatestRerunInputs   = errors.New("latest rerun does not support explicitly selected artifact inputs")
 	ErrRerunInputsMissing  = errors.New("rerun artifact inputs are no longer available")
 	ErrRunFinished         = errors.New("run already finished")
 	ErrNoRunAssignment     = errors.New("no run assignment available")
@@ -307,6 +307,7 @@ type Snapshot struct {
 }
 
 type ArtifactInput struct {
+	Description              string    `json:"description,omitempty"`
 	ArtifactID               uuid.UUID `json:"artifactId"`
 	ProducerRunID            uuid.UUID `json:"producerRunId"`
 	Name                     string    `json:"name"`

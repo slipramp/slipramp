@@ -8,7 +8,7 @@ import type { ArtifactConsumerSelection } from "./action-run";
 
 export function RerunMenuItems({ action, run }: Readonly<{ action?: string; run: Run }>) {
   const [rerunKey] = useState(() => crypto.getRandomValues(new Uint32Array(4)).join("-"));
-  const hasArtifactInputs = Object.keys(run.inputs).length > 0;
+  const hasExplicitInputs = Object.values(run.inputs).some((input) => !input.targetOutput);
   return (
     <>
       <Form action={action} method="post">
@@ -22,11 +22,11 @@ export function RerunMenuItems({ action, run }: Readonly<{ action?: string; run:
         <input name="intent" type="hidden" value="rerun-latest" />
         <input name="idempotencyKey" type="hidden" value={`${rerunKey}:latest`} />
         <Menu.Item
-          disabled={hasArtifactInputs}
+          disabled={hasExplicitInputs}
           leftSection={<IconPlayerPlay aria-hidden size={16} />}
           title={
-            hasArtifactInputs
-              ? "Runs with artifact inputs stay pinned to the producing revision."
+            hasExplicitInputs
+              ? "Runs with explicitly selected artifacts stay pinned to the producing revision."
               : "Resolve this target, action, and its parameters from the latest catalog revision."
           }
           type="submit"

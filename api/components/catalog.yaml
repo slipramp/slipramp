@@ -59,7 +59,7 @@ CatalogExplanation:
   properties:
     schemaVersion:
       type: integer
-      const: 2
+      const: 3
     validationLevel:
       type: string
       enum:
@@ -543,9 +543,12 @@ ArtifactConsumerExplanation:
   additionalProperties: false
   required:
     - action
+    - target
     - mountPath
     - compatibility
   properties:
+    target:
+      type: string
     action:
       type: string
     mountPath:
@@ -1349,15 +1352,35 @@ ArtifactDeclaration:
       minLength: 1
     sensitive:
       type: boolean
+    publish:
+      type: boolean
+      description: Publish this Artifact on successful Run completion.
+
+TargetOutputReference:
+  type: object
+  additionalProperties: false
+  required: [target, action, name]
+  properties:
+    target:
+      $ref: ./runs.yaml#/CatalogName
+    action:
+      $ref: ./runs.yaml#/CatalogName
+    name:
+      $ref: ./runs.yaml#/CatalogName
 
 ArtifactInput:
   type: object
+  description: Select exactly one explicit Artifact or published Target output.
+  additionalProperties: false
+  minProperties: 2
+  maxProperties: 2
   required:
-    - artifact
     - mountPath
   properties:
     artifact:
       $ref: "#/ArtifactInputSource"
+    targetOutput:
+      $ref: "#/TargetOutputReference"
     mountPath:
       type: string
       minLength: 1

@@ -26,8 +26,12 @@ func (s *Service) RerunRun(ctx context.Context, request RerunRequest) (Run, erro
 	if original.Phase != PhaseFinished {
 		return Run{}, ErrRunNotFinished
 	}
-	if request.Mode == RerunModeLatest && len(original.Snapshot.Inputs) > 0 {
-		return Run{}, ErrLatestRerunInputs
+	if request.Mode == RerunModeLatest {
+		for name := range original.Snapshot.Inputs {
+			if original.Snapshot.Action.Inputs[name].TargetOutput == nil {
+				return Run{}, ErrLatestRerunInputs
+			}
+		}
 	}
 
 	provenance := &rerunProvenance{runID: original.ID, mode: request.Mode}

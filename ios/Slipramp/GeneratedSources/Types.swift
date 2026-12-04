@@ -48,7 +48,7 @@ internal protocol APIProtocol: Sendable {
     func listRuns(_ input: Operations.ListRuns.Input) async throws -> Operations.ListRuns.Output
     /// Create an action run
     ///
-    /// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+    /// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
     ///
     /// - Remark: HTTP `POST /api/v1/runs`.
     /// - Remark: Generated from `#/paths//api/v1/runs/post(createRun)`.
@@ -67,7 +67,7 @@ internal protocol APIProtocol: Sendable {
     func cancelRun(_ input: Operations.CancelRun.Input) async throws -> Operations.CancelRun.Output
     /// Rerun a finished Run
     ///
-    /// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+    /// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
     ///
     /// - Remark: HTTP `POST /api/v1/runs/{runId}/rerun`.
     /// - Remark: Generated from `#/paths//api/v1/runs/{runId}/rerun/post(rerunRun)`.
@@ -187,7 +187,7 @@ extension APIProtocol {
     }
     /// Create an action run
     ///
-    /// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+    /// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
     ///
     /// - Remark: HTTP `POST /api/v1/runs`.
     /// - Remark: Generated from `#/paths//api/v1/runs/post(createRun)`.
@@ -230,7 +230,7 @@ extension APIProtocol {
     }
     /// Rerun a finished Run
     ///
-    /// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+    /// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
     ///
     /// - Remark: HTTP `POST /api/v1/runs/{runId}/rerun`.
     /// - Remark: Generated from `#/paths//api/v1/runs/{runId}/rerun/post(rerunRun)`.
@@ -1630,7 +1630,7 @@ internal enum Components {
             ///
             /// - Remark: Generated from `#/components/schemas/RunCreate/parameters`.
             internal var parameters: Components.Schemas.RunCreate.ParametersPayload?
-            /// Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision.
+            /// Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision. Published Target outputs bind automatically and must be omitted here.
             ///
             /// - Remark: Generated from `#/components/schemas/RunCreate/inputs`.
             internal struct InputsPayload: Codable, Hashable, Sendable {
@@ -1650,7 +1650,7 @@ internal enum Components {
                     try encoder.encodeAdditionalProperties(additionalProperties)
                 }
             }
-            /// Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision.
+            /// Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision. Published Target outputs bind automatically and must be omitted here.
             ///
             /// - Remark: Generated from `#/components/schemas/RunCreate/inputs`.
             internal var inputs: Components.Schemas.RunCreate.InputsPayload?
@@ -1660,7 +1660,7 @@ internal enum Components {
             ///   - targetId: Durable Target containing the Action.
             ///   - action:
             ///   - parameters: Values for parameters declared by the selected action.
-            ///   - inputs: Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision.
+            ///   - inputs: Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision. Published Target outputs bind automatically and must be omitted here.
             internal init(
                 targetId: Swift.String,
                 action: Components.Schemas.CatalogName,
@@ -1681,14 +1681,14 @@ internal enum Components {
         }
         /// - Remark: Generated from `#/components/schemas/RunRerun`.
         internal struct RunRerun: Codable, Hashable, Sendable {
-            /// Exact reuses the original Run's frozen commit, catalog, parameters, artifact inputs, and execution configuration. Latest resolves the original target, action, and parameters against the active catalog and current placement configuration.
+            /// Exact reuses the original Run's frozen commit, catalog, parameters, artifact inputs, and execution configuration. Latest resolves the original target, action, and parameters against the active catalog and current placement configuration and current published Target outputs.
             ///
             /// - Remark: Generated from `#/components/schemas/RunRerun/mode`.
             internal var mode: Components.Schemas.RunRerunMode
             /// Creates a new `RunRerun`.
             ///
             /// - Parameters:
-            ///   - mode: Exact reuses the original Run's frozen commit, catalog, parameters, artifact inputs, and execution configuration. Latest resolves the original target, action, and parameters against the active catalog and current placement configuration.
+            ///   - mode: Exact reuses the original Run's frozen commit, catalog, parameters, artifact inputs, and execution configuration. Latest resolves the original target, action, and parameters against the active catalog and current placement configuration and current published Target outputs.
             internal init(mode: Components.Schemas.RunRerunMode) {
                 self.mode = mode
             }
@@ -3801,6 +3801,10 @@ internal enum Components {
             internal var mediaType: Swift.String?
             /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration/sensitive`.
             internal var sensitive: Swift.Bool?
+            /// Publish this Artifact on successful Run completion.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration/publish`.
+            internal var publish: Swift.Bool?
             /// Creates a new `ArtifactDeclaration`.
             ///
             /// - Parameters:
@@ -3808,22 +3812,26 @@ internal enum Components {
             ///   - path:
             ///   - mediaType:
             ///   - sensitive:
+            ///   - publish: Publish this Artifact on successful Run completion.
             internal init(
                 description: Swift.String? = nil,
                 path: Swift.String,
                 mediaType: Swift.String? = nil,
-                sensitive: Swift.Bool? = nil
+                sensitive: Swift.Bool? = nil,
+                publish: Swift.Bool? = nil
             ) {
                 self.description = description
                 self.path = path
                 self.mediaType = mediaType
                 self.sensitive = sensitive
+                self.publish = publish
             }
             internal enum CodingKeys: String, CodingKey {
                 case description
                 case path
                 case mediaType
                 case sensitive
+                case publish
             }
         }
         /// - Remark: Generated from `#/components/schemas/PlanPhase`.
@@ -4064,27 +4072,106 @@ internal enum Components {
                 case compatibility
             }
         }
+        /// - Remark: Generated from `#/components/schemas/CatalogName`.
+        internal typealias CatalogName = Swift.String
+        /// - Remark: Generated from `#/components/schemas/TargetOutputReference`.
+        internal struct TargetOutputReference: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TargetOutputReference/target`.
+            internal var target: Components.Schemas.CatalogName
+            /// - Remark: Generated from `#/components/schemas/TargetOutputReference/action`.
+            internal var action: Components.Schemas.CatalogName
+            /// - Remark: Generated from `#/components/schemas/TargetOutputReference/name`.
+            internal var name: Components.Schemas.CatalogName
+            /// Creates a new `TargetOutputReference`.
+            ///
+            /// - Parameters:
+            ///   - target:
+            ///   - action:
+            ///   - name:
+            internal init(
+                target: Components.Schemas.CatalogName,
+                action: Components.Schemas.CatalogName,
+                name: Components.Schemas.CatalogName
+            ) {
+                self.target = target
+                self.action = action
+                self.name = name
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case target
+                case action
+                case name
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.target = try container.decode(
+                    Components.Schemas.CatalogName.self,
+                    forKey: .target
+                )
+                self.action = try container.decode(
+                    Components.Schemas.CatalogName.self,
+                    forKey: .action
+                )
+                self.name = try container.decode(
+                    Components.Schemas.CatalogName.self,
+                    forKey: .name
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "target",
+                    "action",
+                    "name"
+                ])
+            }
+        }
+        /// Select exactly one explicit Artifact or published Target output.
+        ///
         /// - Remark: Generated from `#/components/schemas/ArtifactInput`.
         internal struct ArtifactInput: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ArtifactInput/artifact`.
-            internal var artifact: Components.Schemas.ArtifactInputSource
+            internal var artifact: Components.Schemas.ArtifactInputSource?
+            /// - Remark: Generated from `#/components/schemas/ArtifactInput/targetOutput`.
+            internal var targetOutput: Components.Schemas.TargetOutputReference?
             /// - Remark: Generated from `#/components/schemas/ArtifactInput/mountPath`.
             internal var mountPath: Swift.String
             /// Creates a new `ArtifactInput`.
             ///
             /// - Parameters:
             ///   - artifact:
+            ///   - targetOutput:
             ///   - mountPath:
             internal init(
-                artifact: Components.Schemas.ArtifactInputSource,
+                artifact: Components.Schemas.ArtifactInputSource? = nil,
+                targetOutput: Components.Schemas.TargetOutputReference? = nil,
                 mountPath: Swift.String
             ) {
                 self.artifact = artifact
+                self.targetOutput = targetOutput
                 self.mountPath = mountPath
             }
             internal enum CodingKeys: String, CodingKey {
                 case artifact
+                case targetOutput
                 case mountPath
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.artifact = try container.decodeIfPresent(
+                    Components.Schemas.ArtifactInputSource.self,
+                    forKey: .artifact
+                )
+                self.targetOutput = try container.decodeIfPresent(
+                    Components.Schemas.TargetOutputReference.self,
+                    forKey: .targetOutput
+                )
+                self.mountPath = try container.decode(
+                    Swift.String.self,
+                    forKey: .mountPath
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "artifact",
+                    "targetOutput",
+                    "mountPath"
+                ])
             }
         }
         /// Starts the Action for changes matching the Target watch patterns. By default the trigger delivers once per accepted head.
@@ -4314,8 +4401,6 @@ internal enum Components {
                 ])
             }
         }
-        /// - Remark: Generated from `#/components/schemas/CatalogName`.
-        internal typealias CatalogName = Swift.String
         /// - Remark: Generated from `#/components/schemas/Action`.
         internal struct Action: Codable, Hashable, Sendable {
             /// Operator-facing display title. The action map key remains its stable identity.
@@ -5612,6 +5697,8 @@ internal enum Components {
         internal struct RunArtifactInput: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/RunArtifactInput/artifactId`.
             internal var artifactId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RunArtifactInput/targetOutput`.
+            internal var targetOutput: Components.Schemas.TargetOutputReference?
             /// - Remark: Generated from `#/components/schemas/RunArtifactInput/producerRunId`.
             internal var producerRunId: Swift.String
             /// - Remark: Generated from `#/components/schemas/RunArtifactInput/name`.
@@ -5644,6 +5731,7 @@ internal enum Components {
             ///
             /// - Parameters:
             ///   - artifactId:
+            ///   - targetOutput:
             ///   - producerRunId:
             ///   - name:
             ///   - description: Frozen description of the producer's artifact declaration.
@@ -5656,6 +5744,7 @@ internal enum Components {
             ///   - catalogRevisionId:
             internal init(
                 artifactId: Swift.String,
+                targetOutput: Components.Schemas.TargetOutputReference? = nil,
                 producerRunId: Swift.String,
                 name: Components.Schemas.CatalogName,
                 description: Swift.String? = nil,
@@ -5668,6 +5757,7 @@ internal enum Components {
                 catalogRevisionId: Swift.String
             ) {
                 self.artifactId = artifactId
+                self.targetOutput = targetOutput
                 self.producerRunId = producerRunId
                 self.name = name
                 self.description = description
@@ -5681,6 +5771,7 @@ internal enum Components {
             }
             internal enum CodingKeys: String, CodingKey {
                 case artifactId
+                case targetOutput
                 case producerRunId
                 case name
                 case description
@@ -9051,7 +9142,7 @@ internal enum Operations {
     }
     /// Create an action run
     ///
-    /// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+    /// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
     ///
     /// - Remark: HTTP `POST /api/v1/runs`.
     /// - Remark: Generated from `#/paths//api/v1/runs/post(createRun)`.
@@ -10402,7 +10493,7 @@ internal enum Operations {
     }
     /// Rerun a finished Run
     ///
-    /// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+    /// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
     ///
     /// - Remark: HTTP `POST /api/v1/runs/{runId}/rerun`.
     /// - Remark: Generated from `#/paths//api/v1/runs/{runId}/rerun/post(rerunRun)`.

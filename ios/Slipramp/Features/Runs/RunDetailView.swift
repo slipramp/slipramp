@@ -327,13 +327,13 @@ struct RunDetailView: View {
                         Label(RunRerunMode.latest.displayLabel, systemImage: "play.fill")
                             .labelStyle(.titleAndIcon)
                     }
-                    .disabled(!run.inputs.additionalProperties.isEmpty)
+                    .disabled(run.inputs.additionalProperties.values.contains { $0.targetOutput == nil })
                 } label: {
                     actionLabel("Run again", systemImage: "arrow.clockwise")
                 }
                 .disabled(model.isMutating)
 
-                if !run.inputs.additionalProperties.isEmpty {
+                if run.inputs.additionalProperties.values.contains(where: { $0.targetOutput == nil }) {
                     Text("Runs with artifact inputs stay pinned to the producing revision.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -549,6 +549,15 @@ struct RunDetailView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(name)
+                                if input.sensitive {
+                                    Label("Sensitive", systemImage: "lock.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(SliprampTone.warning.color)
+                                }
+                                if let ref = input.targetOutput {
+                                    Text("\(ref.target)/\(ref.action)/\(ref.name)")
+                                        .font(.caption)
+                                }
                                 Text("\(input.name) from Run \(input.producerRunId.prefix(8))")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)

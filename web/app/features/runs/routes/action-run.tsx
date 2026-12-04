@@ -109,7 +109,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
     return { error: "This action is no longer available.", values: {} };
   }
 
-  if (Object.keys(actionDefinition.inputs ?? {}).length > 0) {
+  if (Object.values(actionDefinition.inputs ?? {}).some((input) => input.artifact)) {
     return {
       error:
         "This action requires artifact inputs and must be started from a compatible producing Run.",
@@ -250,7 +250,7 @@ export default function ActionRun({ actionData, loaderData, params }: Route.Comp
             actionDefinition={actionDefinition}
             error={actionData?.error}
             submittedValues={actionData?.values}
-            inputs={loaderData.explanation.inputs}
+            inputs={loaderData.explanation.inputs.filter(({ input }) => input.value.artifact)}
             targetURL={targetURL}
           />
           <ActionContext explanation={loaderData.explanation} />
@@ -782,8 +782,14 @@ function ArtifactOutputs({ outputs }: Readonly<{ outputs: OutputExplanation[] }>
                         {output.consumers.length > 0 ? (
                           <Stack gap={2}>
                             {output.consumers.map((consumer) => (
-                              <Text key={`${consumer.action}:${consumer.mountPath}`} size="sm">
-                                <Code>{consumer.action}</Code> → {consumer.mountPath}
+                              <Text
+                                key={`${consumer.target}:${consumer.action}:${consumer.mountPath}`}
+                                size="sm"
+                              >
+                                <Code>
+                                  {consumer.target}/{consumer.action}
+                                </Code>{" "}
+                                → {consumer.mountPath}
                               </Text>
                             ))}
                           </Stack>
@@ -831,7 +837,14 @@ function ArtifactInputs({ inputs }: Readonly<{ inputs: InputExplanation[] }>) {
                     <Table.Tr key={item.name}>
                       <Table.Td>
                         <Stack gap={2}>
-                          <Code>{item.name}</Code>
+                          <Group gap="xs" wrap="wrap">
+                            <Code>{item.name}</Code>
+                            {item.producer.value.sensitive ? (
+                              <Badge color="orange" size="xs" variant="light">
+                                Declared sensitive
+                              </Badge>
+                            ) : null}
+                          </Group>
                           <SourceLabel value={item.input} />
                           <Text
                             c={item.producer.value.description ? undefined : "dimmed"}
@@ -844,7 +857,15 @@ function ArtifactInputs({ inputs }: Readonly<{ inputs: InputExplanation[] }>) {
                       <Table.Td>
                         <Stack gap="sm">
                           <ArtifactTableField label="Action">
-                            <Code>{input.artifact.fromAction}</Code>
+                            <Code>
+                              {input.targetOutput
+                                ? [
+                                    input.targetOutput.target,
+                                    input.targetOutput.action,
+                                    input.targetOutput.name,
+                                  ].join("/")
+                                : input.artifact?.fromAction}
+                            </Code>
                           </ArtifactTableField>
                           <ArtifactTableField label="Path">
                             <Code style={{ whiteSpace: "nowrap" }}>{item.producer.value.path}</Code>

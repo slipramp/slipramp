@@ -1192,6 +1192,7 @@ type recordingArtifactService struct {
 	failErr          error
 	storageUsage     artifact.StorageUsage
 	storageErr       error
+	content          artifact.Content
 	report           artifact.ReportContent
 	reportErr        error
 	reportCalls      int
@@ -1364,8 +1365,11 @@ func (r *recordingArtifactService) GetStorageUsage(context.Context) (artifact.St
 	return r.storageUsage, r.storageErr
 }
 
-func (*recordingArtifactService) OpenArtifact(context.Context, uuid.UUID) (artifact.Content, error) {
-	return artifact.Content{}, artifact.ErrNotFound
+func (r *recordingArtifactService) OpenArtifact(_ context.Context, id uuid.UUID) (artifact.Content, error) {
+	if r.content.Body == nil || r.content.Artifact.ID != id {
+		return artifact.Content{}, artifact.ErrNotFound
+	}
+	return r.content, nil
 }
 
 func (r *recordingArtifactService) OpenReport(context.Context, uuid.UUID) (artifact.ReportContent, error) {

@@ -20,6 +20,10 @@ test("canonicalTargetDefinition orders authored fields and omits Server state", 
             },
           ],
           inputs: {
+            identity: {
+              mountPath: "/inputs/user-arn",
+              targetOutput: { name: "user-arn", action: "apply", target: "iam" },
+            },
             plan: {
               mountPath: "/plans",
               artifact: { compatibility: "exact-catalog-revision", fromAction: "preview" },
@@ -101,6 +105,12 @@ test("canonicalTargetDefinition orders authored fields and omits Server state", 
     "name",
     "schedule",
     "parameters",
+  ]);
+
+  assert.deepEqual(Object.keys(canonical.spec.actions.plan.inputs.identity.targetOutput), [
+    "target",
+    "action",
+    "name",
   ]);
 
   const rendered = renderYamlDefinition(canonical);

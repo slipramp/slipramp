@@ -540,7 +540,7 @@ func addPreviewAndApply(input *catalog.Catalog) {
 		Command: []string{"terraform", "apply", "/slipramp/inputs/plan.tfplan"},
 		Inputs: map[string]catalog.Input{
 			"plan": {
-				Artifact: catalog.ArtifactReference{
+				Artifact: &catalog.ArtifactReference{
 					FromAction: "preview",
 				},
 				MountPath: "/slipramp/inputs/plan.tfplan",

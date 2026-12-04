@@ -295,6 +295,9 @@
                             "additionalProperties": {
                               "type": "object",
                               "properties": {
+                                "publish": {
+                                  "type": "boolean"
+                                },
                                 "description": {
                                   "type": "string"
                                 },
@@ -462,6 +465,9 @@
                     "additionalProperties": {
                       "type": "object",
                       "properties": {
+                        "publish": {
+                          "type": "boolean"
+                        },
                         "description": {
                           "type": "string",
                           "description": "Operator-facing description of the artifact contents.",
@@ -504,15 +510,46 @@
                           ],
                           "additionalProperties": false
                         },
+                        "targetOutput": {
+                          "type": "object",
+                          "properties": {
+                            "target": {
+                              "type": "string"
+                            },
+                            "action": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "target",
+                            "action",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
                         "mountPath": {
                           "type": "string"
                         }
                       },
                       "required": [
-                        "artifact",
                         "mountPath"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "oneOf": [
+                        {
+                          "required": [
+                            "artifact"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "targetOutput"
+                          ]
+                        }
+                      ]
                     }
                   },
                   "triggers": {

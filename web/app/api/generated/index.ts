@@ -860,6 +860,7 @@ export type {
   SuccessfulRenderAcknowledgement,
   Target,
   TargetDefinition,
+  TargetOutputReference,
   TargetReconciliationStatus,
   TargetSearchResult,
   TargetSpec,

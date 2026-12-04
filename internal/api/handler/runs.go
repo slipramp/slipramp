@@ -132,7 +132,7 @@ func (h *Handler) RerunRun(
 		case errors.Is(err, run.ErrLatestRerunInputs):
 			problem := NewProblem(
 				http.StatusConflict,
-				"A Run with artifact inputs cannot be run against the latest revision.",
+				"A Run with explicitly selected artifact inputs cannot be run against the latest revision.",
 			)
 
 			return api.RerunRun409ApplicationProblemPlusJSONResponse(problem), nil
@@ -645,12 +645,12 @@ func runArtifactConsumers(record run.Run) map[string][]api.RunArtifactConsumer {
 	}
 	for _, actionName := range slices.Sorted(maps.Keys(snapshot.Target.Spec.Actions)) {
 		action := snapshot.Target.Spec.Actions[actionName]
-		if len(action.Inputs) != 1 || hasRequiredParameters(action) {
+		if catalog.ExplicitInputCount(action.Inputs) != 1 || hasRequiredParameters(action) {
 			continue
 		}
 
 		for inputName, input := range action.Inputs {
-			if input.Artifact.FromAction != snapshot.Action.Name {
+			if input.Artifact == nil || input.Artifact.FromAction != snapshot.Action.Name {
 				continue
 			}
 			if _, declared := snapshot.Action.OutputArtifacts()[inputName]; !declared {
@@ -685,13 +685,15 @@ func runInputResponse(
 	values := snapshot.Inputs
 	result := make(map[string]api.RunArtifactInput, len(values))
 	for name, value := range values {
-		description := ""
+		description := value.Description
 		declaration := snapshot.Action.Inputs[name]
-		if producer, found := snapshot.Target.Spec.Actions[declaration.Artifact.FromAction]; found {
+		if description == "" && declaration.Artifact != nil {
+			producer := snapshot.Target.Spec.Actions[declaration.Artifact.FromAction]
 			description = producer.OutputArtifacts()[name].Description
 		}
 		result[name] = api.RunArtifactInput{
 			ArtifactID:        value.ArtifactID,
+			TargetOutput:      catalogTargetOutputResponse(declaration.TargetOutput),
 			ProducerRunID:     value.ProducerRunID,
 			Name:              api.CatalogName(value.Name),
 			Description:       optionalString(description),

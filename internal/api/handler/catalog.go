@@ -643,6 +643,7 @@ func catalogArtifactsResponse(artifacts map[string]catalog.Artifact) *map[string
 			Path:        artifact.Path,
 			MediaType:   optionalString(artifact.MediaType),
 			Sensitive:   optionalBool(artifact.Sensitive),
+			Publish:     optionalBool(artifact.Publish),
 		}
 	}
 
@@ -656,16 +657,22 @@ func catalogInputsResponse(inputs map[string]catalog.Input) *map[string]api.Arti
 
 	result := make(map[string]api.ArtifactInput, len(inputs))
 	for name, input := range inputs {
-		result[name] = api.ArtifactInput{
-			Artifact: api.ArtifactInputSource{
-				FromAction:    input.Artifact.FromAction,
-				Compatibility: optionalCatalogCompatibility(input.Artifact.Compatibility),
-			},
-			MountPath: input.MountPath,
+		value := api.ArtifactInput{MountPath: input.MountPath}
+		if ref := input.Artifact; ref != nil {
+			value.Artifact = &api.ArtifactInputSource{FromAction: ref.FromAction, Compatibility: optionalCatalogCompatibility(ref.Compatibility)}
 		}
+		value.TargetOutput = catalogTargetOutputResponse(input.TargetOutput)
+		result[name] = value
 	}
 
 	return &result
+}
+
+func catalogTargetOutputResponse(ref *catalog.TargetOutputReference) *api.TargetOutputReference {
+	if ref == nil {
+		return nil
+	}
+	return &api.TargetOutputReference{Target: ref.Target, Action: ref.Action, Name: ref.Name}
 }
 
 func catalogMetadataResponse(metadata catalog.Metadata) api.ResourceMetadata {

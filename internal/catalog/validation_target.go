@@ -592,7 +592,8 @@ func validateTriggers(target Target, actionName string, action Action) []validat
 				),
 			})
 		}
-		if variantCount > 0 && len(action.Inputs) > 0 {
+		hasUnsupportedInputs := ExplicitInputCount(action.Inputs) > 0 || (trigger.PullRequest != nil && len(action.Inputs) > 0)
+		if variantCount > 0 && hasUnsupportedInputs {
 			findings = append(findings, validationFinding{
 				fieldPath: basePath,
 				code:      "catalog.trigger.artifact-inputs-unsupported",
@@ -702,7 +703,20 @@ func validateInputReferences(input Catalog, target Target) Diagnostics {
 		action := target.Spec.Actions[actionName]
 		for _, inputName := range slices.Sorted(maps.Keys(action.Inputs)) {
 			item := action.Inputs[inputName]
-			fieldPath := "spec.actions." + actionName + ".inputs." + inputName + ".artifact.fromAction"
+			base := "spec.actions." + actionName + ".inputs." + inputName
+			if ref := item.TargetOutput; ref != nil {
+				producer, _ := input.targetNamed(ref.Target)
+				output := producer.Spec.Actions[ref.Action].OutputArtifacts()[ref.Name]
+				if !output.Publish {
+					diagnostics = append(diagnostics, errorDiagnostic(input, TargetKind, target.Metadata.Name, target.Source,
+						base+".targetOutput", "catalog.input.output-not-published",
+						fmt.Errorf("input %q references undeclared publication %s/%s/%s", inputName, ref.Target, ref.Action, ref.Name)))
+				}
+			}
+			if item.Artifact == nil {
+				continue
+			}
+			fieldPath := base + ".artifact.fromAction"
 			if kubevalidate.DNSLabel("source action", item.Artifact.FromAction) != nil {
 				continue
 			}

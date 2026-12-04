@@ -146,7 +146,11 @@ func (d *Database) ListRuns(ctx context.Context, filter run.RunListFilter) (run.
 }
 
 func (d *Database) GetArtifactInputCandidate(ctx context.Context, artifactID uuid.UUID) (run.ArtifactInput, error) {
-	row, err := d.queries.GetArtifactInputCandidate(ctx, databaseUUID(artifactID))
+	return artifactInputCandidate(ctx, d.queries, artifactID)
+}
+
+func artifactInputCandidate(ctx context.Context, queries *storedb.Queries, artifactID uuid.UUID) (run.ArtifactInput, error) {
+	row, err := queries.GetArtifactInputCandidate(ctx, databaseUUID(artifactID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return run.ArtifactInput{}, run.ErrArtifactNotFound
 	}
@@ -158,6 +162,7 @@ func (d *Database) GetArtifactInputCandidate(ctx context.Context, artifactID uui
 	}
 
 	return run.ArtifactInput{
+		Description:              row.Description,
 		ArtifactID:               uuid.UUID(row.ArtifactID.Bytes),
 		ProducerRunID:            uuid.UUID(row.ProducerRunID.Bytes),
 		Name:                     row.Name,
@@ -220,11 +225,6 @@ func (d *Database) CreateRun(
 		return run.Run{}, fmt.Errorf("marshal run parameters: %w", err)
 	}
 
-	snapshot, err := json.Marshal(record.Snapshot)
-	if err != nil {
-		return run.Run{}, fmt.Errorf("marshal run snapshot: %w", err)
-	}
-
 	createdByPrincipalID, createdBySnapshot, err := actorDatabaseFields(record.CreatedBy)
 	if err != nil {
 		return run.Run{}, fmt.Errorf("encode Run creator: %w", err)
@@ -266,6 +266,15 @@ func (d *Database) CreateRun(
 			return run.Run{}, run.ErrGitRunSuperseded
 		}
 	}
+	if err := bindPublishedOutputs(ctx, queries, &record); err != nil {
+		return run.Run{}, err
+	}
+
+	snapshot, err := json.Marshal(record.Snapshot)
+	if err != nil {
+		return run.Run{}, fmt.Errorf("marshal run snapshot: %w", err)
+	}
+
 	kind := run.ExecutionCommand
 	if record.Snapshot.Action.Phases != nil {
 		kind = run.ExecutionPlan

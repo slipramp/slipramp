@@ -295,7 +295,7 @@ FROM artifacts
 WHERE artifacts.id = $3
   AND artifacts.state = 'sealed'
   AND artifacts.retention_state = 'retained'
-FOR UPDATE OF artifacts
+FOR SHARE OF artifacts
 `
 
 type CreateRunArtifactInputParams struct {
@@ -448,6 +448,8 @@ SELECT
     artifacts.id AS artifact_id,
     artifacts.run_id AS producer_run_id,
     artifacts.name,
+    coalesce(coalesce(runs.snapshot #> '{action,Phases,plan,artifacts}', runs.snapshot #> '{action,Artifacts}')
+        -> artifacts.name ->> 'description', '')::text AS description,
     artifacts.state,
     artifacts.media_type,
     artifacts.size_bytes,
@@ -470,6 +472,7 @@ type GetArtifactInputCandidateRow struct {
 	ArtifactID               pgtype.UUID
 	ProducerRunID            pgtype.UUID
 	Name                     string
+	Description              string
 	State                    string
 	MediaType                string
 	SizeBytes                int64
@@ -492,6 +495,7 @@ func (q *Queries) GetArtifactInputCandidate(ctx context.Context, artifactID pgty
 		&i.ArtifactID,
 		&i.ProducerRunID,
 		&i.Name,
+		&i.Description,
 		&i.State,
 		&i.MediaType,
 		&i.SizeBytes,

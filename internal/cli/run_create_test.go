@@ -20,7 +20,16 @@ func TestRunCreateValidatesAndSubmitsParameters(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch {
 		case request.Method == http.MethodGet && request.URL.Path == "/api/v1/targets/"+testTargetID:
-			writeJSON(t, writer, http.StatusOK, runTargetResponse())
+			target := runTargetResponse()
+			spec := target["definition"].(map[string]any)["spec"].(map[string]any)
+			preview := spec["actions"].(map[string]any)["preview"].(map[string]any)
+			preview["inputs"] = map[string]any{
+				"identity": map[string]any{
+					"targetOutput": map[string]string{"target": "iam", "action": "apply", "name": "user-arn"},
+					"mountPath":    "/slipramp/inputs/user-arn",
+				},
+			}
+			writeJSON(t, writer, http.StatusOK, target)
 		case request.Method == http.MethodPost && request.URL.Path == "/api/v1/runs":
 			if got := request.Header.Get("Idempotency-Key"); got != explicitKey {
 				t.Errorf("Idempotency-Key = %q", got)
@@ -50,6 +59,9 @@ func TestRunCreateValidatesAndSubmitsParameters(t *testing.T) {
 		if !strings.Contains(output, want) {
 			t.Errorf("output missing %q: %q", want, output)
 		}
+	}
+	if inputs := createdBody["inputs"].(map[string]any); len(inputs) != 0 {
+		t.Errorf("client selected published inputs: %#v", inputs)
 	}
 	parameters := createdBody["parameters"].(map[string]any)
 	if parameters["force"] != true || parameters["count"] != 2.5 || parameters["mode"] != "safe" {

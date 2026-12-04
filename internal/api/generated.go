@@ -2663,6 +2663,7 @@ type ArtifactConsumerExplanation struct {
 	Action        string          `json:"action"`
 	Compatibility ExplainedString `json:"compatibility"`
 	MountPath     string          `json:"mountPath"`
+	Target        string          `json:"target"`
 }
 
 // ArtifactDeclaration defines model for ArtifactDeclaration.
@@ -2670,13 +2671,17 @@ type ArtifactDeclaration struct {
 	Description *string `json:"description,omitempty"`
 	MediaType   *string `json:"mediaType,omitempty"`
 	Path        string  `json:"path"`
-	Sensitive   *bool   `json:"sensitive,omitempty"`
+
+	// Publish Publish this Artifact on successful Run completion.
+	Publish   *bool `json:"publish,omitempty"`
+	Sensitive *bool `json:"sensitive,omitempty"`
 }
 
-// ArtifactInput defines model for ArtifactInput.
+// ArtifactInput Select exactly one explicit Artifact or published Target output.
 type ArtifactInput struct {
-	Artifact  ArtifactInputSource `json:"artifact"`
-	MountPath string              `json:"mountPath"`
+	Artifact     *ArtifactInputSource   `json:"artifact,omitempty"`
+	MountPath    string                 `json:"mountPath"`
+	TargetOutput *TargetOutputReference `json:"targetOutput,omitempty"`
 }
 
 // ArtifactInputSource defines model for ArtifactInputSource.
@@ -2990,7 +2995,9 @@ type ExplainedArtifactInput struct {
 	Provenance       []ExplanationOrigin `json:"provenance"`
 	Resolved         bool                `json:"resolved"`
 	UnresolvedReason *string             `json:"unresolvedReason,omitempty"`
-	Value            ArtifactInput       `json:"value"`
+
+	// Value Select exactly one explicit Artifact or published Target output.
+	Value ArtifactInput `json:"value"`
 }
 
 // ExplainedBoolean defines model for ExplainedBoolean.
@@ -5012,6 +5019,7 @@ type RunArtifactInput struct {
 	Sensitive      bool                           `json:"sensitive"`
 	Sha256         string                         `json:"sha256"`
 	SizeBytes      int64                          `json:"sizeBytes"`
+	TargetOutput   *TargetOutputReference         `json:"targetOutput,omitempty"`
 }
 
 // RunArtifactInputRetentionState defines model for RunArtifactInput.RetentionState.
@@ -5111,7 +5119,7 @@ type RunAssignmentTarget struct {
 type RunCreate struct {
 	Action CatalogName `json:"action"`
 
-	// Inputs Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision.
+	// Inputs Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision. Published Target outputs bind automatically and must be omitted here.
 	Inputs *map[string]openapi_types.UUID `json:"inputs,omitempty"`
 
 	// Parameters Values for parameters declared by the selected action.
@@ -5197,7 +5205,7 @@ type RunReportSummary struct {
 
 // RunRerun defines model for RunRerun.
 type RunRerun struct {
-	// Mode Exact reuses the original Run's frozen commit, catalog, parameters, artifact inputs, and execution configuration. Latest resolves the original target, action, and parameters against the active catalog and current placement configuration.
+	// Mode Exact reuses the original Run's frozen commit, catalog, parameters, artifact inputs, and execution configuration. Latest resolves the original target, action, and parameters against the active catalog and current placement configuration and current published Target outputs.
 	Mode RunRerunMode `json:"mode"`
 }
 
@@ -5492,6 +5500,13 @@ type TargetDefinitionAPIVersion string
 
 // TargetDefinitionKind defines model for TargetDefinition.Kind.
 type TargetDefinitionKind string
+
+// TargetOutputReference defines model for TargetOutputReference.
+type TargetOutputReference struct {
+	Action CatalogName `json:"action"`
+	Name   CatalogName `json:"name"`
+	Target CatalogName `json:"target"`
+}
 
 // TargetReconciliationStatus defines model for TargetReconciliationStatus.
 type TargetReconciliationStatus struct {
@@ -7466,7 +7481,7 @@ type ClientInterface interface {
 
 	// CreateRunWithBody Create an action run
 	//
-	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7475,7 +7490,7 @@ type ClientInterface interface {
 
 	// CreateRun Create an action run
 	//
-	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7527,7 +7542,7 @@ type ClientInterface interface {
 
 	// RerunRunWithBody Rerun a finished Run
 	//
-	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7536,7 +7551,7 @@ type ClientInterface interface {
 
 	// RerunRun Rerun a finished Run
 	//
-	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9448,7 +9463,7 @@ func (c *Client) ListRuns(ctx context.Context, params *ListRunsParams, reqEditor
 
 // CreateRunWithBody Create an action run
 //
-// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9467,7 +9482,7 @@ func (c *Client) CreateRunWithBody(ctx context.Context, params *CreateRunParams,
 
 // CreateRun Create an action run
 //
-// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9599,7 +9614,7 @@ func (c *Client) StreamRunLog(ctx context.Context, runID openapi_types.UUID, par
 
 // RerunRunWithBody Rerun a finished Run
 //
-// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9618,7 +9633,7 @@ func (c *Client) RerunRunWithBody(ctx context.Context, runID openapi_types.UUID,
 
 // RerunRun Rerun a finished Run
 //
-// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -16598,7 +16613,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateRunWithBodyWithResponse Create an action run
 	//
-	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16607,7 +16622,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateRunWithResponse Create an action run
 	//
-	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16669,7 +16684,7 @@ type ClientWithResponsesInterface interface {
 
 	// RerunRunWithBodyWithResponse Rerun a finished Run
 	//
-	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16678,7 +16693,7 @@ type ClientWithResponsesInterface interface {
 
 	// RerunRunWithResponse Rerun a finished Run
 	//
-	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26512,7 +26527,7 @@ func (c *ClientWithResponses) ListRunsWithResponse(ctx context.Context, params *
 
 // CreateRunWithBodyWithResponse Create an action run
 //
-// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26527,7 +26542,7 @@ func (c *ClientWithResponses) CreateRunWithBodyWithResponse(ctx context.Context,
 
 // CreateRunWithResponse Create an action run
 //
-// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26637,7 +26652,7 @@ func (c *ClientWithResponses) StreamRunLogWithResponse(ctx context.Context, runI
 
 // RerunRunWithBodyWithResponse Rerun a finished Run
 //
-// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26652,7 +26667,7 @@ func (c *ClientWithResponses) RerunRunWithBodyWithResponse(ctx context.Context, 
 
 // RerunRunWithResponse Rerun a finished Run
 //
-// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

@@ -54,7 +54,7 @@ function RunCreateDialog({
   const unavailable =
     definition !== undefined &&
     (!definition.record || definition.record.archivedAt || !definition.target || !loadedAction);
-  const inputs = Object.keys(loadedAction?.inputs ?? {});
+  const inputs = Object.values(loadedAction?.inputs ?? {}).filter((input) => input.artifact);
   const submittingMode = creationFetcher.formData?.get("mode");
 
   useEffect(() => {

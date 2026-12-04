@@ -250,6 +250,7 @@ type ParameterArgument struct {
 }
 
 type Artifact struct {
+	Publish     bool   `json:"publish,omitempty" yaml:"publish,omitempty"`
 	Description string `json:"description,omitempty" yaml:"description,omitempty"`
 	Path        string `json:"path"                  yaml:"path"`
 	MediaType   string `json:"mediaType,omitempty"   yaml:"mediaType,omitempty"`
@@ -257,11 +258,37 @@ type Artifact struct {
 }
 
 type Input struct {
-	Artifact  ArtifactReference `json:"artifact"  yaml:"artifact"`
-	MountPath string            `json:"mountPath" yaml:"mountPath"`
+	Artifact     *ArtifactReference     `json:"artifact,omitempty" yaml:"artifact,omitempty"`
+	TargetOutput *TargetOutputReference `json:"targetOutput,omitempty" yaml:"targetOutput,omitempty"`
+	MountPath    string                 `json:"mountPath" yaml:"mountPath"`
 }
 
 type ArtifactReference struct {
 	FromAction    string `json:"fromAction"              yaml:"fromAction"`
 	Compatibility string `json:"compatibility,omitempty" yaml:"compatibility,omitempty"`
+}
+
+type TargetOutputReference struct {
+	Target string `json:"target" yaml:"target"`
+	Action string `json:"action" yaml:"action"`
+	Name   string `json:"name" yaml:"name"`
+}
+
+func ExplicitInputCount(inputs map[string]Input) int {
+	count := 0
+	for _, input := range inputs {
+		if input.TargetOutput == nil {
+			count++
+		}
+	}
+	return count
+}
+
+func (c Catalog) targetNamed(name string) (Target, bool) {
+	for _, target := range c.Targets {
+		if target.Metadata.Name == name {
+			return target, true
+		}
+	}
+	return Target{}, false
 }

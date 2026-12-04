@@ -163,8 +163,9 @@ struct ActionDetailView: View {
             Section("Artifact inputs") {
                 ForEach(inputs.keys.sorted(), id: \.self) { name in
                     if let input = inputs[name] {
-                        let producerName = input.artifact.fromAction
-                        if let producer = target.definition.spec.actions.additionalProperties[producerName] {
+                        if let ref = input.targetOutput {
+                            artifactInputLabel(name: name, producerName: "\(ref.target)/\(ref.action)/\(ref.name)")
+                        } else if let producerName = input.artifact?.fromAction, let producer = target.definition.spec.actions.additionalProperties[producerName] {
                             NavigationLink {
                                 ActionDetailView(
                                     client: client,
@@ -176,7 +177,7 @@ struct ActionDetailView: View {
                             } label: {
                                 artifactInputLabel(name: name, producerName: producerName)
                             }
-                        } else {
+                        } else if let producerName = input.artifact?.fromAction {
                             artifactInputLabel(name: name, producerName: producerName)
                         }
                     }
@@ -191,6 +192,11 @@ struct ActionDetailView: View {
                         VStack(alignment: .leading, spacing: SliprampTheme.Space.xSmall) {
                             Text(name)
                                 .font(.headline)
+                            if output.sensitive == true {
+                                Label("Sensitive", systemImage: "lock.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(SliprampTone.warning.color)
+                            }
                             if let description = output.description {
                                 Text(description)
                                     .font(.subheadline)
@@ -316,7 +322,7 @@ struct ActionDetailView: View {
     }
 
     private var requiresArtifactInputs: Bool {
-        !(action.inputs?.additionalProperties.isEmpty ?? true)
+        action.inputs?.additionalProperties.values.contains { $0.artifact != nil } ?? false
     }
 
     private var canStart: Bool {

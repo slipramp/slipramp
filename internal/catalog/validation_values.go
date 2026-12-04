@@ -225,25 +225,46 @@ func validateInputs(actionName string, inputs map[string]Input) []validationFind
 				err:       err,
 			})
 		}
-		if err := kubevalidate.DNSLabel(subject+" source action", input.Artifact.FromAction); err != nil {
+		if (input.Artifact == nil) == (input.TargetOutput == nil) {
 			findings = append(findings, validationFinding{
-				fieldPath: ".inputs." + name + ".artifact.fromAction",
-				code:      "catalog.input.source-action-invalid",
-				err:       err,
+				fieldPath: ".inputs." + name, code: "catalog.input.source-invalid",
+				err: fmt.Errorf("%s requires exactly one of artifact or targetOutput", subject),
 			})
 		}
-		switch input.Artifact.Compatibility {
-		case "", ArtifactCompatibilityExactCatalogRevision:
-		default:
-			findings = append(findings, validationFinding{
-				fieldPath: ".inputs." + name + ".artifact.compatibility",
-				code:      "catalog.input.compatibility-invalid",
-				err: fmt.Errorf(
-					"%s compatibility must be %q",
-					subject,
-					ArtifactCompatibilityExactCatalogRevision,
-				),
-			})
+		if ref := input.TargetOutput; ref != nil {
+			fields := []struct{ name, value string }{
+				{"target", ref.Target}, {"action", ref.Action}, {"name", ref.Name},
+			}
+			for _, field := range fields {
+				if err := kubevalidate.DNSLabel(subject+" "+field.name, field.value); err != nil {
+					findings = append(findings, validationFinding{
+						fieldPath: ".inputs." + name + ".targetOutput." + field.name,
+						code:      "catalog.input.reference-invalid", err: err,
+					})
+				}
+			}
+		}
+		if input.Artifact != nil {
+			if err := kubevalidate.DNSLabel(subject+" source action", input.Artifact.FromAction); err != nil {
+				findings = append(findings, validationFinding{
+					fieldPath: ".inputs." + name + ".artifact.fromAction",
+					code:      "catalog.input.source-action-invalid",
+					err:       err,
+				})
+			}
+			switch input.Artifact.Compatibility {
+			case "", ArtifactCompatibilityExactCatalogRevision:
+			default:
+				findings = append(findings, validationFinding{
+					fieldPath: ".inputs." + name + ".artifact.compatibility",
+					code:      "catalog.input.compatibility-invalid",
+					err: fmt.Errorf(
+						"%s compatibility must be %q",
+						subject,
+						ArtifactCompatibilityExactCatalogRevision,
+					),
+				})
+			}
 		}
 		if err := validateContainerPath(subject+" mountPath", input.MountPath); err != nil {
 			findings = append(findings, validationFinding{

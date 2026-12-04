@@ -127,9 +127,16 @@ func cloneInputs(input map[string]Input) map[string]Input {
 
 	cloned := make(map[string]Input, len(input))
 	for name, item := range input {
-		if item.Artifact.Compatibility == "" {
-			item.Artifact.Compatibility =
-				ArtifactCompatibilityExactCatalogRevision
+		if item.TargetOutput != nil {
+			ref := *item.TargetOutput
+			item.TargetOutput = &ref
+		}
+		if item.Artifact != nil {
+			ref := *item.Artifact
+			if ref.Compatibility == "" {
+				ref.Compatibility = ArtifactCompatibilityExactCatalogRevision
+			}
+			item.Artifact = &ref
 		}
 		cloned[name] = item
 	}

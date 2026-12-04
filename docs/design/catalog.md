@@ -187,7 +187,7 @@ An Action trigger has a DNS-label name, selects exactly one source variant, and
 may supply static parameters validated by those same parameter rules. A `git`
 trigger reacts to the containing Target's `watch` paths and may opt into Run
 review. A `schedule` trigger supplies a validated five-field UTC cron
-expression. Both variants reject Actions that require Artifact inputs;
+expression. Both variants resolve published Target outputs at Run creation and reject Actions that require explicit Artifact selection;
 scheduled triggers also reject `review` because Run review remains Git-only.
 
 ```yaml

@@ -49,8 +49,9 @@ according to the subject.
 
 `create_run` requires an `idempotencyKey` of at most 128 characters. Generate a
 new key for each logical Run and reuse it only when retrying the identical
-request. For an Action with Artifact inputs, pass `inputs` as an object mapping
-every declared input name to a retained Artifact UUID. Use
+request. For explicitly selected Artifact inputs, pass `inputs` as an object mapping
+each explicit input name to a retained Artifact UUID. Omit published Target
+output bindings. The Server resolves them during creation. Use
 `list_run_artifacts` on a producing Run to resolve those UUIDs. The ordinary Run
 service verifies that each Artifact is sealed, retained, from the same Target,
 produced by the declared Action, and compatible with the exact catalog

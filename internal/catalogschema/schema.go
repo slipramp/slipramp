@@ -130,6 +130,13 @@ func configurePresentationMetadata(resource *jsonschema.Schema) {
 	artifact.Properties["description"].Description = "Operator-facing description of the artifact contents."
 	boundedString(artifact.Properties["description"], catalog.PresentationDescriptionMaxLength)
 
+	input := action.Properties["inputs"].AdditionalProperties
+	input.OneOf = []*jsonschema.Schema{{Required: []string{"artifact"}}, {Required: []string{"targetOutput"}}}
+	for _, key := range []string{"artifact", "targetOutput"} {
+		input.Properties[key].Type = "object"
+		input.Properties[key].Types = nil
+	}
+
 	trigger := action.Properties["triggers"].Items
 	spec := resource.Properties["spec"]
 	spec.Properties["queue"].Enum = []any{catalog.QueueStrictFIFO}

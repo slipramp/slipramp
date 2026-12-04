@@ -83,12 +83,16 @@ func sameOptionalString(left, right *string) bool {
 }
 
 func validateArtifactInputs(action catalog.EffectiveAction, inputs map[string]ArtifactInput) error {
-	if len(inputs) != len(action.Inputs) {
-		return fmt.Errorf("%w: action requires %d explicit input bindings", ErrInvalidInputs, len(action.Inputs))
+	explicit := catalog.ExplicitInputCount(action.Inputs)
+	if len(inputs) != explicit {
+		return fmt.Errorf("%w: action requires %d explicit input bindings", ErrInvalidInputs, explicit)
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(action.Inputs)) {
 		declaration := action.Inputs[name]
+		if declaration.TargetOutput != nil {
+			continue
+		}
 		input, found := inputs[name]
 		if !found {
 			return fmt.Errorf("%w: required input %q was not supplied", ErrInvalidInputs, name)

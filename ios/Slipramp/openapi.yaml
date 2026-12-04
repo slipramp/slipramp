@@ -3248,7 +3248,7 @@ paths:
     post:
       operationId: createRun
       summary: Create an action run
-      description: Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+      description: Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
       security:
         - ProductSession: []
         - ProductBearer: []
@@ -3557,7 +3557,7 @@ paths:
     post:
       operationId: rerunRun
       summary: Rerun a finished Run
-      description: Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+      description: Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
       security:
         - ProductSession: []
         - ProductBearer: []
@@ -7050,7 +7050,7 @@ components:
       properties:
         schemaVersion:
           type: integer
-          const: 2
+          const: 3
         validationLevel:
           type: string
           enum:
@@ -8005,7 +8005,7 @@ components:
           additionalProperties:
             type: string
             format: uuid
-          description: Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision.
+          description: Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision. Published Target outputs bind automatically and must be omitted here.
     RunRerun:
       type: object
       required:
@@ -8013,7 +8013,7 @@ components:
       properties:
         mode:
           $ref: '#/components/schemas/RunRerunMode'
-          description: Exact reuses the original Run's frozen commit, catalog, parameters, artifact inputs, and execution configuration. Latest resolves the original target, action, and parameters against the active catalog and current placement configuration.
+          description: Exact reuses the original Run's frozen commit, catalog, parameters, artifact inputs, and execution configuration. Latest resolves the original target, action, and parameters against the active catalog and current placement configuration and current published Target outputs.
     RunRerunMode:
       type: string
       enum:
@@ -9965,6 +9965,9 @@ components:
           minLength: 1
         sensitive:
           type: boolean
+        publish:
+          type: boolean
+          description: Publish this Artifact on successful Run completion.
     PlanPhase:
       type: object
       required:
@@ -10072,14 +10075,38 @@ components:
             - exact-catalog-revision
           x-enum-varnames:
             - ArtifactCompatibilityExactCatalogRevision
+    CatalogName:
+      type: string
+      minLength: 1
+      maxLength: 63
+      pattern: ^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$
+    TargetOutputReference:
+      type: object
+      additionalProperties: false
+      required:
+        - target
+        - action
+        - name
+      properties:
+        target:
+          $ref: '#/components/schemas/CatalogName'
+        action:
+          $ref: '#/components/schemas/CatalogName'
+        name:
+          $ref: '#/components/schemas/CatalogName'
     ArtifactInput:
       type: object
+      description: Select exactly one explicit Artifact or published Target output.
+      additionalProperties: false
+      minProperties: 2
+      maxProperties: 2
       required:
-        - artifact
         - mountPath
       properties:
         artifact:
           $ref: '#/components/schemas/ArtifactInputSource'
+        targetOutput:
+          $ref: '#/components/schemas/TargetOutputReference'
         mountPath:
           type: string
           minLength: 1
@@ -10141,11 +10168,6 @@ components:
           type: object
           additionalProperties:
             $ref: '#/components/schemas/ParameterValue'
-    CatalogName:
-      type: string
-      minLength: 1
-      maxLength: 63
-      pattern: ^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$
     Action:
       type: object
       required:
@@ -10742,9 +10764,12 @@ components:
       additionalProperties: false
       required:
         - action
+        - target
         - mountPath
         - compatibility
       properties:
+        target:
+          type: string
         action:
           type: string
         mountPath:
@@ -11859,6 +11884,8 @@ components:
         artifactId:
           type: string
           format: uuid
+        targetOutput:
+          $ref: '#/components/schemas/TargetOutputReference'
         producerRunId:
           type: string
           format: uuid

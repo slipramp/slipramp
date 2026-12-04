@@ -103,6 +103,7 @@ type CredentialExplanation struct {
 }
 
 type ArtifactConsumer struct {
+	Target        string                 `json:"target"`
 	Action        string                 `json:"action"`
 	MountPath     string                 `json:"mountPath"`
 	Compatibility ExplainedValue[string] `json:"compatibility"`
@@ -156,14 +157,7 @@ func (r Result) ExplainWithOptions(
 	if r.Diagnostics.HasErrors() {
 		return Explanation{}, fmt.Errorf("catalog is invalid: %s", r.Diagnostics.ErrorSummary())
 	}
-	var target Target
-	found := false
-	for _, candidate := range r.Catalog.Targets {
-		if candidate.Metadata.Name == targetName {
-			target, found = candidate, true
-			break
-		}
-	}
+	target, found := r.Catalog.targetNamed(targetName)
 	if !found {
 		return Explanation{}, fmt.Errorf("unknown Target %q: %w", targetName, ErrTargetNotFound)
 	}
@@ -295,7 +289,7 @@ func (b explanationBuilder) explain(r Result, parameters ResolvedParameters, cfg
 		environment[name] = explained(value, b.runtimeOrigin("environment."+name))
 	}
 	result := Explanation{
-		SchemaVersion:          2,
+		SchemaVersion:          3,
 		Level:                  r.Level,
 		Target:                 explained(b.target.Metadata, b.targetOrigin("metadata")),
 		Action:                 explained(b.action.Name, b.actionOrigin("")),

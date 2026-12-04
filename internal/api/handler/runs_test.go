@@ -117,7 +117,7 @@ func TestRunArtifactLinksUseFrozenDeclarations(t *testing.T) {
 					Intent: "reconcile",
 					Title:  "Apply approved plan",
 					Inputs: map[string]catalog.Input{
-						"plan": {Artifact: catalog.ArtifactReference{FromAction: "produce"}},
+						"plan": {Artifact: &catalog.ArtifactReference{FromAction: "produce"}},
 					},
 				},
 				"apply-with-approval": {
@@ -125,7 +125,7 @@ func TestRunArtifactLinksUseFrozenDeclarations(t *testing.T) {
 						"ticket": {Type: catalog.ParameterTypeString, Required: true},
 					},
 					Inputs: map[string]catalog.Input{
-						"plan": {Artifact: catalog.ArtifactReference{FromAction: "produce"}},
+						"plan": {Artifact: &catalog.ArtifactReference{FromAction: "produce"}},
 					},
 				},
 				"deploy": {
@@ -133,13 +133,13 @@ func TestRunArtifactLinksUseFrozenDeclarations(t *testing.T) {
 						"force": {Type: catalog.ParameterTypeBoolean},
 					},
 					Inputs: map[string]catalog.Input{
-						"plan": {Artifact: catalog.ArtifactReference{FromAction: "produce"}},
+						"plan": {Artifact: &catalog.ArtifactReference{FromAction: "produce"}},
 					},
 				},
 				"combine": {
 					Inputs: map[string]catalog.Input{
-						"plan":  {Artifact: catalog.ArtifactReference{FromAction: "produce"}},
-						"state": {Artifact: catalog.ArtifactReference{FromAction: "inspect"}},
+						"plan":  {Artifact: &catalog.ArtifactReference{FromAction: "produce"}},
+						"state": {Artifact: &catalog.ArtifactReference{FromAction: "inspect"}},
 					},
 				},
 			}}}

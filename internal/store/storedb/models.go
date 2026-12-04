@@ -742,6 +742,13 @@ type Target struct {
 	StrictFifo              bool
 }
 
+type TargetOutput struct {
+	TargetID   pgtype.UUID
+	ActionName string
+	OutputName string
+	ArtifactID pgtype.UUID
+}
+
 type TargetRunOccupant struct {
 	ID         pgtype.UUID
 	TargetID   pgtype.UUID

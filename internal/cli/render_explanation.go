@@ -97,11 +97,17 @@ func renderExplanationText(output io.Writer, explanation catalog.Explanation) er
 		}
 		addExplanationValue(&lines, "  Artifact", item.Artifact)
 		for _, consumer := range item.Consumers {
-			lines = append(lines, fmt.Sprintf("  Consumer Action %s: %s", consumer.Action, consumer.MountPath))
+			lines = append(lines, fmt.Sprintf("  Consumer Action %s: %s", consumer.Target+"/"+consumer.Action, consumer.MountPath))
 			addExplanationValue(&lines, "    Compatibility", consumer.Compatibility)
 		}
 	}
 	for _, item := range explanation.Inputs {
+		if ref := item.Input.Value.TargetOutput; ref != nil {
+			lines = append(lines, fmt.Sprintf("Artifact input %s: published output %s/%s/%s", item.Name, ref.Target, ref.Action, ref.Name))
+			addExplanationValue(&lines, "  Input (bound at Run creation)", item.Input)
+			addExplanationValue(&lines, "  Producer output", item.Producer)
+			continue
+		}
 		lines = append(lines, fmt.Sprintf(
 			"Artifact input %s: producer Action %s", item.Name, item.Input.Value.Artifact.FromAction,
 		))

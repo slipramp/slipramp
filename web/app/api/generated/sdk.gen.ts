@@ -1855,7 +1855,7 @@ export const listRuns = <ThrowOnError extends boolean = false>(
 /**
  * Create an action run
  *
- * Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+ * Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
  */
 export const createRun = <ThrowOnError extends boolean = false>(
   options: Options<CreateRunData, ThrowOnError>,
@@ -1986,7 +1986,7 @@ export const cancelRun = <ThrowOnError extends boolean = false>(
 /**
  * Rerun a finished Run
  *
- * Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+ * Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
  */
 export const rerunRun = <ThrowOnError extends boolean = false>(
   options: Options<RerunRunData, ThrowOnError>,

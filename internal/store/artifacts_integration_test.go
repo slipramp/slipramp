@@ -32,24 +32,7 @@ func TestArtifactTransferIntegration(t *testing.T) {
 	ctx, _, database := openIntegrationDatabase(t)
 	defer database.Close()
 
-	endpoint := os.Getenv("TEST_S3_ENDPOINT")
-	if endpoint == "" {
-		t.Skip("TEST_S3_ENDPOINT is not set")
-	}
-
-	objectConfig := objectstore.DefaultConfig()
-	objectConfig.Endpoint = endpoint
-	objectConfig.Region = os.Getenv("TEST_S3_REGION")
-	objectConfig.Bucket = os.Getenv("TEST_S3_BUCKET")
-	objectConfig.AccessKeyID = os.Getenv("TEST_S3_ACCESS_KEY_ID")
-	objectConfig.SecretAccessKey = os.Getenv("TEST_S3_SECRET_ACCESS_KEY")
-	objects, err := objectstore.New(objectConfig)
-	if err != nil {
-		t.Fatalf("create object store: %v", err)
-	}
-	if err := objects.Check(ctx); err != nil {
-		t.Fatalf("check object store: %v", err)
-	}
+	objects := integrationArtifactObjects(t, ctx)
 
 	createdAt := time.Date(2026, time.October, 17, 12, 0, 0, 0, time.UTC)
 	runID := createArtifactTestRun(t, ctx, database, createdAt)
@@ -1279,4 +1262,28 @@ func testArtifactReport(
 	}
 
 	return metadata
+}
+
+func integrationArtifactObjects(t *testing.T, ctx context.Context) *objectstore.Store {
+	t.Helper()
+	endpoint := os.Getenv("TEST_S3_ENDPOINT")
+	if endpoint == "" {
+		t.Skip("TEST_S3_ENDPOINT is not set")
+	}
+
+	objectConfig := objectstore.DefaultConfig()
+	objectConfig.Endpoint = endpoint
+	objectConfig.Region = os.Getenv("TEST_S3_REGION")
+	objectConfig.Bucket = os.Getenv("TEST_S3_BUCKET")
+	objectConfig.AccessKeyID = os.Getenv("TEST_S3_ACCESS_KEY_ID")
+	objectConfig.SecretAccessKey = os.Getenv("TEST_S3_SECRET_ACCESS_KEY")
+	objects, err := objectstore.New(objectConfig)
+	if err != nil {
+		t.Fatalf("create object store: %v", err)
+	}
+	if err := objects.Check(ctx); err != nil {
+		t.Fatalf("check object store: %v", err)
+	}
+
+	return objects
 }

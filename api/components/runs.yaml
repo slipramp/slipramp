@@ -23,7 +23,7 @@ RunCreate:
       description: >-
         Explicit bindings from declared input names to sealed artifacts. Exact
         catalog compatibility pins the new Run to the producer's commit and
-        catalog revision.
+        catalog revision. Published Target outputs bind automatically and must be omitted here.
 
 RunRerun:
   type: object
@@ -36,7 +36,7 @@ RunRerun:
         Exact reuses the original Run's frozen commit, catalog, parameters,
         artifact inputs, and execution configuration. Latest resolves the
         original target, action, and parameters against the active catalog and
-        current placement configuration.
+        current placement configuration and current published Target outputs.
 
 RunRerunMode:
   type: string
@@ -380,6 +380,8 @@ RunArtifactInput:
     artifactId:
       type: string
       format: uuid
+    targetOutput:
+      $ref: ./catalog.yaml#/TargetOutputReference
     producerRunId:
       type: string
       format: uuid

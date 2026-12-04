@@ -123,6 +123,9 @@ func TestPullRequestPreviewRecoveryIntegration(t *testing.T) {
 	target := refresh.Revision.Catalog.Targets[0]
 	action := target.Spec.Actions["preview"]
 	action.Gates = nil
+	action.Artifacts = map[string]catalog.Artifact{"report": {
+		Path: "/artifacts/plan.json", MediaType: infrastructure.TerraformPlanMediaType, Sensitive: true, Publish: true,
+	}}
 	action.Triggers = []catalog.Trigger{{Name: "preview-on-pr", PullRequest: &catalog.PullRequestTrigger{}}}
 	target.Spec.Actions["preview"] = action
 	if err := db.RecordRepositoryRefresh(ctx, repoID, refresh); err != nil {
@@ -231,6 +234,12 @@ func TestPullRequestPreviewRecoveryIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	reportExecutionOutcome(t, runs, newest, run.OutcomeSucceeded)
+	var unpublished bool
+	err = db.pool.QueryRow(ctx, `SELECT artifact_id IS NULL FROM target_outputs
+		WHERE target_id = $1 AND action_name = 'preview' AND output_name = 'report'`, newest.TargetID).Scan(&unpublished)
+	if err != nil || !unpublished {
+		t.Fatalf("expected the publication to stay empty after an off-branch preview: %v", err)
+	}
 	reconcile(func() bool {
 		return shows("dddddddddddd", "[succeeded]", "1 create, 0 update, 0 replace, 0 delete", newest.ID.String())
 	})

@@ -227,7 +227,7 @@ func TestPortableValidationAggregatesLeafDiagnostics(t *testing.T) {
 	}
 	action.Inputs = map[string]catalog.Input{
 		"plan": {
-			Artifact: catalog.ArtifactReference{
+			Artifact: &catalog.ArtifactReference{
 				FromAction:    "preview",
 				Compatibility: "latest",
 			},

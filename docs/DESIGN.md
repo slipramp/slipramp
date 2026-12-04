@@ -176,8 +176,9 @@ paths affected by an accepted head. See
 ### Run to execution
 
 All Run sources use one creation service that resolves the catalog, validates
-inputs, freezes the execution contract, and creates the Run and its queued
-command execution in one transaction. PostgreSQL schedules eligible work
+inputs, and binds declared published outputs from Targets in the same Repository.
+It freezes the execution contract and creates the Run and its first queued
+execution in one transaction. PostgreSQL schedules eligible work
 under Target, Cluster, and Placement limits. A Controller claims work, creates a
 deterministically named local Job, observes it through completion, streams logs,
 reports terminal facts, and removes the Job only after durable recovery points

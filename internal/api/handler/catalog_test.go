@@ -174,7 +174,7 @@ func TestExplainTargetActionReturnsAuthoritativeExplanation(t *testing.T) {
 	targetID := uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1202")
 	catalogs := &recordingCatalogService{
 		explanation: catalog.Explanation{
-			SchemaVersion: 2,
+			SchemaVersion: 3,
 			Level:         catalog.ValidationLevelDeployment,
 			Intent:        catalog.ExplainedValue[string]{Value: "preview", Resolved: true},
 			Process: catalog.ProcessExplanation{

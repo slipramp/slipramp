@@ -92,7 +92,13 @@ func (d *Database) ApplyRunObservation(ctx context.Context, observation run.Obse
 		return fmt.Errorf("update Run result from execution: %w", err)
 	}
 
-	if !isPlan && succeeded && phaseChanged && current.ActionName == "sync" {
+	completedSuccessfully := !isPlan && succeeded && phaseChanged
+	if completedSuccessfully {
+		if err := queries.PublishRunOutputs(ctx, current.RunID); err != nil {
+			return fmt.Errorf("publish successful Run outputs: %w", err)
+		}
+	}
+	if completedSuccessfully && current.ActionName == "sync" {
 		updated, err := queries.RecordTargetSyncSuccess(
 			ctx,
 			storedb.RecordTargetSyncSuccessParams{

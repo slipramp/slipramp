@@ -5,43 +5,40 @@ import (
 	"slices"
 )
 
-func (b explanationBuilder) inputCompatibility(actionName, inputName string) ExplainedValue[string] {
+func (b explanationBuilder) inputCompatibility(inputName string) ExplainedValue[string] {
+	actionName := b.action.Name
 	input := b.target.Spec.Actions[actionName].Inputs[inputName]
+	if input.TargetOutput != nil {
+		return explained("published-at-run-creation", b.actionOrigin(".inputs."+inputName+".targetOutput"))
+	}
 	if input.Artifact.Compatibility == "" {
 		return explained(ArtifactCompatibilityExactCatalogRevision, systemOrigin("artifact.compatibility"))
 	}
-	origin := b.targetOrigin("spec.actions." + actionName + ".inputs." + inputName + ".artifact.compatibility")
-	origin.Kind = "action-declaration"
-	origin.Name = b.target.Metadata.Name + "/" + actionName
+	origin := b.actionOrigin(".inputs." + inputName + ".artifact.compatibility")
 
 	return explained(input.Artifact.Compatibility, origin)
 }
 
 func (b explanationBuilder) explainArtifacts(result *Explanation) {
-	outputs := b.action.OutputArtifacts()
-	for _, name := range slices.Sorted(maps.Keys(outputs)) {
+	consumers := b.artifactConsumers()
+	for _, name := range slices.Sorted(maps.Keys(b.action.OutputArtifacts())) {
 		output := OutputExplanation{
 			Name: name, ProducerAction: b.action.Name,
 			Artifact:  b.explainedOutput(b.action.Name, name),
-			Consumers: []ArtifactConsumer{},
+			Consumers: append([]ArtifactConsumer{}, consumers[name]...),
 		}
-		for _, actionName := range slices.Sorted(maps.Keys(b.target.Spec.Actions)) {
-			input, found := b.target.Spec.Actions[actionName].Inputs[name]
-			if found && input.Artifact.FromAction == b.action.Name {
-				output.Consumers = append(output.Consumers, ArtifactConsumer{
-					Action: actionName, MountPath: input.MountPath,
-					Compatibility: b.inputCompatibility(actionName, name),
-				})
-			}
-		}
+
 		result.Outputs = append(result.Outputs, output)
 	}
 	for _, name := range slices.Sorted(maps.Keys(b.action.Inputs)) {
 		input := b.action.Inputs[name]
+		targetName, actionName, outputName := input.producer(b.target.Metadata.Name, name)
+		target, _ := b.catalog.targetNamed(targetName)
+		source := explanationBuilder{catalog: b.catalog, target: target}
 		result.Inputs = append(result.Inputs, InputExplanation{
 			Name: name, Input: explained(input, b.actionOrigin(".inputs."+name)),
-			Compatibility: b.inputCompatibility(b.action.Name, name),
-			Producer:      b.explainedOutput(input.Artifact.FromAction, name),
+			Compatibility: b.inputCompatibility(name),
+			Producer:      source.explainedOutput(actionName, outputName),
 		})
 	}
 }
@@ -56,4 +53,38 @@ func (b explanationBuilder) explainedOutput(actionName, name string) ExplainedVa
 	origin.Kind = "action-declaration"
 	origin.Name = b.target.Metadata.Name + "/" + actionName
 	return explained(action.OutputArtifacts()[name], origin)
+}
+
+func (b explanationBuilder) artifactConsumers() map[string][]ArtifactConsumer {
+	consumers := map[string][]ArtifactConsumer{}
+	if len(b.action.OutputArtifacts()) == 0 {
+		return consumers
+	}
+	for _, target := range b.catalog.Targets {
+		for _, actionName := range slices.Sorted(maps.Keys(target.Spec.Actions)) {
+			action := target.Spec.Actions[actionName]
+			for _, inputName := range slices.Sorted(maps.Keys(action.Inputs)) {
+				input := action.Inputs[inputName]
+				producerTarget, producerAction, outputName := input.producer(target.Metadata.Name, inputName)
+				if producerTarget != b.target.Metadata.Name || producerAction != b.action.Name {
+					continue
+				}
+				consumer := explanationBuilder{
+					catalog: b.catalog, target: target, action: EffectiveAction{Name: actionName},
+				}
+				consumers[outputName] = append(consumers[outputName], ArtifactConsumer{
+					Target: target.Metadata.Name, Action: actionName, MountPath: input.MountPath,
+					Compatibility: consumer.inputCompatibility(inputName),
+				})
+			}
+		}
+	}
+	return consumers
+}
+
+func (i Input) producer(targetName, inputName string) (string, string, string) {
+	if ref := i.TargetOutput; ref != nil {
+		return ref.Target, ref.Action, ref.Name
+	}
+	return targetName, i.Artifact.FromAction, inputName
 }

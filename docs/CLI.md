@@ -85,7 +85,7 @@ positional/environment booleans emit `true` or `false`.
 Explanation uses the same exit codes as validation. Unknown Targets/Actions and
 invalid parameter values return `1` with an error on standard error; invalid
 catalogs return `1` with the usual validation diagnostics on standard output.
-Successful JSON explanations include `schemaVersion: 2`, `validationLevel`, and
+Successful JSON explanations include `schemaVersion: 3`, `validationLevel`, and
 effective fields carrying `value`, `resolved`, and `provenance`; unresolved
 fields also carry `unresolvedReason`. Checkout warnings remain in the explanation
 and do not prevent success.
@@ -145,7 +145,8 @@ Server's matching total. `run create` requires an exact Target UUID and Action
 name. Its repeatable
 `--set NAME=VALUE` flags use the same typed parsing, required-field, enum, and
 normalization rules as catalog explanation and Server Run creation. Repeatable
-`--input NAME=ARTIFACT_UUID` flags select exact retained Artifact inputs; the
+`--input NAME=ARTIFACT_UUID` flags select explicit Artifact inputs. Published
+Target outputs are bound automatically. For explicit selections, the
 Server verifies compatibility and pins the Run to their producing commit and
 catalog revision. Because that historical revision's parameter declarations are
 not exposed to the CLI, `--input` cannot be combined with `--set`. This supports

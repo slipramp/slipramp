@@ -45,7 +45,7 @@ type createRunInput struct {
 	TargetID       string            `json:"targetId" jsonschema:"Durable Target UUID."`
 	Action         string            `json:"action" jsonschema:"Action name declared on the Target."`
 	Parameters     map[string]any    `json:"parameters,omitempty" jsonschema:"Values for parameters declared by the selected Action."`
-	Inputs         map[string]string `json:"inputs,omitempty" jsonschema:"Explicit bindings from declared input names to retained Artifact UUIDs. Bind every input reported by explain_target_action."`
+	Inputs         map[string]string `json:"inputs,omitempty" jsonschema:"Explicit bindings from declared input names to retained Artifact UUIDs. Bind each explicit artifact input. Omit targetOutput inputs, which the Server resolves."`
 	IdempotencyKey string            `json:"idempotencyKey" jsonschema:"Unique key for this logical Run request, up to 128 characters. Reuse only when retrying the identical request."`
 }
 

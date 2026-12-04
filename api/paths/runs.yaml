@@ -155,7 +155,7 @@ runs:
     summary: Create an action run
     description: >-
       Resolves an action against the repository's active catalog revision, or
-      the producing revision when explicit artifact inputs are selected, and
+      the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and
       persists an immutable queued Run. The Run remains pinned to the resolved
       catalog revision and Git commit even if the repository refreshes later.
     security:
@@ -480,7 +480,7 @@ rerunRun:
       the original frozen execution snapshot. Latest mode resolves the same
       target, action, and parameters against the active catalog and current
       placement configuration. Latest mode is unavailable when the original
-      Run has artifact inputs.
+      Run has explicitly selected artifact inputs.
     security:
       - ProductSession: []
       - ProductBearer: []

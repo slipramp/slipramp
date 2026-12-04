@@ -179,6 +179,7 @@ WITH candidates AS (
               AND producer_run.finished_at <= sqlc.arg(retained_before)
           )
       )
+      AND NOT EXISTS (SELECT 1 FROM target_outputs WHERE target_outputs.artifact_id = artifacts.id)
       AND NOT EXISTS (
           SELECT 1
           FROM run_artifact_inputs

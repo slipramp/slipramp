@@ -465,7 +465,7 @@ export type CatalogRevision = {
 };
 
 export type CatalogExplanation = {
-  schemaVersion: 2;
+  schemaVersion: 3;
   validationLevel: "portable" | "deployment";
   target: ExplainedResourceMetadata;
   action: ExplainedString;
@@ -960,7 +960,7 @@ export type RunCreate = {
     [key: string]: ParameterValue;
   };
   /**
-   * Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision.
+   * Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision. Published Target outputs bind automatically and must be omitted here.
    */
   inputs?: {
     [key: string]: string;
@@ -969,7 +969,7 @@ export type RunCreate = {
 
 export type RunRerun = {
   /**
-   * Exact reuses the original Run's frozen commit, catalog, parameters, artifact inputs, and execution configuration. Latest resolves the original target, action, and parameters against the active catalog and current placement configuration.
+   * Exact reuses the original Run's frozen commit, catalog, parameters, artifact inputs, and execution configuration. Latest resolves the original target, action, and parameters against the active catalog and current placement configuration and current published Target outputs.
    */
   mode: RunRerunMode;
 };
@@ -1747,6 +1747,10 @@ export type ArtifactDeclaration = {
   path: string;
   mediaType?: string;
   sensitive?: boolean;
+  /**
+   * Publish this Artifact on successful Run completion.
+   */
+  publish?: boolean;
 };
 
 export type PlanPhase = {
@@ -1796,8 +1800,20 @@ export type ArtifactInputSource = {
   compatibility?: "exact-catalog-revision";
 };
 
+export type CatalogName = string;
+
+export type TargetOutputReference = {
+  target: CatalogName;
+  action: CatalogName;
+  name: CatalogName;
+};
+
+/**
+ * Select exactly one explicit Artifact or published Target output.
+ */
 export type ArtifactInput = {
-  artifact: ArtifactInputSource;
+  artifact?: ArtifactInputSource;
+  targetOutput?: TargetOutputReference;
   mountPath: string;
 };
 
@@ -1843,8 +1859,6 @@ export type ActionTrigger = {
     [key: string]: ParameterValue;
   };
 };
-
-export type CatalogName = string;
 
 export type Action = {
   /**
@@ -2110,6 +2124,7 @@ export type ExplainedArtifact = {
 };
 
 export type ArtifactConsumerExplanation = {
+  target: string;
   action: string;
   mountPath: string;
   compatibility: ExplainedString;
@@ -2694,6 +2709,7 @@ export type GateEvidence =
 
 export type RunArtifactInput = {
   artifactId: string;
+  targetOutput?: TargetOutputReference;
   producerRunId: string;
   name: CatalogName;
   /**
