@@ -46,6 +46,7 @@ export default [
   route("targets/:targetId/actions/:actionName/run", "features/runs/routes/action-run.tsx"),
   route("runs", "features/runs/routes/runs.tsx"),
   route("runs/:runId", "features/runs/routes/run.tsx"),
+  route("runs/:runId/artifacts", "features/runs/routes/run-artifacts.ts"),
   route("notification-deliveries", "features/notifications/routes/notification-deliveries.tsx"),
   route("promotions", "features/promotions/routes/promotions.tsx"),
   route("promotions/:promotionId", "features/promotions/routes/promotion.tsx"),

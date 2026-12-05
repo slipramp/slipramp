@@ -39,8 +39,9 @@ import {
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Form, Link, redirect, useNavigation, useSearchParams } from "react-router";
 
-import { findArtifactConsumer, otherTargetActions } from "~/features/runs/action-run";
+import { applicablePlan, canCancelRun, otherTargetActions } from "~/features/runs/action-run";
 import { downstreamRunsForArtifacts } from "~/features/runs/downstream-runs";
+import { ArtifactAction, RerunMenuItems } from "~/features/runs/run-action-controls";
 import { RunCreateMenu } from "~/features/runs/run-create-dialog";
 import { createServerAPIClient } from "~/api/client.server";
 import { canReadArtifactContents } from "~/features/artifacts/artifact-access";
@@ -181,6 +182,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
       ? loadLockStatus({ context, request }, { kind: "target", targetId: run.targetId })
       : undefined,
   ]);
+
   const activeTarget = targetResult?.data?.archivedAt ? undefined : targetResult?.data?.definition;
 
   return {
@@ -196,7 +198,6 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     principal,
     reportLoads,
     repositoryName: targetResult?.data?.repositoryName,
-    rerunKey: crypto.randomUUID(),
     run,
     runId: params.runId,
   };
@@ -338,11 +339,7 @@ export default function RunDetail({ actionData, loaderData }: Route.ComponentPro
   }
 
   const run = loaderData.run;
-  const applySelection = findArtifactConsumer(loaderData.artifacts, run.artifactConsumers, "apply");
-  const artifactCanBeApplied =
-    run.outcome === "succeeded" &&
-    applySelection?.artifact.state === "sealed" &&
-    applySelection.artifact.retentionState === "retained";
+  const applySelection = applicablePlan(run, loaderData.artifacts);
   const actor =
     run.createdBy?.displayName ??
     (run.source.type === "git" || run.source.type === "schedule" ? "Automation" : "System");
@@ -354,7 +351,6 @@ export default function RunDetail({ actionData, loaderData }: Route.ComponentPro
     navigation.state === "submitting" &&
     (navigation.formData?.get("intent") === "rerun-exact" ||
       navigation.formData?.get("intent") === "rerun-latest");
-  const hasArtifactInputs = Object.keys(run.inputs).length > 0;
   const actionConflict =
     actionData !== undefined && "conflict" in actionData && actionData.conflict === true;
   return (
@@ -371,16 +367,11 @@ export default function RunDetail({ actionData, loaderData }: Route.ComponentPro
         actions={
           run.phase === "finished" ? (
             <Group gap="sm" wrap="wrap">
-              {artifactCanBeApplied && applySelection ? (
+              {applySelection ? (
                 <ArtifactAction
                   artifact={applySelection.artifact}
                   consumer={applySelection.consumer}
-                  prominent
-                  submitting={
-                    navigation.state === "submitting" &&
-                    navigation.formData?.get("artifactId") === applySelection.artifact.id &&
-                    navigation.formData?.get("actionName") === applySelection.consumer.action
-                  }
+                  display="header"
                 />
               ) : null}
               {loaderData.otherActions.length > 0 ? (
@@ -393,48 +384,18 @@ export default function RunDetail({ actionData, loaderData }: Route.ComponentPro
                     loading={rerunSubmitting}
                     rightSection={<IconChevronDown aria-hidden size={14} />}
                     size="compact-md"
-                    variant={artifactCanBeApplied ? "light" : undefined}
+                    variant={applySelection ? "light" : undefined}
                   >
                     Run again
                   </Button>
                 </Menu.Target>
                 <Menu.Dropdown>
                   <Menu.Label>Choose revision</Menu.Label>
-                  <Form method="post">
-                    <input name="intent" type="hidden" value="rerun-exact" />
-                    <input
-                      name="idempotencyKey"
-                      type="hidden"
-                      value={`${loaderData.rerunKey}:exact`}
-                    />
-                    <Menu.Item leftSection={<IconRefresh aria-hidden size={16} />} type="submit">
-                      Same revision
-                    </Menu.Item>
-                  </Form>
-                  <Form method="post">
-                    <input name="intent" type="hidden" value="rerun-latest" />
-                    <input
-                      name="idempotencyKey"
-                      type="hidden"
-                      value={`${loaderData.rerunKey}:latest`}
-                    />
-                    <Menu.Item
-                      disabled={hasArtifactInputs}
-                      leftSection={<IconPlayerPlay aria-hidden size={16} />}
-                      title={
-                        hasArtifactInputs
-                          ? "Runs with artifact inputs stay pinned to the producing revision."
-                          : "Resolve this target, action, and its parameters from the latest catalog revision."
-                      }
-                      type="submit"
-                    >
-                      Latest revision
-                    </Menu.Item>
-                  </Form>
+                  <RerunMenuItems run={run} />
                 </Menu.Dropdown>
               </Menu>
             </Group>
-          ) : run.cancellation.state === "not-requested" ? (
+          ) : canCancelRun(run) ? (
             <CancelButton>Cancel run</CancelButton>
           ) : null
         }
@@ -917,7 +878,7 @@ function RunReviewDetails({ canReview, run }: Readonly<{ canReview: boolean; run
   if (run.review.state === "not-required") return null;
 
   const pending = run.review.state === "pending";
-  const canDecide = canReview && pending && run.phase === "queued";
+  const awaitingDecision = pending && run.phase === "queued";
   const decision =
     !pending && run.review.decidedBy && run.review.decidedAt
       ? { at: run.review.decidedAt, by: run.review.decidedBy }
@@ -930,44 +891,41 @@ function RunReviewDetails({ canReview, run }: Readonly<{ canReview: boolean; run
 
   return (
     <Stack align="flex-start" gap="sm">
-      <Group gap="xs" wrap="wrap">
-        <Text fw={650} size="xs">
-          Review
-        </Text>
-        <Badge
-          color={pending ? "yellow" : run.review.state === "approved" ? "green" : "red"}
-          variant="light"
-        >
-          {reviewLabel}
-        </Badge>
-        {decision ? (
-          <>
-            <Text size="sm">
-              {reviewLabel} by {decision.by.displayName}
+      {!awaitingDecision && (
+        <>
+          <Group gap="xs" wrap="wrap">
+            <Text fw={650} size="xs">
+              Review
             </Text>
-            <Text c="dimmed">·</Text>
-            <Timestamp size="sm" value={decision.at} />
-          </>
-        ) : null}
-      </Group>
-
-      {pending && run.phase === "queued" ? (
-        <Text size="sm">
-          {run.executionKind === "apply"
-            ? "Review the saved plan before approving apply."
-            : "This Run stays queued until an operator approves it."}
-        </Text>
-      ) : pending ? (
-        <Text size="sm">
-          No review decision was recorded before this Run left the queued state.
-        </Text>
-      ) : run.review.state === "approved" ? (
-        <Text size="sm">
-          Approval made this Run eligible for ordinary assignment. It does not indicate that
-          execution succeeded.
-        </Text>
-      ) : (
-        <Text size="sm">Rejection canceled this Run.</Text>
+            <Badge
+              color={pending ? "yellow" : run.review.state === "approved" ? "green" : "red"}
+              variant="light"
+            >
+              {reviewLabel}
+            </Badge>
+            {decision ? (
+              <>
+                <Text size="sm">
+                  {reviewLabel} by {decision.by.displayName}
+                </Text>
+                <Text c="dimmed">·</Text>
+                <Timestamp size="sm" value={decision.at} />
+              </>
+            ) : null}
+          </Group>
+          {pending ? (
+            <Text size="sm">
+              No review decision was recorded before this Run left the queued state.
+            </Text>
+          ) : run.review.state === "approved" ? (
+            <Text size="sm">
+              Approval made this Run eligible for ordinary assignment. It does not indicate that
+              execution succeeded.
+            </Text>
+          ) : (
+            <Text size="sm">Rejection canceled this Run.</Text>
+          )}
+        </>
       )}
 
       {run.review.comment ? (
@@ -976,7 +934,7 @@ function RunReviewDetails({ canReview, run }: Readonly<{ canReview: boolean; run
         </Text>
       ) : null}
 
-      {canDecide ? (
+      {awaitingDecision && canReview ? (
         <Form method="post" style={{ width: "100%" }}>
           <Stack gap="sm">
             <Textarea
@@ -984,7 +942,7 @@ function RunReviewDetails({ canReview, run }: Readonly<{ canReview: boolean; run
               maxLength={4096}
               minRows={3}
               name="comment"
-              placeholder="Optional context for the immutable decision"
+              placeholder="Optional note about this decision"
             />
             <Group gap="sm" justify="flex-end">
               <Button
@@ -1019,7 +977,7 @@ function RunReviewDetails({ canReview, run }: Readonly<{ canReview: boolean; run
             </Group>
           </Stack>
         </Form>
-      ) : pending && run.phase === "queued" && !canReview ? (
+      ) : awaitingDecision ? (
         <Text c="dimmed" size="sm">
           Run review permission is required to decide this review.
         </Text>
@@ -1578,8 +1536,6 @@ function ArtifactTable({
   principal?: ProductPrincipal;
   producerSucceeded: boolean;
 }>) {
-  const navigation = useNavigation();
-
   return (
     <Table.ScrollContainer minWidth={560} type="native">
       <Table>
@@ -1646,11 +1602,6 @@ function ArtifactTable({
                             artifact={artifact}
                             consumer={consumer}
                             key={`${artifact.id}-${consumer.action}`}
-                            submitting={
-                              navigation.state === "submitting" &&
-                              navigation.formData?.get("artifactId") === artifact.id &&
-                              navigation.formData?.get("actionName") === consumer.action
-                            }
                           />
                         ))
                       : null}
@@ -1704,41 +1655,5 @@ function DownstreamRunTable({
         </Table.Tbody>
       </Table>
     </Table.ScrollContainer>
-  );
-}
-
-function ArtifactAction({
-  artifact,
-  consumer,
-  prominent = false,
-  submitting,
-}: Readonly<{
-  artifact: Artifact;
-  consumer: RunArtifactConsumer;
-  prominent?: boolean;
-  submitting: boolean;
-}>) {
-  const label = prominent
-    ? (consumer.actionTitle ?? `Run ${consumer.action}`)
-    : `Run ${consumer.actionTitle ?? consumer.action}`;
-
-  return (
-    <Form method="post">
-      <input name="intent" type="hidden" value="apply-artifact" />
-      <input name="artifactId" type="hidden" value={artifact.id} />
-      <input name="artifactName" type="hidden" value={artifact.name} />
-      <input name="actionName" type="hidden" value={consumer.action} />
-      <input name="inputName" type="hidden" value={consumer.input} />
-      <Button
-        leftSection={prominent ? <IconPlayerPlay aria-hidden size={16} /> : undefined}
-        loading={submitting}
-        size={prominent ? "compact-md" : "compact-sm"}
-        title={consumer.actionTitle ? `Action ${consumer.action}` : undefined}
-        type="submit"
-        variant={prominent ? "filled" : "light"}
-      >
-        {label}
-      </Button>
-    </Form>
   );
 }

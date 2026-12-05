@@ -1,10 +1,21 @@
-import { Anchor, Badge, Group, Paper, Stack, Table, Text, Tooltip } from "@mantine/core";
+import {
+  Anchor,
+  Badge,
+  Group,
+  Paper,
+  Stack,
+  Table,
+  Text,
+  Tooltip,
+  VisuallyHidden,
+} from "@mantine/core";
 import { Link } from "react-router";
 
 import type { Run } from "~/api/generated";
 import { CommitReference } from "~/features/commits/git-commit";
 import { KawaiiActivity } from "~/features/mascot/kawaii-activity";
 import { runActivity } from "~/features/mascot/execution-activity";
+import { RunHistoryActions } from "~/features/runs/run-history-actions";
 import { runActionHistoryPath } from "~/features/runs/run-history-filters";
 import { runSourceLabel } from "~/features/runs/run-source";
 import { runStatusColor, runStatusLabel } from "~/features/runs/run-status";
@@ -19,6 +30,7 @@ export function RunHistoryTable({
   historyFilters,
   repositoryNames,
   runs,
+  showActions = false,
   showRevision = false,
   showSource = false,
   showTarget = true,
@@ -27,6 +39,7 @@ export function RunHistoryTable({
   historyFilters?: URLSearchParams;
   repositoryNames?: ReadonlyMap<string, string>;
   runs: Run[];
+  showActions?: boolean;
   showRevision?: boolean;
   showSource?: boolean;
   showTarget?: boolean;
@@ -57,6 +70,11 @@ export function RunHistoryTable({
               {showRevision ? <Table.Th>Revision</Table.Th> : null}
               {showSource ? <Table.Th>Source / actor</Table.Th> : null}
               <Table.Th>Timing</Table.Th>
+              {showActions && (
+                <Table.Th w={48}>
+                  <VisuallyHidden>Actions</VisuallyHidden>
+                </Table.Th>
+              )}
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
@@ -91,6 +109,11 @@ export function RunHistoryTable({
                 <Table.Td style={{ whiteSpace: "nowrap" }}>
                   <RunTiming run={run} />
                 </Table.Td>
+                {showActions && (
+                  <Table.Td>
+                    <RunHistoryActions run={run} />
+                  </Table.Td>
+                )}
               </Table.Tr>
             ))}
           </Table.Tbody>

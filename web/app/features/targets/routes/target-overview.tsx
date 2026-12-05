@@ -137,6 +137,7 @@ export default function TargetOverview({ loaderData }: Route.ComponentProps) {
         emptyMessage="No active Runs for this Target."
         plainEmpty
         runs={loaderData.activeRuns}
+        showActions
         showSource
         showTarget={false}
         title="Active runs"

@@ -16,6 +16,7 @@ export function RecentRuns({
   hasActiveRuns,
   plainEmpty = false,
   runs,
+  showActions = false,
   showSource = false,
   showTarget = true,
   title = "Recent runs",
@@ -27,6 +28,7 @@ export function RecentRuns({
   hasActiveRuns?: boolean;
   plainEmpty?: boolean;
   runs: Run[];
+  showActions?: boolean;
   showSource?: boolean;
   showTarget?: boolean;
   title?: string;
@@ -61,6 +63,7 @@ export function RecentRuns({
         <RunHistoryTable
           emptyMessage={emptyMessage}
           runs={runs}
+          showActions={showActions}
           showSource={showSource}
           showTarget={showTarget}
         />

@@ -4,6 +4,7 @@ import type {
   Parameter,
   ParameterValue,
   ResourceRequirements,
+  Run,
   RunArtifactConsumer,
   TargetDefinition,
 } from "~/api/generated";
@@ -68,17 +69,24 @@ export function otherTargetActions(
     .map(([name, action]) => ({ name, title: action.title }));
 }
 
-export function findArtifactConsumer(
+export function applicablePlan(
+  run: Pick<Run, "outcome" | "artifactConsumers">,
   artifacts: Artifact[],
-  consumers: Record<string, RunArtifactConsumer[]>,
-  action: string,
 ): ArtifactConsumerSelection | undefined {
+  if (run.outcome !== "succeeded") return undefined;
   for (const artifact of artifacts) {
-    const consumer = consumers[artifact.name]?.find((candidate) => candidate.action === action);
+    if (artifact.state !== "sealed" || artifact.retentionState !== "retained") continue;
+    const consumer = run.artifactConsumers[artifact.name]?.find(
+      (candidate) => candidate.action === "apply",
+    );
     if (consumer) return { artifact, consumer };
   }
 
   return undefined;
+}
+
+export function canCancelRun(run: Pick<Run, "phase" | "cancellation">) {
+  return run.phase !== "finished" && run.cancellation.state === "not-requested";
 }
 
 export function decodeActionParameters(

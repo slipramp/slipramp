@@ -3,7 +3,8 @@ import test from "node:test";
 
 import {
   actionRunPath,
-  findArtifactConsumer,
+  applicablePlan,
+  canCancelRun,
   otherTargetActions,
   runCreationURLSelection,
   updateRunCreationSearchParams,
@@ -51,14 +52,30 @@ test("Run creation dialog round-trips through URL state without disturbing page 
   assert.equal(closed.toString(), "q=database&page=2");
 });
 
-test("selects artifact consumers from frozen metadata rather than artifact names", () => {
-  const artifact = { id: "binary-plan-id", name: "production-preview" };
-  const selection = findArtifactConsumer(
-    [artifact],
-    { production_preview: [], "production-preview": [{ action: "apply", input: "plan" }] },
-    "apply",
-  );
+test("Apply uses a retained, sealed artifact and its frozen consumer from a successful Run", () => {
+  const artifact = {
+    id: "binary-plan-id",
+    name: "production-preview",
+    state: "sealed",
+    retentionState: "retained",
+  };
+  const consumer = { action: "apply", input: "plan" };
+  const run = { outcome: "succeeded", artifactConsumers: { "production-preview": [consumer] } };
+  const expired = { ...artifact, retentionState: "expired" };
+  assert.deepEqual(applicablePlan(run, [expired, artifact]), { artifact, consumer });
+  for (const unusable of [
+    expired,
+    { ...artifact, state: "open" },
+    { ...artifact, name: "undeclared" },
+  ]) {
+    assert.equal(applicablePlan(run, [unusable]), undefined);
+  }
+  assert.equal(applicablePlan({ ...run, outcome: "failed" }, [artifact]), undefined);
+});
 
-  assert.equal(selection?.artifact.id, "binary-plan-id");
-  assert.equal(selection?.consumer.input, "plan");
+test("Cancel is available only before completion or a cancellation request", () => {
+  const run = { phase: "queued", cancellation: { state: "not-requested" } };
+  assert.equal(canCancelRun(run), true);
+  assert.equal(canCancelRun({ ...run, phase: "finished" }), false);
+  assert.equal(canCancelRun({ ...run, cancellation: { state: "requested" } }), false);
 });

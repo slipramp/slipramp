@@ -159,6 +159,7 @@ export default function RunHistory({ loaderData }: Route.ComponentProps) {
             historyFilters={searchParams}
             repositoryNames={repositoryNames}
             runs={loaderData.runs}
+            showActions
             showRevision
             showSource
           />
