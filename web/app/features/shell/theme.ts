@@ -1,4 +1,10 @@
-import { createTheme, type MantineColorsTuple } from "@mantine/core";
+import {
+  Badge,
+  createTheme,
+  getThemeColor,
+  virtualColor,
+  type MantineColorsTuple,
+} from "@mantine/core";
 
 const lilac: MantineColorsTuple = [
   "#f8f3ff",
@@ -53,7 +59,13 @@ const sun: MantineColorsTuple = [
 ];
 
 export const sliprampTheme = createTheme({
-  colors: { lilac, mint, sakura, sun },
+  colors: {
+    brand: virtualColor({ name: "brand", light: "lilac", dark: "blue" }),
+    lilac,
+    mint,
+    sakura,
+    sun,
+  },
   cursorType: "pointer",
   defaultRadius: "md",
   fontFamily: '"Manrope Variable", "Avenir Next", "Segoe UI", sans-serif',
@@ -63,11 +75,20 @@ export const sliprampTheme = createTheme({
     fontFamily: '"Manrope Variable", "Avenir Next", "Segoe UI", sans-serif',
     fontWeight: "700",
   },
-  primaryColor: "lilac",
-  primaryShade: { dark: 4, light: 6 },
+  primaryColor: "brand",
   components: {
     Anchor: { defaultProps: { size: "sm" } },
-    Badge: { defaultProps: { radius: "sm", tt: "capitalize" } },
+    Badge: Badge.extend({
+      defaultProps: { radius: "sm", tt: "capitalize" },
+      styles: (theme, { color = theme.primaryColor }) => ({
+        root: {
+          "--slipramp-badge-tone": getThemeColor(
+            color in theme.colors ? `${color}.3` : color,
+            theme,
+          ),
+        },
+      }),
+    }),
     Button: { defaultProps: { radius: "md", size: "sm" } },
     Paper: { defaultProps: { radius: "lg" } },
   },

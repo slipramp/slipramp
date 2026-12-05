@@ -365,7 +365,7 @@ function RunActivity({ activity }: Readonly<{ activity?: InboxProjection["activi
     <Paper p="md" withBorder>
       <Stack gap="md">
         <Group gap="xs">
-          <ThemeIcon color="lilac" size="md" variant="light">
+          <ThemeIcon size="md" variant="light">
             <IconActivityHeartbeat aria-hidden size={17} />
           </ThemeIcon>
           <Text fw={650}>In progress</Text>
@@ -408,7 +408,7 @@ function TargetSyncStatus({
     <Paper p="md" withBorder>
       <Stack gap="md">
         <Group gap="xs">
-          <ThemeIcon color="lilac" size="md" variant="light">
+          <ThemeIcon size="md" variant="light">
             <IconTargetArrow aria-hidden size={17} />
           </ThemeIcon>
           <Text fw={650}>Target sync</Text>
@@ -521,7 +521,7 @@ function KargoStatus({
     <Paper p="md" withBorder>
       <Stack gap="md">
         <Group gap="xs">
-          <ThemeIcon color="lilac" size="md" variant="light">
+          <ThemeIcon size="md" variant="light">
             <IconGitBranch aria-hidden size={17} />
           </ThemeIcon>
           <Text fw={650}>Kargo Projects</Text>

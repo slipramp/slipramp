@@ -14,7 +14,6 @@ import {
   Text,
   ThemeIcon,
   Tooltip,
-  useComputedColorScheme,
   useMantineColorScheme,
 } from "@mantine/core";
 import {
@@ -323,7 +322,6 @@ function NavigationGroup({
 }
 
 function AppearanceControl() {
-  const computedColorScheme = useComputedColorScheme("light");
   const { colorScheme, setColorScheme } = useMantineColorScheme();
   const { setThemePreset, themePreset } = useThemePreset();
 
@@ -351,10 +349,11 @@ function AppearanceControl() {
         >
           {themePreset === "kawaii" ? (
             <IconSparkles size={19} stroke={1.8} />
-          ) : computedColorScheme === "dark" ? (
-            <IconMoon size={19} stroke={1.8} />
           ) : (
-            <IconSun size={19} stroke={1.8} />
+            <>
+              <IconMoon className="mantine-light-hidden" size={19} stroke={1.8} />
+              <IconSun className="mantine-dark-hidden" size={19} stroke={1.8} />
+            </>
           )}
         </ActionIcon>
       </Menu.Target>

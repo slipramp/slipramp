@@ -1,14 +1,4 @@
-import {
-  Anchor,
-  Badge,
-  Group,
-  Paper,
-  Stack,
-  Table,
-  Text,
-  Tooltip,
-  VisuallyHidden,
-} from "@mantine/core";
+import { Anchor, Badge, Group, Paper, Stack, Table, Text, VisuallyHidden } from "@mantine/core";
 import { Link } from "react-router";
 
 import type { Run } from "~/api/generated";
@@ -17,10 +7,10 @@ import { KawaiiActivity } from "~/features/mascot/kawaii-activity";
 import { runActivity } from "~/features/mascot/execution-activity";
 import { RunHistoryActions } from "~/features/runs/run-history-actions";
 import { runActionHistoryPath } from "~/features/runs/run-history-filters";
-import { runSourceLabel } from "~/features/runs/run-source";
+import { RunSourceLabel } from "~/features/runs/run-source";
 import { runStatusColor, runStatusLabel } from "~/features/runs/run-status";
 import { targetFilterPath } from "~/features/targets/target-filter";
-import { formatDuration, formatTimestamp, shortIdentifier } from "~/shared/display";
+import { formatDuration, shortIdentifier } from "~/shared/display";
 import { RelativeTime } from "~/shared/display-values";
 import { Identity } from "~/shared/identity";
 import { useTimeZone } from "~/shared/time-zone-preference";
@@ -214,29 +204,14 @@ function RunSource({ run, timeZone }: Readonly<{ run: Run; timeZone: string }>) 
 
   return (
     <Stack gap={0}>
-      {run.source.type === "schedule" && run.source.schedule ? (
-        <Tooltip
-          label={`Trigger: ${run.source.schedule.triggerName} · Instance: ${formatTimestamp(run.source.schedule.scheduledAt, timeZone)}`}
-          openDelay={350}
-          withArrow
-        >
-          <Text
-            aria-label={`Schedule. Trigger ${run.source.schedule.triggerName}. Instance ${formatTimestamp(run.source.schedule.scheduledAt, timeZone)}.`}
-            component="span"
-            display="inline-block"
-            size="sm"
-            style={{ alignSelf: "flex-start" }}
-            tabIndex={0}
-          >
-            Schedule
-          </Text>
-        </Tooltip>
-      ) : run.source.type === "promotion" && run.source.promotion ? (
+      {run.source.type === "promotion" && run.source.promotion ? (
         <Anchor component={Link} size="sm" to={`/promotions/${run.source.promotion.promotionId}`}>
-          {runSourceLabel(run.source)}
+          <RunSourceLabel source={run.source} timeZone={timeZone} />
         </Anchor>
       ) : (
-        <Text size="sm">{runSourceLabel(run.source)}</Text>
+        <Text size="sm">
+          <RunSourceLabel source={run.source} timeZone={timeZone} />
+        </Text>
       )}
       <Identity avatarSize={22} name={principal} nameProps={{ c: "dimmed", fw: 500, size: "xs" }} />
     </Stack>

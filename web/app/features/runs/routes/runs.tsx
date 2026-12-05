@@ -245,7 +245,7 @@ function HistoryFilters({
           clearWhenEmpty: ["triggerName"],
           data: triggerName
             ? [
-                { label: "Git", value: "git" },
+                { label: "Git commit", value: "git" },
                 { label: "Schedule", value: "schedule" },
               ]
             : [
@@ -253,7 +253,7 @@ function HistoryFilters({
                 { label: "Manual", value: "manual" },
                 { label: "API", value: "api" },
                 { label: "MCP", value: "mcp" },
-                { label: "Git", value: "git" },
+                { label: "Git commit", value: "git" },
                 { label: "Schedule", value: "schedule" },
                 { label: "Promotion", value: "promotion" },
               ],

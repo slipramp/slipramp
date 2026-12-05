@@ -16,18 +16,30 @@
 
 :root[data-mantine-color-scheme="dark"] {
   color-scheme: dark;
-  --slipramp-header: rgb(20 22 31 / 88%);
-  --slipramp-navbar: rgb(25 27 37 / 94%);
-  --slipramp-filter: rgb(30 33 46 / 92%);
+  --mantine-color-dark-0: #edf2f7;
+  --mantine-color-dark-1: #c9d5df;
+  --mantine-color-dark-2: #afbecc;
+  --mantine-color-dark-3: #93a5b6;
+  --mantine-color-dark-4: #657a8e;
+  --mantine-color-dark-5: #334352;
+  --mantine-color-dark-6: #22303d;
+  --mantine-color-dark-7: #19242f;
+  --mantine-color-dark-8: #121b24;
+  --mantine-color-dark-9: #0d141b;
+  --mantine-color-error: var(--mantine-color-red-4);
+  --mantine-color-success: var(--mantine-color-teal-4);
+  --slipramp-header: var(--mantine-color-dark-7);
+  --slipramp-navbar: var(--mantine-color-dark-7);
+  --slipramp-filter: var(--mantine-color-dark-6);
   --slipramp-border: var(--mantine-color-dark-5);
-  --slipramp-filter-border: var(--mantine-color-dark-4);
-  --slipramp-shadow: rgb(0 0 0 / 16%);
-  --slipramp-brand-shadow: rgb(161 116 246 / 26%);
-  --slipramp-hover: rgb(125 83 180 / 18%);
-  --slipramp-inset: rgb(16 18 26 / 52%);
-  --slipramp-glow: rgb(161 116 246 / 18%);
-  --slipramp-accent: var(--mantine-color-sun-4);
-  --slipramp-card-accent: var(--mantine-color-lilac-5);
+  --slipramp-filter-border: var(--slipramp-border);
+  --slipramp-shadow: rgb(0 0 0 / 20%);
+  --slipramp-brand-shadow: var(--slipramp-shadow);
+  --slipramp-hover: rgb(116 192 252 / 10%);
+  --slipramp-inset: var(--mantine-color-dark-8);
+  --slipramp-status-background: color-mix(in srgb, currentColor 12%, var(--mantine-color-dark-7));
+  --slipramp-accent: var(--mantine-primary-color-3);
+  --slipramp-card-accent: var(--slipramp-accent);
 }
 
 :root[data-slipramp-theme="kawaii"][data-mantine-color-scheme] {
@@ -39,39 +51,24 @@
   --mantine-color-default-hover: #fff2f8;
   --mantine-color-default-color: #513b49;
   --mantine-color-default-border: #f1d8e6;
-  --mantine-color-lilac-0: var(--mantine-color-sakura-0);
-  --mantine-color-lilac-1: var(--mantine-color-sakura-1);
-  --mantine-color-lilac-2: var(--mantine-color-sakura-2);
-  --mantine-color-lilac-3: var(--mantine-color-sakura-3);
-  --mantine-color-lilac-4: var(--mantine-color-sakura-4);
-  --mantine-color-lilac-5: var(--mantine-color-sakura-5);
-  --mantine-color-lilac-6: var(--mantine-color-sakura-6);
-  --mantine-color-lilac-7: var(--mantine-color-sakura-7);
-  --mantine-color-lilac-8: var(--mantine-color-sakura-8);
-  --mantine-color-lilac-9: var(--mantine-color-sakura-9);
-  --mantine-color-lilac-text: var(--mantine-color-sakura-6);
-  --mantine-color-lilac-filled: var(--mantine-color-sakura-6);
-  --mantine-color-lilac-filled-hover: var(--mantine-color-sakura-7);
-  --mantine-color-lilac-light: rgb(228 81 140 / 13%);
-  --mantine-color-lilac-light-hover: rgb(228 81 140 / 20%);
-  --mantine-color-lilac-light-color: var(--mantine-color-sakura-8);
-  --mantine-color-lilac-outline: var(--mantine-color-sakura-6);
-  --mantine-color-lilac-outline-hover: rgb(228 81 140 / 6%);
-  --mantine-primary-color-0: var(--mantine-color-sakura-0);
-  --mantine-primary-color-1: var(--mantine-color-sakura-1);
-  --mantine-primary-color-2: var(--mantine-color-sakura-2);
-  --mantine-primary-color-3: var(--mantine-color-sakura-3);
-  --mantine-primary-color-4: var(--mantine-color-sakura-4);
-  --mantine-primary-color-5: var(--mantine-color-sakura-5);
-  --mantine-primary-color-6: var(--mantine-color-sakura-6);
-  --mantine-primary-color-7: var(--mantine-color-sakura-7);
-  --mantine-primary-color-8: var(--mantine-color-sakura-8);
-  --mantine-primary-color-9: var(--mantine-color-sakura-9);
-  --mantine-primary-color-filled: var(--mantine-color-sakura-6);
-  --mantine-primary-color-filled-hover: var(--mantine-color-sakura-7);
-  --mantine-primary-color-light: rgb(228 81 140 / 13%);
-  --mantine-primary-color-light-hover: rgb(228 81 140 / 20%);
-  --mantine-primary-color-light-color: var(--mantine-color-sakura-8);
+  --mantine-color-brand-0: var(--mantine-color-sakura-0);
+  --mantine-color-brand-1: var(--mantine-color-sakura-1);
+  --mantine-color-brand-2: var(--mantine-color-sakura-2);
+  --mantine-color-brand-3: var(--mantine-color-sakura-3);
+  --mantine-color-brand-4: var(--mantine-color-sakura-4);
+  --mantine-color-brand-5: var(--mantine-color-sakura-5);
+  --mantine-color-brand-6: var(--mantine-color-sakura-6);
+  --mantine-color-brand-7: var(--mantine-color-sakura-7);
+  --mantine-color-brand-8: var(--mantine-color-sakura-8);
+  --mantine-color-brand-9: var(--mantine-color-sakura-9);
+  --mantine-color-brand-text: var(--mantine-color-sakura-6);
+  --mantine-color-brand-filled: var(--mantine-color-sakura-6);
+  --mantine-color-brand-filled-hover: var(--mantine-color-sakura-7);
+  --mantine-color-brand-light: rgb(228 81 140 / 13%);
+  --mantine-color-brand-light-hover: rgb(228 81 140 / 20%);
+  --mantine-color-brand-light-color: var(--mantine-color-sakura-8);
+  --mantine-color-brand-outline: var(--mantine-color-sakura-6);
+  --mantine-color-brand-outline-hover: rgb(228 81 140 / 6%);
   --mantine-radius-xs: 0.5rem;
   --mantine-radius-sm: 0.75rem;
   --mantine-radius-md: 1rem;
@@ -110,6 +107,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+:root[data-mantine-color-scheme="dark"] body {
+  background: var(--mantine-color-dark-8);
+}
+
 :root[data-slipramp-theme="kawaii"] body {
   background:
     radial-gradient(circle at 8% 8%, rgb(255 201 221 / 42%), transparent 22rem),
@@ -121,6 +122,31 @@ body {
 
 a {
   text-underline-offset: 0.18em;
+}
+
+.mantine-Badge-root:where(:not([data-circle])) {
+  padding-inline: calc(var(--badge-padding-x) * 0.65);
+}
+
+:root[data-mantine-color-scheme="dark"] .mantine-Badge-root {
+  &:is(:not([data-variant]), [data-variant="filled"]) {
+    color: var(--mantine-color-dark-9);
+    background-color: color-mix(
+      in srgb,
+      var(--slipramp-badge-tone) 78%,
+      var(--mantine-color-dark-6)
+    );
+  }
+
+  &[data-variant="light"] {
+    color: var(--slipramp-badge-tone);
+    background-color: var(--slipramp-status-background);
+  }
+
+  &[data-variant="outline"] {
+    color: var(--slipramp-badge-tone);
+    border-color: color-mix(in srgb, var(--slipramp-badge-tone) 50%, var(--mantine-color-dark-7));
+  }
 }
 
 .product-header {

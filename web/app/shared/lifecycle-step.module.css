@@ -21,18 +21,18 @@
   box-shadow: inset 3px 0 var(--mantine-primary-color-filled);
 }
 
-.lifecycleIcon {
-  display: grid;
-  flex: 0 0 1.75rem;
-  width: 1.75rem;
-  height: 1.75rem;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--mantine-color-dimmed);
-  background: var(--mantine-color-default-hover);
+:global(:root[data-mantine-color-scheme="light"]) .lifecycleStep {
+  --mantine-color-green-outline: #26743a;
+  --mantine-color-gray-outline: var(--mantine-color-gray-7);
 }
 
-.lifecycleIcon[data-complete] {
-  color: var(--mantine-color-green-7);
-  background: var(--mantine-color-green-light);
+.lifecycleIcon {
+  flex-shrink: 0;
+  border-color: transparent;
+  background-color: color-mix(in srgb, currentColor 10%, var(--mantine-color-body));
+}
+
+:global(:root[data-mantine-color-scheme="dark"]) .lifecycleIcon {
+  color: var(--lifecycle-icon-color);
+  background: var(--slipramp-status-background);
 }

@@ -1,4 +1,4 @@
-import { Badge, Box, Stack, Text, UnstyledButton } from "@mantine/core";
+import { Badge, Stack, Text, ThemeIcon, UnstyledButton } from "@mantine/core";
 import type { TablerIcon } from "@tabler/icons-react";
 import { Timestamp } from "~/shared/display-values";
 import styles from "./lifecycle-step.module.css";
@@ -26,6 +26,9 @@ export function LifecycleStep({
   onSelect: () => void;
   missingTime?: string;
 }>) {
+  const stepColor = complete && !highlighted ? "green" : color;
+  const variant = highlighted ? "light" : "outline";
+
   return (
     <UnstyledButton
       aria-current={selected ? "step" : undefined}
@@ -33,9 +36,16 @@ export function LifecycleStep({
       data-selected={selected || undefined}
       onClick={onSelect}
     >
-      <Box className={styles.lifecycleIcon} data-complete={complete || undefined}>
+      <ThemeIcon
+        className={styles.lifecycleIcon}
+        color={stepColor}
+        radius="xl"
+        size={28}
+        style={{ "--lifecycle-icon-color": `var(--mantine-color-${stepColor}-3)` }}
+        variant={variant}
+      >
         <Icon aria-hidden size={15} stroke={2.2} />
-      </Box>
+      </ThemeIcon>
       <Stack gap={0} style={{ flex: 1 }}>
         <Text fw={650} size="sm">
           {label}
@@ -44,7 +54,7 @@ export function LifecycleStep({
           {time ? <Timestamp value={time} /> : missingTime}
         </Text>
       </Stack>
-      <Badge color={color} size="xs" variant={highlighted ? "light" : "outline"}>
+      <Badge color={stepColor} size="xs" variant={variant}>
         {status}
       </Badge>
     </UnstyledButton>

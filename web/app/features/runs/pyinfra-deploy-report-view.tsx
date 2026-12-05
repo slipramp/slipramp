@@ -407,7 +407,6 @@ function OperationRows({
           <Tooltip label="Find in Run log">
             <ActionIcon
               aria-label="Find in Run log"
-              color="lilac"
               component={Link}
               preventScrollReset
               to={`?${logSearchParams.toString()}`}

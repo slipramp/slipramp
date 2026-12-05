@@ -480,7 +480,7 @@ function PromotionLifecycle({
               : complete
                 ? "Complete"
                 : "Waiting";
-          const stateColor = terminal ? step.status.color : active ? "lilac" : "gray";
+          const stateColor = terminal ? step.status.color : active ? "brand" : "gray";
           return (
             <LifecycleStep
               key={step.stage}

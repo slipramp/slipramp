@@ -17,7 +17,6 @@ import {
   Text,
   Textarea,
   Title,
-  Tooltip,
 } from "@mantine/core";
 import {
   IconBan,
@@ -86,7 +85,6 @@ import {
   formatBinarySize,
   formatDuration,
   formatElapsedDuration,
-  formatTimestamp,
   shortIdentifier,
 } from "~/shared/display";
 import { formValue, optionalFormValue } from "~/shared/form-data";
@@ -103,7 +101,7 @@ import { gateWaitExplanation } from "~/features/gates/gate-presentation";
 import { loadLockStatus } from "~/features/gates/gate-policy.server";
 import { LockWarning } from "~/features/gates/lock-warning";
 import { ReleaseGateDialog, ReleaseGateSection } from "~/features/gates/release-gate-details";
-import { runSourceLabel } from "~/features/runs/run-source";
+import { RunSourceLabel } from "~/features/runs/run-source";
 import { reportDetailRequestState, type ReportLoad } from "~/features/runs/run-reports";
 import {
   defaultRunOutput,
@@ -343,10 +341,6 @@ export default function RunDetail({ actionData, loaderData }: Route.ComponentPro
   const actor =
     run.createdBy?.displayName ??
     (run.source.type === "git" || run.source.type === "schedule" ? "Automation" : "System");
-  const scheduledSource = run.source.type === "schedule" ? run.source.schedule : undefined;
-  const scheduledSourceLabel = scheduledSource
-    ? `${scheduledSource.triggerName} · ${formatTimestamp(scheduledSource.scheduledAt, timeZone)}`
-    : undefined;
   const rerunSubmitting =
     navigation.state === "submitting" &&
     (navigation.formData?.get("intent") === "rerun-exact" ||
@@ -428,15 +422,7 @@ export default function RunDetail({ actionData, loaderData }: Route.ComponentPro
               <CommitReference commit={run.commit} repositoryId={run.repositoryId} />
             </PageHeaderFact>
             <PageHeaderFact label="Source">
-              {scheduledSource ? (
-                <Tooltip label={scheduledSourceLabel} openDelay={350}>
-                  <Text component="span" inherit>
-                    Schedule
-                  </Text>
-                </Tooltip>
-              ) : (
-                runSourceLabel(run.source)
-              )}
+              <RunSourceLabel source={run.source} timeZone={timeZone} />
             </PageHeaderFact>
             <PageHeaderFact label="Created by">
               <Identity avatarSize={22} name={actor} nameProps={{ fw: 500, size: "sm" }} />
@@ -1202,7 +1188,7 @@ function RunLifecycle({
                 : run.phase === "finished"
                   ? "Skipped"
                   : "Waiting");
-          const color = status ? runOutcomeColor(status) : active ? "lilac" : "gray";
+          const color = status ? runOutcomeColor(status) : active ? "brand" : "gray";
           return (
             <LifecycleStep
               key={step.stage}
