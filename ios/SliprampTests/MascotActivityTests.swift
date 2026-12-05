@@ -7,19 +7,19 @@ final class MascotActivityTests: XCTestCase {
 
         XCTAssertEqual(
             MascotActivityResolver.pose(for: .waiting, identity: identity).name,
-            "beach-ball-roll"
+            "cabin-blanket-tuck"
         )
         XCTAssertEqual(
             MascotActivityResolver.pose(for: .working, identity: identity).name,
-            "flight-controller"
+            "jackhammer-ride"
         )
         XCTAssertEqual(
             MascotActivityResolver.pose(for: .celebrating, identity: identity).name,
-            "jackpot-stars"
+            "pixel-heart-display"
         )
         XCTAssertEqual(
             MascotActivityResolver.pose(for: .frustrated, identity: identity).name,
-            "server-bite"
+            "steamroller-flat"
         )
         XCTAssertEqual(
             MascotActivityResolver.pose(for: .phone, identity: identity).name,
@@ -36,7 +36,7 @@ final class MascotActivityTests: XCTestCase {
         )
 
         XCTAssertEqual(names.count, MascotCatalog.poseCount)
-        XCTAssertEqual(MascotCatalog.poseCount, 118)
+        XCTAssertEqual(MascotCatalog.poseCount, 106)
         XCTAssertTrue(MascotAnimation.allCases.allSatisfy {
             !MascotCatalog.poses(for: $0).isEmpty
         })

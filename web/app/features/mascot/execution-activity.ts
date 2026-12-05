@@ -6,9 +6,7 @@ export type ExecutionAnimationPose =
   | "phone-scroll"
   | "book-browse"
   | "camera-snap"
-  | "traffic-light-match"
   | "iced-coffee-sip"
-  | "magazine-load"
   | "rifle-clean"
   | "popcorn-munch"
   | "headphone-headbang"
@@ -20,9 +18,7 @@ export type ExecutionAnimationPose =
   | "duck-float"
   | "lava-lamp-gaze"
   | "plasma-globe-touch"
-  | "progress-bar-stare"
   | "snail-coach"
-  | "beach-ball-roll"
   | "cat-petting"
   | "grass-touch"
   | "pinwheel-spin"
@@ -34,18 +30,18 @@ export type ExecutionAnimationPose =
   | "tray-table-snack"
   | "red-eye-passenger"
   | "seatbelt-click"
-  | "turbulence-cup-save"
   | "cabin-blanket-tuck"
   | "egg-basket-check"
   | "mainframe-reel-watch"
   | "cpu-cooler-install"
   | "ram-install"
+  | "floppy-disk-insert"
   | "laptop-typing"
   | "inflight-laptop-typing"
   | "runway-marshal"
   | "flight-controller"
+  | "parachute-landing"
   | "blueprint-review"
-  | "clipboard-check"
   | "walkie-talkie"
   | "antenna-tune"
   | "drill-drive"
@@ -56,18 +52,15 @@ export type ExecutionAnimationPose =
   | "map-coordinate-check"
   | "rangefinder-check"
   | "field-medic-check"
-  | "field-radio-operator"
   | "belt-feed-check"
   | "entrenching-tool-dig"
   | "gas-mask-seal-check"
   | "drone-reconnaissance"
   | "plate-carrier-donning"
   | "eod-suit-rise"
-  | "field-generator-start"
   | "jackhammer-ride"
   | "bubble-level-check"
   | "paint-roller-swipe"
-  | "pumpkin-autopsy"
   | "breaker-bar-bounce"
   | "hay-bale-roll"
   | "watering-can-pour"
@@ -86,24 +79,19 @@ export type ExecutionAnimationPose =
   | "championship-belt"
   | "confetti-cannon"
   | "jackpot-stars"
-  | "pistol-salute"
   | "flag-salute"
   | "trophy-hoist"
   | "cowbell-clang"
   | "chart-rise"
   | "server-hug"
-  | "floppy-disk-insert"
-  | "hard-drive-spinup"
   | "pixel-heart-display"
   | "cargo-loader-triumph"
   | "guitar-power-chord"
   | "oven-mitt-triumph"
-  | "parachute-landing"
   | "laptop-slump"
   | "server-bite"
   | "rocket-boot-misfire"
   | "kaiju-server-stomp"
-  | "wrench-fumble"
   | "button-panic"
   | "chart-plunge"
   | "play-dead"
@@ -111,7 +99,7 @@ export type ExecutionAnimationPose =
   | "trash-can-hide"
   | "lever-regret"
   | "anvil-bonk"
-  | "cable-cocoon"
+  | "pumpkin-autopsy"
   | "nuclear-vaporize"
   | "lightning-vaporize"
   | "too-many-arms"
@@ -127,9 +115,7 @@ export const executionAnimationPosePools = {
     "phone-scroll",
     "book-browse",
     "camera-snap",
-    "traffic-light-match",
     "iced-coffee-sip",
-    "magazine-load",
     "rifle-clean",
     "popcorn-munch",
     "headphone-headbang",
@@ -141,9 +127,7 @@ export const executionAnimationPosePools = {
     "duck-float",
     "lava-lamp-gaze",
     "plasma-globe-touch",
-    "progress-bar-stare",
     "snail-coach",
-    "beach-ball-roll",
     "cat-petting",
     "grass-touch",
     "pinwheel-spin",
@@ -155,7 +139,6 @@ export const executionAnimationPosePools = {
     "tray-table-snack",
     "red-eye-passenger",
     "seatbelt-click",
-    "turbulence-cup-save",
     "cabin-blanket-tuck",
     "egg-basket-check",
   ],
@@ -165,11 +148,12 @@ export const executionAnimationPosePools = {
     "inflight-laptop-typing",
     "runway-marshal",
     "flight-controller",
+    "parachute-landing",
     "mainframe-reel-watch",
     "cpu-cooler-install",
     "ram-install",
+    "floppy-disk-insert",
     "blueprint-review",
-    "clipboard-check",
     "walkie-talkie",
     "antenna-tune",
     "drill-drive",
@@ -180,18 +164,15 @@ export const executionAnimationPosePools = {
     "map-coordinate-check",
     "rangefinder-check",
     "field-medic-check",
-    "field-radio-operator",
     "belt-feed-check",
     "entrenching-tool-dig",
     "gas-mask-seal-check",
     "drone-reconnaissance",
     "plate-carrier-donning",
     "eod-suit-rise",
-    "field-generator-start",
     "jackhammer-ride",
     "bubble-level-check",
     "paint-roller-swipe",
-    "pumpkin-autopsy",
     "breaker-bar-bounce",
     "hay-bale-roll",
     "watering-can-pour",
@@ -213,26 +194,21 @@ export const executionAnimationPosePools = {
     "championship-belt",
     "confetti-cannon",
     "jackpot-stars",
-    "pistol-salute",
     "flag-salute",
     "trophy-hoist",
     "cowbell-clang",
     "chart-rise",
     "server-hug",
-    "floppy-disk-insert",
-    "hard-drive-spinup",
     "pixel-heart-display",
     "cargo-loader-triumph",
     "guitar-power-chord",
     "oven-mitt-triumph",
-    "parachute-landing",
   ],
   frustrated: [
     "laptop-slump",
     "server-bite",
     "rocket-boot-misfire",
     "kaiju-server-stomp",
-    "wrench-fumble",
     "button-panic",
     "chart-plunge",
     "play-dead",
@@ -240,7 +216,7 @@ export const executionAnimationPosePools = {
     "trash-can-hide",
     "lever-regret",
     "anvil-bonk",
-    "cable-cocoon",
+    "pumpkin-autopsy",
     "nuclear-vaporize",
     "lightning-vaporize",
     "too-many-arms",

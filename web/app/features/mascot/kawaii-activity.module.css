@@ -64,20 +64,9 @@
   animation-duration: 2.4s;
 }
 
-.sprite[data-pose="traffic-light-match"] {
-  background-image: url("./assets/slipramp-axolotl-traffic-light-match.webp");
-  animation-name: even-frames;
-  animation-duration: 3.2s;
-}
-
 .sprite[data-pose="iced-coffee-sip"] {
   background-image: url("./assets/slipramp-axolotl-iced-coffee-sip.webp");
   animation-duration: 2.8s;
-}
-
-.sprite[data-pose="magazine-load"] {
-  background-image: url("./assets/slipramp-axolotl-magazine-load.webp");
-  animation-duration: 2.4s;
 }
 
 .sprite[data-pose="rifle-clean"] {
@@ -136,20 +125,9 @@
   animation-duration: 3.2s;
 }
 
-.sprite[data-pose="progress-bar-stare"] {
-  background-image: url("./assets/slipramp-axolotl-progress-bar-stare.webp");
-  animation-name: even-frames;
-  animation-duration: 3.2s;
-}
-
 .sprite[data-pose="snail-coach"] {
   background-image: url("./assets/slipramp-axolotl-snail-coach.webp");
   animation-duration: 3.2s;
-}
-
-.sprite[data-pose="beach-ball-roll"] {
-  background-image: url("./assets/slipramp-axolotl-beach-ball-roll.webp");
-  animation-duration: 2.4s;
 }
 
 .sprite[data-pose="cat-petting"] {
@@ -210,12 +188,6 @@
   animation-duration: 2.6s;
 }
 
-.sprite[data-pose="turbulence-cup-save"] {
-  background-image: url("./assets/slipramp-axolotl-turbulence-cup-save.webp");
-  animation-name: turbulence-cup-save;
-  animation-duration: 2.4s;
-}
-
 .sprite[data-pose="cabin-blanket-tuck"] {
   background-image: url("./assets/slipramp-axolotl-cabin-blanket-tuck.webp");
   animation-name: cabin-blanket-tuck;
@@ -263,11 +235,6 @@
 
 .sprite[data-pose="blueprint-review"] {
   background-image: url("./assets/slipramp-axolotl-blueprint-review.webp");
-}
-
-.sprite[data-pose="clipboard-check"] {
-  background-image: url("./assets/slipramp-axolotl-clipboard-check.webp");
-  animation-duration: 2.4s;
 }
 
 .sprite[data-pose="walkie-talkie"] {
@@ -324,12 +291,6 @@
   animation-duration: 2.5s;
 }
 
-.sprite[data-pose="field-radio-operator"] {
-  background-image: url("./assets/slipramp-axolotl-field-radio-operator.webp");
-  animation-name: field-radio-operator;
-  animation-duration: 2.4s;
-}
-
 .sprite[data-pose="belt-feed-check"] {
   background-image: url("./assets/slipramp-axolotl-belt-feed-check.webp");
   animation-name: belt-feed-check;
@@ -364,12 +325,6 @@
   background-image: url("./assets/slipramp-axolotl-eod-suit-rise.webp");
   animation-name: eod-suit-rise;
   animation-duration: 2.8s;
-}
-
-.sprite[data-pose="field-generator-start"] {
-  background-image: url("./assets/slipramp-axolotl-field-generator-start.webp");
-  animation-name: field-generator-start;
-  animation-duration: 2.6s;
 }
 
 .sprite[data-pose="jackhammer-ride"] {
@@ -495,12 +450,6 @@
   animation-duration: 2.75s;
 }
 
-.sprite[data-pose="pistol-salute"] {
-  background-image: url("./assets/slipramp-axolotl-pistol-salute.webp");
-  animation-name: pistol-salute;
-  animation-duration: 1.8s;
-}
-
 .sprite[data-pose="flag-salute"] {
   background-image: url("./assets/slipramp-axolotl-flag-salute.webp");
   animation-name: flag-salute;
@@ -533,12 +482,6 @@
   background-image: url("./assets/slipramp-axolotl-floppy-disk-insert.webp");
   animation-name: floppy-disk-insert;
   animation-duration: 2.65s;
-}
-
-.sprite[data-pose="hard-drive-spinup"] {
-  background-image: url("./assets/slipramp-axolotl-hard-drive-spinup.webp");
-  animation-name: hard-drive-spinup;
-  animation-duration: 2.45s;
 }
 
 .sprite[data-pose="pixel-heart-display"] {
@@ -593,11 +536,6 @@
   animation-duration: 1.8s;
 }
 
-.sprite[data-pose="wrench-fumble"] {
-  background-image: url("./assets/slipramp-axolotl-wrench-fumble.webp");
-  animation-duration: 2.4s;
-}
-
 .sprite[data-pose="button-panic"] {
   background-image: url("./assets/slipramp-axolotl-button-panic.webp");
   animation-duration: 2.4s;
@@ -630,11 +568,6 @@
 
 .sprite[data-pose="anvil-bonk"] {
   background-image: url("./assets/slipramp-axolotl-anvil-bonk.webp");
-  animation-duration: 2.4s;
-}
-
-.sprite[data-pose="cable-cocoon"] {
-  background-image: url("./assets/slipramp-axolotl-cable-cocoon.webp");
   animation-duration: 2.4s;
 }
 
@@ -843,25 +776,6 @@
   }
 
   65.384615% {
-    background-position-x: 100%;
-  }
-}
-
-@keyframes turbulence-cup-save {
-  0%,
-  100% {
-    background-position-x: 0;
-  }
-
-  33.333333% {
-    background-position-x: calc(100% / 3);
-  }
-
-  47.916667% {
-    background-position-x: calc(200% / 3);
-  }
-
-  70.833333% {
     background-position-x: 100%;
   }
 }
@@ -1113,25 +1027,6 @@
   }
 }
 
-@keyframes pistol-salute {
-  0%,
-  100% {
-    background-position-x: 0;
-  }
-
-  33.333333% {
-    background-position-x: calc(100% / 3);
-  }
-
-  52.777778% {
-    background-position-x: calc(200% / 3);
-  }
-
-  66.666667% {
-    background-position-x: 100%;
-  }
-}
-
 @keyframes shoulder-launcher-check {
   0%,
   100% {
@@ -1204,25 +1099,6 @@
   }
 
   72% {
-    background-position-x: 100%;
-  }
-}
-
-@keyframes field-radio-operator {
-  0%,
-  100% {
-    background-position-x: 0;
-  }
-
-  27.083333% {
-    background-position-x: calc(100% / 3);
-  }
-
-  47.916667% {
-    background-position-x: calc(200% / 3);
-  }
-
-  75% {
     background-position-x: 100%;
   }
 }
@@ -1341,25 +1217,6 @@
   }
 }
 
-@keyframes field-generator-start {
-  0%,
-  100% {
-    background-position-x: 0;
-  }
-
-  26.923077% {
-    background-position-x: calc(100% / 3);
-  }
-
-  46.153846% {
-    background-position-x: calc(200% / 3);
-  }
-
-  61.538462% {
-    background-position-x: 100%;
-  }
-}
-
 @keyframes ram-install {
   0%,
   100% {
@@ -1413,25 +1270,6 @@
   }
 
   67.924528% {
-    background-position-x: 100%;
-  }
-}
-
-@keyframes hard-drive-spinup {
-  0%,
-  100% {
-    background-position-x: 0;
-  }
-
-  24.489796% {
-    background-position-x: calc(100% / 3);
-  }
-
-  42.857143% {
-    background-position-x: calc(200% / 3);
-  }
-
-  65.306122% {
     background-position-x: 100%;
   }
 }

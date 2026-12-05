@@ -58,28 +58,23 @@ test("every gallery tag is assigned to at least one pose", () => {
   assert.ok(findMascotPose("window-seat-dreamer")?.tags.includes("aviation"));
   assert.ok(findMascotPose("inflight-laptop-typing")?.tags.includes("aviation"));
   assert.deepEqual(findMascotPose("seatbelt-click")?.tags, ["aviation"]);
-  assert.deepEqual(findMascotPose("turbulence-cup-save")?.tags, ["aviation"]);
   assert.ok(findMascotPose("cabin-blanket-tuck")?.tags.includes("aviation"));
   assert.deepEqual(findMascotPose("flight-controller")?.tags, ["aviation"]);
   assert.ok(findMascotPose("hay-bale-roll")?.tags.includes("agriculture"));
   assert.deepEqual(findMascotPose("plate-carrier-donning")?.tags, ["military"]);
   assert.deepEqual(findMascotPose("eod-suit-rise")?.tags, ["military"]);
-  assert.deepEqual(findMascotPose("field-generator-start")?.tags, ["construction", "military"]);
 
   for (const pose of [
-    "progress-bar-stare",
     "mainframe-reel-watch",
     "cpu-cooler-install",
     "ram-install",
     "laptop-typing",
     "server-hug",
     "floppy-disk-insert",
-    "hard-drive-spinup",
     "pixel-heart-display",
     "laptop-slump",
     "server-bite",
     "kaiju-server-stomp",
-    "cable-cocoon",
   ]) {
     assert.ok(findMascotPose(pose)?.tags.includes("computers"));
     assert.ok(!findMascotPose(pose)?.tags.includes("construction"));

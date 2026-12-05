@@ -19,22 +19,10 @@
       "sourceSHA256": "e0005c9d1c389ab1f941d0ecaa876a0b6d31c3a5cfb66557e565ca95fb2cdb37"
     },
     {
-      "bytes": 73690,
-      "name": "slipramp-axolotl-traffic-light-match.webp",
-      "outputSHA256": "2d939a4529119b43261b4ab6605423083dd8baede7134a1364a81dfec7279db2",
-      "sourceSHA256": "67bf81ec1e5207bd5b0a6e4c5310b4d581834396c24ff7762bc72803bfd2fa1a"
-    },
-    {
       "bytes": 91034,
       "name": "slipramp-axolotl-iced-coffee-sip.webp",
       "outputSHA256": "2c6c546dbcdad6e0a09d8b510ed1eb869dc43877cc4e7349d64d053a899c22e0",
       "sourceSHA256": "5df26cf020c1ad93abe205a05076193e28ae374b77a899c76a7c1658383c8f69"
-    },
-    {
-      "bytes": 92232,
-      "name": "slipramp-axolotl-magazine-load.webp",
-      "outputSHA256": "7a74b31e6a5329c12ad5da584ed7ed56e255d993d447a9da0bb735d7da29cc65",
-      "sourceSHA256": "05f31250bd193e5f6e752d4a09b1693e340cac3cb2d129a9b024701fa80e9021"
     },
     {
       "bytes": 99306,
@@ -103,22 +91,10 @@
       "sourceSHA256": "a6bd39973eabad21ad788cfe0231414909e2d0fdad2f3ec0e536de856885093c"
     },
     {
-      "bytes": 62140,
-      "name": "slipramp-axolotl-progress-bar-stare.webp",
-      "outputSHA256": "9898d62be14321458fe85c3ab94c39d7e29c5f17914ccd1ad0baab8a8b2b7a2f",
-      "sourceSHA256": "28835ecf42fb48c1f2496af25e3d2b7d4e12e575ee66ceba5cc2921f3b222a1b"
-    },
-    {
       "bytes": 66608,
       "name": "slipramp-axolotl-snail-coach.webp",
       "outputSHA256": "9c172e255ac2cc6654d7caca9df55ef44bc63b5f5f7fd5e75278dc562ac78eca",
       "sourceSHA256": "cfa6c547e8e99e44eb1c771c9ad9f1f8aa91b67b6c7dc03c3067243a4aa2cc77"
-    },
-    {
-      "bytes": 90420,
-      "name": "slipramp-axolotl-beach-ball-roll.webp",
-      "outputSHA256": "9584bf5a28fa3223769a2b38c4620e582ab4b27822243429719008ddb3da8e6b",
-      "sourceSHA256": "d46b96c43dfd28d0ff794de60c0364b8a536d11b445be54cd00860db482e93ff"
     },
     {
       "bytes": 70334,
@@ -187,12 +163,6 @@
       "sourceSHA256": "d2587131f37381d1bd320b525e4925bfbad47056c802c6068bf5907e6e243568"
     },
     {
-      "bytes": 82240,
-      "name": "slipramp-axolotl-turbulence-cup-save.webp",
-      "outputSHA256": "f18763ae8beeea504fa20ce13028e7a77058d6dc4ea3563a71ab5a854bee906f",
-      "sourceSHA256": "7ffa688ee3eab74899581829c6b132f9236794715b578b55665cf781b23aa677"
-    },
-    {
       "bytes": 81214,
       "name": "slipramp-axolotl-cabin-blanket-tuck.webp",
       "outputSHA256": "a48e0b2279b59805e284cb3ea27d57e8bcf06a1e4b170ce8de799839c56a892b",
@@ -229,6 +199,12 @@
       "sourceSHA256": "93b19dd4eaa3b930c34cd060b3f0b13f9d9e56e7f2bded4d78aa978ac8753607"
     },
     {
+      "bytes": 71448,
+      "name": "slipramp-axolotl-parachute-landing.webp",
+      "outputSHA256": "bf2f6439bdd118301677614619fe0a6579d337bdbdcb970f479d7c5448d28874",
+      "sourceSHA256": "628fe947d11775f8ba65dcc2b4e6fdb5709094de589fa68f8d87635780082e69"
+    },
+    {
       "bytes": 67366,
       "name": "slipramp-axolotl-mainframe-reel-watch.webp",
       "outputSHA256": "2acb51289c2bb7b62bfcbaf99b8a4cc7cf5d7c05b21311c479fa82fcd7c37e4e",
@@ -247,16 +223,16 @@
       "sourceSHA256": "ac0a9a855bcd5b0e42d426a643ee96e6d6daa3247fe0ab9cb181e2bf69fbb86b"
     },
     {
+      "bytes": 68694,
+      "name": "slipramp-axolotl-floppy-disk-insert.webp",
+      "outputSHA256": "bea897ec148d85222c1c6a654f7d54af53f4e169d68b84f5c5a6c29bd0b22190",
+      "sourceSHA256": "01193d363657464613616f1cbe9fa5d91ed33141f60b8c13940d5f551765849f"
+    },
+    {
       "bytes": 96092,
       "name": "slipramp-axolotl-blueprint-review.webp",
       "outputSHA256": "5478df8a7eb8958798d528ce4d8a4d81a55f31c776d2ecd1aff32c62a4967515",
       "sourceSHA256": "10352cb2a6634be9f389cf27bbc2fc3da097a1cce059ae395272358deb12cb7f"
-    },
-    {
-      "bytes": 96398,
-      "name": "slipramp-axolotl-clipboard-check.webp",
-      "outputSHA256": "4cf44da4e9a17251e336eb7dce3bbea37e85ca4f3b00f794e8e9167b5aa8f0bf",
-      "sourceSHA256": "c7312c44ed1d7b46f112bbe092c4474a6f6f3c6a82d1752ee496113298d54730"
     },
     {
       "bytes": 91742,
@@ -319,12 +295,6 @@
       "sourceSHA256": "dbde327c2a95d568e90fa2e090703ddd9f67fe0c3850846ad531d87cf2b3ecee"
     },
     {
-      "bytes": 82576,
-      "name": "slipramp-axolotl-field-radio-operator.webp",
-      "outputSHA256": "eb8136983466523f73c4a63535588934521bd3bd45e4af34b97b88e4faea6449",
-      "sourceSHA256": "938a7cf557a14938d1102d8359843d0187946f13519df3336404b83f44bb5fd1"
-    },
-    {
       "bytes": 68940,
       "name": "slipramp-axolotl-belt-feed-check.webp",
       "outputSHA256": "44ee5d59cb222545f2ef82983c4fee235e6c08400de881f1f9a8dcf8d74ee7e5",
@@ -361,12 +331,6 @@
       "sourceSHA256": "92152867c72d3a52db0b61b020f02818ed7dcdd375a32c2876e785ba89243391"
     },
     {
-      "bytes": 74772,
-      "name": "slipramp-axolotl-field-generator-start.webp",
-      "outputSHA256": "714b5d2ef34b589373b21a53027e8ab8915821f105b42b28aad7973c77150d67",
-      "sourceSHA256": "18d84e0332ee5bd237548d022fa670032459541c345dfc2bfb594f791f5b50e4"
-    },
-    {
       "bytes": 66078,
       "name": "slipramp-axolotl-jackhammer-ride.webp",
       "outputSHA256": "0d68ee4dc099439de782031e2c05cc895f82b46f1649ace82d8b72f258e33f61",
@@ -383,12 +347,6 @@
       "name": "slipramp-axolotl-paint-roller-swipe.webp",
       "outputSHA256": "541125a8d967af1bba5195a22ffaa3e639843966d90a1159bf13a36dde7999b8",
       "sourceSHA256": "3595222c614d0e35740a3b4dc11ae42b0dace401b9c6891ff22ee26884d3da5d"
-    },
-    {
-      "bytes": 85712,
-      "name": "slipramp-axolotl-pumpkin-autopsy.webp",
-      "outputSHA256": "9da691d5598f39445bba9855f650d53e98665fb78c9642c63921297489d66b9d",
-      "sourceSHA256": "2f1f5b6052ecfc4a4575f9f5e1889ed596c44640058bec126fcab5de5b7982f6"
     },
     {
       "bytes": 82202,
@@ -505,12 +463,6 @@
       "sourceSHA256": "4a20ac2c30582bf01d7a42c73dde10ffa8f73364d269ff4f7e6ded607f4ffafc"
     },
     {
-      "bytes": 69716,
-      "name": "slipramp-axolotl-pistol-salute.webp",
-      "outputSHA256": "ec78b20e4b55f2f4469a3b745b718058b264897d02b30f63b954ae1662e9e6a0",
-      "sourceSHA256": "fa40211b5ef5e8ac66e2103ed8d90b979f8fa1d48b020e241bb8862ad9d995e2"
-    },
-    {
       "bytes": 74606,
       "name": "slipramp-axolotl-flag-salute.webp",
       "outputSHA256": "703a0fc9c57e102233029a2a0a810ac2acd9ae9bfbd7befe7d594ab95c78f79b",
@@ -541,18 +493,6 @@
       "sourceSHA256": "a554141b74b6580f673a142833925bd877264ca5e507a293e1c02c3daae7189d"
     },
     {
-      "bytes": 68694,
-      "name": "slipramp-axolotl-floppy-disk-insert.webp",
-      "outputSHA256": "bea897ec148d85222c1c6a654f7d54af53f4e169d68b84f5c5a6c29bd0b22190",
-      "sourceSHA256": "01193d363657464613616f1cbe9fa5d91ed33141f60b8c13940d5f551765849f"
-    },
-    {
-      "bytes": 80914,
-      "name": "slipramp-axolotl-hard-drive-spinup.webp",
-      "outputSHA256": "3ac6eaa30a6ebf9b63c085d4e6c1c49ae434d26179d1809b52d49e6bc53de708",
-      "sourceSHA256": "248ec10dec47e31c2fc3b7f3eb5742e5148fb88fcb153f466b0cd92123e7d849"
-    },
-    {
       "bytes": 85382,
       "name": "slipramp-axolotl-pixel-heart-display.webp",
       "outputSHA256": "643fa02a2e4e6877bd37e98b11b21cfd250622ee5bf7c68807f81bf814e429ea",
@@ -577,12 +517,6 @@
       "sourceSHA256": "939687645dff39b08370e1dc7b17f5189c9c36ec06a09e029f9f7635670c49ad"
     },
     {
-      "bytes": 71448,
-      "name": "slipramp-axolotl-parachute-landing.webp",
-      "outputSHA256": "bf2f6439bdd118301677614619fe0a6579d337bdbdcb970f479d7c5448d28874",
-      "sourceSHA256": "628fe947d11775f8ba65dcc2b4e6fdb5709094de589fa68f8d87635780082e69"
-    },
-    {
       "bytes": 88426,
       "name": "slipramp-axolotl-laptop-slump.webp",
       "outputSHA256": "428197725fe92ad166beb3cb5dd6f157ec145df8198611db6bb8ebfb75c0e917",
@@ -605,12 +539,6 @@
       "name": "slipramp-axolotl-kaiju-server-stomp.webp",
       "outputSHA256": "2cad73567d03178f72f5676b930469567dba6de918e91392a7308f2907e6ef5b",
       "sourceSHA256": "1f0d31245da1872d6a879e1dc20ef66121a1e2c987bb299602bea488d815b0ff"
-    },
-    {
-      "bytes": 93514,
-      "name": "slipramp-axolotl-wrench-fumble.webp",
-      "outputSHA256": "8875e5d4f1b939251f1c0c48ccd9a52112990b1bcb7fd5306282f299aba7c5bb",
-      "sourceSHA256": "b2beb1985c518067106dc25489d957cf8bfb474af9ba94046f787c609e9c1efd"
     },
     {
       "bytes": 70534,
@@ -655,10 +583,10 @@
       "sourceSHA256": "b2c4c5e7a1f958307cbfad9293bbe7991f4e04d865dba63aa79df3cb4e564a42"
     },
     {
-      "bytes": 95512,
-      "name": "slipramp-axolotl-cable-cocoon.webp",
-      "outputSHA256": "01fc890c22d0c61794ead6d461838a794ea8d6056504fc87bce4e9f69070956e",
-      "sourceSHA256": "dd6b5ecca3ef8c01d35a1c80c39db2de8bea2027f5b773baf3974b77f700338b"
+      "bytes": 85712,
+      "name": "slipramp-axolotl-pumpkin-autopsy.webp",
+      "outputSHA256": "9da691d5598f39445bba9855f650d53e98665fb78c9642c63921297489d66b9d",
+      "sourceSHA256": "2f1f5b6052ecfc4a4575f9f5e1889ed596c44640058bec126fcab5de5b7982f6"
     },
     {
       "bytes": 112416,

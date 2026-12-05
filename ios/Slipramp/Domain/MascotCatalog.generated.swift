@@ -18,7 +18,7 @@ struct MascotPoseDefinition: Equatable, Sendable {
 }
 
 enum MascotCatalog {
-    static let poseCount = 118
+    static let poseCount = 106
 
     private static let definitions: [String: MascotPoseDefinition] = [
         "phone-scroll": MascotPoseDefinition(
@@ -39,21 +39,9 @@ enum MascotCatalog {
             frameStarts: [0, 0.3, 0.6, 0.7],
             scale: 1
         ),
-        "traffic-light-match": MascotPoseDefinition(
-            name: "traffic-light-match",
-            duration: 3.2,
-            frameStarts: [0, 0.25, 0.5, 0.75],
-            scale: 1
-        ),
         "iced-coffee-sip": MascotPoseDefinition(
             name: "iced-coffee-sip",
             duration: 2.8,
-            frameStarts: [0, 0.3, 0.6, 0.7],
-            scale: 1
-        ),
-        "magazine-load": MascotPoseDefinition(
-            name: "magazine-load",
-            duration: 2.4,
             frameStarts: [0, 0.3, 0.6, 0.7],
             scale: 1
         ),
@@ -123,21 +111,9 @@ enum MascotCatalog {
             frameStarts: [0, 0.25, 0.5, 0.75],
             scale: 1
         ),
-        "progress-bar-stare": MascotPoseDefinition(
-            name: "progress-bar-stare",
-            duration: 3.2,
-            frameStarts: [0, 0.25, 0.5, 0.75],
-            scale: 1
-        ),
         "snail-coach": MascotPoseDefinition(
             name: "snail-coach",
             duration: 3.2,
-            frameStarts: [0, 0.3, 0.6, 0.7],
-            scale: 1
-        ),
-        "beach-ball-roll": MascotPoseDefinition(
-            name: "beach-ball-roll",
-            duration: 2.4,
             frameStarts: [0, 0.3, 0.6, 0.7],
             scale: 1
         ),
@@ -207,12 +183,6 @@ enum MascotCatalog {
             frameStarts: [0, 0.25, 0.44230769, 0.65384615],
             scale: 1
         ),
-        "turbulence-cup-save": MascotPoseDefinition(
-            name: "turbulence-cup-save",
-            duration: 2.4,
-            frameStarts: [0, 0.33333333, 0.47916667, 0.70833333],
-            scale: 1
-        ),
         "cabin-blanket-tuck": MascotPoseDefinition(
             name: "cabin-blanket-tuck",
             duration: 3,
@@ -249,6 +219,12 @@ enum MascotCatalog {
             frameStarts: [0, 0.3, 0.6, 0.7],
             scale: 1
         ),
+        "parachute-landing": MascotPoseDefinition(
+            name: "parachute-landing",
+            duration: 2.6,
+            frameStarts: [0, 0.21153846, 0.38461538, 0.61538462],
+            scale: 1
+        ),
         "mainframe-reel-watch": MascotPoseDefinition(
             name: "mainframe-reel-watch",
             duration: 2.4,
@@ -267,15 +243,15 @@ enum MascotCatalog {
             frameStarts: [0, 0.26923077, 0.51923077, 0.69230769],
             scale: 1
         ),
+        "floppy-disk-insert": MascotPoseDefinition(
+            name: "floppy-disk-insert",
+            duration: 2.65,
+            frameStarts: [0, 0.24528302, 0.43396226, 0.67924528],
+            scale: 1
+        ),
         "blueprint-review": MascotPoseDefinition(
             name: "blueprint-review",
             duration: 1.6,
-            frameStarts: [0, 0.3, 0.6, 0.7],
-            scale: 1
-        ),
-        "clipboard-check": MascotPoseDefinition(
-            name: "clipboard-check",
-            duration: 2.4,
             frameStarts: [0, 0.3, 0.6, 0.7],
             scale: 1
         ),
@@ -339,12 +315,6 @@ enum MascotCatalog {
             frameStarts: [0, 0.26, 0.44, 0.72],
             scale: 1
         ),
-        "field-radio-operator": MascotPoseDefinition(
-            name: "field-radio-operator",
-            duration: 2.4,
-            frameStarts: [0, 0.27083333, 0.47916667, 0.75],
-            scale: 1
-        ),
         "belt-feed-check": MascotPoseDefinition(
             name: "belt-feed-check",
             duration: 2.4,
@@ -381,12 +351,6 @@ enum MascotCatalog {
             frameStarts: [0, 0.25, 0.42857143, 0.64285714],
             scale: 1
         ),
-        "field-generator-start": MascotPoseDefinition(
-            name: "field-generator-start",
-            duration: 2.6,
-            frameStarts: [0, 0.26923077, 0.46153846, 0.61538462],
-            scale: 1
-        ),
         "jackhammer-ride": MascotPoseDefinition(
             name: "jackhammer-ride",
             duration: 1.6,
@@ -404,12 +368,6 @@ enum MascotCatalog {
             duration: 1.6,
             frameStarts: [0, 0.3, 0.6, 0.7],
             scale: 0.9
-        ),
-        "pumpkin-autopsy": MascotPoseDefinition(
-            name: "pumpkin-autopsy",
-            duration: 2.4,
-            frameStarts: [0, 0.3, 0.6, 0.7],
-            scale: 1
         ),
         "breaker-bar-bounce": MascotPoseDefinition(
             name: "breaker-bar-bounce",
@@ -525,12 +483,6 @@ enum MascotCatalog {
             frameStarts: [0, 0.23636364, 0.4, 0.72727273],
             scale: 1
         ),
-        "pistol-salute": MascotPoseDefinition(
-            name: "pistol-salute",
-            duration: 1.8,
-            frameStarts: [0, 0.33333333, 0.52777778, 0.66666667],
-            scale: 1
-        ),
         "flag-salute": MascotPoseDefinition(
             name: "flag-salute",
             duration: 2.8,
@@ -561,18 +513,6 @@ enum MascotCatalog {
             frameStarts: [0, 0.26785714, 0.46428571, 0.76785714],
             scale: 1
         ),
-        "floppy-disk-insert": MascotPoseDefinition(
-            name: "floppy-disk-insert",
-            duration: 2.65,
-            frameStarts: [0, 0.24528302, 0.43396226, 0.67924528],
-            scale: 1
-        ),
-        "hard-drive-spinup": MascotPoseDefinition(
-            name: "hard-drive-spinup",
-            duration: 2.45,
-            frameStarts: [0, 0.24489796, 0.42857143, 0.65306122],
-            scale: 1
-        ),
         "pixel-heart-display": MascotPoseDefinition(
             name: "pixel-heart-display",
             duration: 2.9,
@@ -597,12 +537,6 @@ enum MascotCatalog {
             frameStarts: [0, 0.25, 0.41666667, 0.75],
             scale: 1
         ),
-        "parachute-landing": MascotPoseDefinition(
-            name: "parachute-landing",
-            duration: 2.6,
-            frameStarts: [0, 0.21153846, 0.38461538, 0.61538462],
-            scale: 1
-        ),
         "laptop-slump": MascotPoseDefinition(
             name: "laptop-slump",
             duration: 2.8,
@@ -625,12 +559,6 @@ enum MascotCatalog {
             name: "kaiju-server-stomp",
             duration: 1.8,
             frameStarts: [0, 0.27777778, 0.5, 0.63888889],
-            scale: 1
-        ),
-        "wrench-fumble": MascotPoseDefinition(
-            name: "wrench-fumble",
-            duration: 2.4,
-            frameStarts: [0, 0.3, 0.6, 0.7],
             scale: 1
         ),
         "button-panic": MascotPoseDefinition(
@@ -675,8 +603,8 @@ enum MascotCatalog {
             frameStarts: [0, 0.3, 0.6, 0.7],
             scale: 1
         ),
-        "cable-cocoon": MascotPoseDefinition(
-            name: "cable-cocoon",
+        "pumpkin-autopsy": MascotPoseDefinition(
+            name: "pumpkin-autopsy",
             duration: 2.4,
             frameStarts: [0, 0.3, 0.6, 0.7],
             scale: 1
@@ -736,9 +664,7 @@ enum MascotCatalog {
             "phone-scroll",
             "book-browse",
             "camera-snap",
-            "traffic-light-match",
             "iced-coffee-sip",
-            "magazine-load",
             "rifle-clean",
             "popcorn-munch",
             "headphone-headbang",
@@ -750,9 +676,7 @@ enum MascotCatalog {
             "duck-float",
             "lava-lamp-gaze",
             "plasma-globe-touch",
-            "progress-bar-stare",
             "snail-coach",
-            "beach-ball-roll",
             "cat-petting",
             "grass-touch",
             "pinwheel-spin",
@@ -764,7 +688,6 @@ enum MascotCatalog {
             "tray-table-snack",
             "red-eye-passenger",
             "seatbelt-click",
-            "turbulence-cup-save",
             "cabin-blanket-tuck",
             "egg-basket-check",
         ],
@@ -776,11 +699,12 @@ enum MascotCatalog {
             "inflight-laptop-typing",
             "runway-marshal",
             "flight-controller",
+            "parachute-landing",
             "mainframe-reel-watch",
             "cpu-cooler-install",
             "ram-install",
+            "floppy-disk-insert",
             "blueprint-review",
-            "clipboard-check",
             "walkie-talkie",
             "antenna-tune",
             "drill-drive",
@@ -791,18 +715,15 @@ enum MascotCatalog {
             "map-coordinate-check",
             "rangefinder-check",
             "field-medic-check",
-            "field-radio-operator",
             "belt-feed-check",
             "entrenching-tool-dig",
             "gas-mask-seal-check",
             "drone-reconnaissance",
             "plate-carrier-donning",
             "eod-suit-rise",
-            "field-generator-start",
             "jackhammer-ride",
             "bubble-level-check",
             "paint-roller-swipe",
-            "pumpkin-autopsy",
             "breaker-bar-bounce",
             "hay-bale-roll",
             "watering-can-pour",
@@ -824,26 +745,21 @@ enum MascotCatalog {
             "championship-belt",
             "confetti-cannon",
             "jackpot-stars",
-            "pistol-salute",
             "flag-salute",
             "trophy-hoist",
             "cowbell-clang",
             "chart-rise",
             "server-hug",
-            "floppy-disk-insert",
-            "hard-drive-spinup",
             "pixel-heart-display",
             "cargo-loader-triumph",
             "guitar-power-chord",
             "oven-mitt-triumph",
-            "parachute-landing",
         ],
         .frustrated: [
             "laptop-slump",
             "server-bite",
             "rocket-boot-misfire",
             "kaiju-server-stomp",
-            "wrench-fumble",
             "button-panic",
             "chart-plunge",
             "play-dead",
@@ -851,7 +767,7 @@ enum MascotCatalog {
             "trash-can-hide",
             "lever-regret",
             "anvil-bonk",
-            "cable-cocoon",
+            "pumpkin-autopsy",
             "nuclear-vaporize",
             "lightning-vaporize",
             "too-many-arms",
