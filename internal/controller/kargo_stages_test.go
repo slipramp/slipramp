@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"reflect"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,96 +31,68 @@ func (f kargoStageSnapshotReporterFunc) ReplaceKargoStageSnapshot(
 	return f(ctx, integration, snapshot)
 }
 
-func TestKargoStageObserverRetriesTheSameSnapshotAfterAmbiguousFailure(t *testing.T) {
+func TestKargoStageObserverRetries(t *testing.T) {
 	t.Parallel()
 
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	want := api.KargoStageSnapshot{
-		SnapshotID: uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1904"),
-		ObservedAt: time.Date(2026, time.October, 21, 12, 0, 0, 0, time.UTC),
-		Stages:     []api.PromotionStageObservation{},
-	}
-	observations := 0
-	var reported []api.KargoStageSnapshot
-	observer := &kargoStageObserver{
-		integration: "prod",
-		snapshotter: kargoStageSnapshotterFunc(func(context.Context) (api.KargoStageSnapshot, error) {
-			observations++
-			return want, nil
-		}),
-		reporter: kargoStageSnapshotReporterFunc(func(
-			_ context.Context,
-			integration string,
-			snapshot api.KargoStageSnapshot,
-		) error {
-			if integration != "prod" {
-				t.Errorf("integration = %q, want prod", integration)
-			}
-			reported = append(reported, snapshot)
-			if len(reported) == 1 {
-				return errors.New("ambiguous network failure")
-			}
-			cancel()
-			return nil
-		}),
-		logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
-		interval: time.Millisecond,
-	}
-
-	if err := observer.Run(ctx); err != nil {
-		t.Fatalf("Run() error = %v", err)
-	}
-	if observations != 1 || len(reported) != 2 || !reflect.DeepEqual(reported[0], reported[1]) {
-		t.Fatalf("observations = %d, reported snapshots = %#v", observations, reported)
-	}
-}
-
-func TestKargoStageObserverDoesNotReportFailedObservations(t *testing.T) {
-	t.Parallel()
-
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	complete := api.KargoStageSnapshot{
-		SnapshotID: uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1905"),
-		ObservedAt: time.Date(2026, time.October, 21, 12, 1, 0, 0, time.UTC),
-		Stages: []api.PromotionStageObservation{
-			{Project: "kargo-core", Name: "external-dns-prod", KubernetesUID: "stage-uid", ResourceVersion: "1"},
+	for _, tc := range []struct {
+		name             string
+		snapshotErr      error
+		reportErr        error
+		wantObservations int
+		wantReports      int
+	}{
+		{
+			name: "discard partial observation", snapshotErr: errors.New("namespace listing failed"),
+			wantObservations: 2, wantReports: 1,
 		},
-	}
-	partial := complete
-	partial.Stages = nil
-	observations := 0
-	reports := 0
-	observer := &kargoStageObserver{
-		integration: "prod",
-		snapshotter: kargoStageSnapshotterFunc(func(context.Context) (api.KargoStageSnapshot, error) {
-			observations++
-			if observations == 1 {
-				return partial, errors.New("namespace listing failed")
-			}
-			return complete, nil
-		}),
-		reporter: kargoStageSnapshotReporterFunc(func(
-			_ context.Context,
-			_ string,
-			snapshot api.KargoStageSnapshot,
-		) error {
-			reports++
-			if !reflect.DeepEqual(snapshot, complete) {
-				t.Errorf("reported snapshot = %#v, want %#v", snapshot, complete)
-			}
-			cancel()
-			return nil
-		}),
-		logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
-		interval: time.Millisecond,
-	}
-
-	if err := observer.Run(ctx); err != nil {
-		t.Fatalf("Run() error = %v", err)
-	}
-	if observations != 2 || reports != 1 {
-		t.Fatalf("observations = %d, reports = %d", observations, reports)
+		{
+			name: "resend snapshot after ambiguous report", reportErr: errors.New("ambiguous network failure"),
+			wantObservations: 1, wantReports: 2,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				// Allow the initial attempt and one retry on the production interval.
+				ctx, cancel := context.WithTimeout(t.Context(), kargoStageObservationPeriod+time.Second)
+				defer cancel()
+				complete := api.KargoStageSnapshot{
+					SnapshotID: uuid.New(), ObservedAt: time.Now(),
+					Stages: []api.PromotionStageObservation{{Project: "kargo-core", Name: "external-dns-prod"}},
+				}
+				observations, reports := 0, 0
+				observer := &kargoStageObserver{
+					integration: "prod",
+					snapshotter: kargoStageSnapshotterFunc(func(context.Context) (api.KargoStageSnapshot, error) {
+						observations++
+						if observations == 1 && tc.snapshotErr != nil {
+							partial := complete
+							partial.Stages = nil
+							return partial, tc.snapshotErr
+						}
+						return complete, nil
+					}),
+					reporter: kargoStageSnapshotReporterFunc(func(
+						_ context.Context, integration string, got api.KargoStageSnapshot,
+					) error {
+						reports++
+						if integration != "prod" || !reflect.DeepEqual(got, complete) {
+							t.Fatalf("report %d = %q %+v, want prod %+v", reports, integration, got, complete)
+						}
+						if reports == 1 {
+							return tc.reportErr
+						}
+						return nil
+					}),
+					logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+				}
+				if err := observer.Run(ctx); err != nil {
+					t.Fatal(err)
+				}
+				if observations != tc.wantObservations || reports != tc.wantReports {
+					t.Errorf("observations = %d, reports = %d, want %d and %d",
+						observations, reports, tc.wantObservations, tc.wantReports)
+				}
+			})
+		})
 	}
 }

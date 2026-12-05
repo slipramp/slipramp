@@ -420,6 +420,7 @@ func waitForRetry(ctx context.Context, delay time.Duration) bool {
 	case <-ctx.Done():
 		return false
 	case <-timer.C:
-		return true
+		// The timer and cancellation can both be ready.
+		return ctx.Err() == nil
 	}
 }

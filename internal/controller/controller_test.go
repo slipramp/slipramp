@@ -95,6 +95,16 @@ func (s *stubRunJobs) Delete(ctx context.Context, handle runjob.Handle) error {
 	return s.delete(ctx, handle)
 }
 
+func TestWaitForRetryCanceledWithExpiredTimer(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if waitForRetry(ctx, 0) {
+		t.Fatal("expired timer allowed a retry after cancellation")
+	}
+}
+
 func TestControllerStopsWhenContextIsCanceled(t *testing.T) {
 	t.Parallel()
 

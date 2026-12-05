@@ -25,7 +25,6 @@ type kargoStageObserver struct {
 	snapshotter kargoStageSnapshotter
 	reporter    kargoStageSnapshotReporter
 	logger      *slog.Logger
-	interval    time.Duration
 }
 
 func newKargoStageObservers(
@@ -44,7 +43,6 @@ func newKargoStageObservers(
 				"component", "kargo-stage-observer",
 				"integration", integration,
 			),
-			interval: kargoStageObservationPeriod,
 		})
 	}
 
@@ -61,7 +59,7 @@ func (o *kargoStageObserver) Run(ctx context.Context) error {
 					return nil
 				}
 				o.logger.Warn("observe Kargo Stages", "error", err)
-				if !waitForRetry(ctx, o.interval) {
+				if !waitForRetry(ctx, kargoStageObservationPeriod) {
 					return nil
 				}
 				continue
@@ -83,7 +81,7 @@ func (o *kargoStageObserver) Run(ctx context.Context) error {
 			}
 		}
 
-		if !waitForRetry(ctx, o.interval) {
+		if !waitForRetry(ctx, kargoStageObservationPeriod) {
 			return nil
 		}
 	}
