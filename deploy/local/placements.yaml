@@ -56,6 +56,9 @@ placements:
       prod-known-hosts:
         secretRef:
           name: kcloud-ops-known-hosts
+      aws-iam:
+        secretRef:
+          name: aws-iam
       kcloud-ops-git:
         secretRef:
           name: kcloud-ops-git
