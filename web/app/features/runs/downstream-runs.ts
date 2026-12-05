@@ -7,6 +7,8 @@ export function downstreamRunsForArtifacts(
   const byRunId = new Map<string, { run: Run; artifactNames: string[] }>();
   for (const artifact of artifacts) {
     for (const run of artifactRuns[artifact.id] ?? []) {
+      if (run.id === artifact.runId) continue;
+
       const existing = byRunId.get(run.id);
       if (existing) {
         existing.artifactNames.push(artifact.name);
