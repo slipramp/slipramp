@@ -707,6 +707,22 @@ func (s *productAuthStore) ListAPIKeys(_ context.Context, principalID uuid.UUID)
 	return keys, nil
 }
 
+func (s *productAuthStore) UpdateAPIKeyScopes(
+	ctx context.Context,
+	keyID uuid.UUID,
+	scopes []productidentity.Scope,
+	asOf time.Time,
+) (productidentity.APIKey, error) {
+	key, err := s.GetAPIKey(ctx, keyID)
+	if err != nil || key.RevokedAt != nil || (key.ExpiresAt != nil && !asOf.Before(*key.ExpiresAt)) {
+		return productidentity.APIKey{}, productidentity.ErrCredentialNotFound
+	}
+	key.Scopes = scopes
+	s.apiKeys[key.TokenDigest] = key
+
+	return key, nil
+}
+
 func (s *productAuthStore) TouchAPIKey(_ context.Context, keyID uuid.UUID, lastUsedAt time.Time) error {
 	for digest, key := range s.apiKeys {
 		if key.ID != keyID || key.RevokedAt != nil ||

@@ -2348,6 +2348,11 @@ type APIKeyList struct {
 // APIKeyScope defines model for APIKeyScope.
 type APIKeyScope = string
 
+// APIKeyScopeUpdate defines model for APIKeyScopeUpdate.
+type APIKeyScopeUpdate struct {
+	Scopes []APIKeyScope `json:"scopes"`
+}
+
 // Action defines model for Action.
 type Action struct {
 	Artifacts        *map[string]ArtifactDeclaration `json:"artifacts,omitempty"`
@@ -5891,6 +5896,9 @@ type UploadRunArtifactParams struct {
 // CreateAPIKeyJSONRequestBody defines body for CreateAPIKey for application/json ContentType.
 type CreateAPIKeyJSONRequestBody = APIKeyCreate
 
+// UpdateAPIKeyScopesJSONRequestBody defines body for UpdateAPIKeyScopes for application/json ContentType.
+type UpdateAPIKeyScopesJSONRequestBody = APIKeyScopeUpdate
+
 // ExchangeNativeOIDCLoginJSONRequestBody defines body for ExchangeNativeOIDCLogin for application/json ContentType.
 type ExchangeNativeOIDCLoginJSONRequestBody = NativeOIDCExchange
 
@@ -6609,6 +6617,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /api/v1/auth/api-keys/{apiKeyId} (the `RevokeAPIKey` operationId).
 	RevokeAPIKey(ctx context.Context, apiKeyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateAPIKeyScopesWithBody Replace an API key's scopes
+	//
+	// A signed-in user can update their own active keys. A signed-in administrator can also update active service-account keys. The existing token uses the new scopes on subsequent requests.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/v1/auth/api-keys/{apiKeyId} (the `UpdateAPIKeyScopes` operationId).
+	UpdateAPIKeyScopesWithBody(ctx context.Context, apiKeyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateAPIKeyScopes Replace an API key's scopes
+	//
+	// A signed-in user can update their own active keys. A signed-in administrator can also update active service-account keys. The existing token uses the new scopes on subsequent requests.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/v1/auth/api-keys/{apiKeyId} (the `UpdateAPIKeyScopes` operationId).
+	UpdateAPIKeyScopes(ctx context.Context, apiKeyID openapi_types.UUID, body UpdateAPIKeyScopesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CompleteOIDCLogin Complete OIDC login
 	//
@@ -7642,6 +7668,44 @@ func (c *Client) CreateAPIKey(ctx context.Context, body CreateAPIKeyJSONRequestB
 // Corresponds with DELETE /api/v1/auth/api-keys/{apiKeyId} (the `RevokeAPIKey` operationId).
 func (c *Client) RevokeAPIKey(ctx context.Context, apiKeyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRevokeAPIKeyRequest(c.Server, apiKeyID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateAPIKeyScopesWithBody Replace an API key's scopes
+//
+// A signed-in user can update their own active keys. A signed-in administrator can also update active service-account keys. The existing token uses the new scopes on subsequent requests.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/v1/auth/api-keys/{apiKeyId} (the `UpdateAPIKeyScopes` operationId).
+func (c *Client) UpdateAPIKeyScopesWithBody(ctx context.Context, apiKeyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateAPIKeyScopesRequestWithBody(c.Server, apiKeyID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateAPIKeyScopes Replace an API key's scopes
+//
+// A signed-in user can update their own active keys. A signed-in administrator can also update active service-account keys. The existing token uses the new scopes on subsequent requests.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/v1/auth/api-keys/{apiKeyId} (the `UpdateAPIKeyScopes` operationId).
+func (c *Client) UpdateAPIKeyScopes(ctx context.Context, apiKeyID openapi_types.UUID, body UpdateAPIKeyScopesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateAPIKeyScopesRequest(c.Server, apiKeyID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10045,6 +10109,53 @@ func NewRevokeAPIKeyRequest(server string, apiKeyID openapi_types.UUID) (*http.R
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewUpdateAPIKeyScopesRequest calls the generic UpdateAPIKeyScopes builder with application/json body
+func NewUpdateAPIKeyScopesRequest(server string, apiKeyID openapi_types.UUID, body UpdateAPIKeyScopesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateAPIKeyScopesRequestWithBody(server, apiKeyID, "application/json", bodyReader)
+}
+
+// NewUpdateAPIKeyScopesRequestWithBody constructs an http.Request for the UpdateAPIKeyScopes method, with any body, and a specified content type
+func NewUpdateAPIKeyScopesRequestWithBody(server string, apiKeyID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "apiKeyId", apiKeyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/auth/api-keys/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -15236,6 +15347,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /api/v1/auth/api-keys/{apiKeyId} (the `RevokeAPIKey` operationId).
 	RevokeAPIKeyWithResponse(ctx context.Context, apiKeyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*RevokeAPIKeyResponse, error)
 
+	// UpdateAPIKeyScopesWithBodyWithResponse Replace an API key's scopes
+	//
+	// A signed-in user can update their own active keys. A signed-in administrator can also update active service-account keys. The existing token uses the new scopes on subsequent requests.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/auth/api-keys/{apiKeyId} (the `UpdateAPIKeyScopes` operationId).
+	UpdateAPIKeyScopesWithBodyWithResponse(ctx context.Context, apiKeyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAPIKeyScopesResponse, error)
+
+	// UpdateAPIKeyScopesWithResponse Replace an API key's scopes
+	//
+	// A signed-in user can update their own active keys. A signed-in administrator can also update active service-account keys. The existing token uses the new scopes on subsequent requests.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/auth/api-keys/{apiKeyId} (the `UpdateAPIKeyScopes` operationId).
+	UpdateAPIKeyScopesWithResponse(ctx context.Context, apiKeyID openapi_types.UUID, body UpdateAPIKeyScopesJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAPIKeyScopesResponse, error)
+
 	// CompleteOIDCLoginWithResponse Complete OIDC login
 	//
 	// Validates the OIDC authorization response, enrolls or refreshes the configured user, and redirects with either a browser session or a native one-time grant.
@@ -16748,6 +16877,89 @@ func (r RevokeAPIKeyResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RevokeAPIKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateAPIKeyScopesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *APIKey
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *Problem
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Problem
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *Problem
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *Problem
+	// ApplicationProblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationProblemJSON413 *RequestTooLargeResponse
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateAPIKeyScopesResponse) GetJSON200() *APIKey {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r UpdateAPIKeyScopesResponse) GetApplicationProblemJSON400() *Problem {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r UpdateAPIKeyScopesResponse) GetApplicationProblemJSON401() *Problem {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r UpdateAPIKeyScopesResponse) GetApplicationProblemJSON403() *Problem {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r UpdateAPIKeyScopesResponse) GetApplicationProblemJSON404() *Problem {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r UpdateAPIKeyScopesResponse) GetApplicationProblemJSON413() *RequestTooLargeResponse {
+	return r.ApplicationProblemJSON413
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r UpdateAPIKeyScopesResponse) GetApplicationProblemJSON500() *Problem {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateAPIKeyScopesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateAPIKeyScopesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateAPIKeyScopesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateAPIKeyScopesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24237,6 +24449,36 @@ func (c *ClientWithResponses) RevokeAPIKeyWithResponse(ctx context.Context, apiK
 	return ParseRevokeAPIKeyResponse(rsp)
 }
 
+// UpdateAPIKeyScopesWithBodyWithResponse Replace an API key's scopes
+//
+// A signed-in user can update their own active keys. A signed-in administrator can also update active service-account keys. The existing token uses the new scopes on subsequent requests.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/auth/api-keys/{apiKeyId} (the `UpdateAPIKeyScopes` operationId).
+func (c *ClientWithResponses) UpdateAPIKeyScopesWithBodyWithResponse(ctx context.Context, apiKeyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAPIKeyScopesResponse, error) {
+	rsp, err := c.UpdateAPIKeyScopesWithBody(ctx, apiKeyID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateAPIKeyScopesResponse(rsp)
+}
+
+// UpdateAPIKeyScopesWithResponse Replace an API key's scopes
+//
+// A signed-in user can update their own active keys. A signed-in administrator can also update active service-account keys. The existing token uses the new scopes on subsequent requests.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/auth/api-keys/{apiKeyId} (the `UpdateAPIKeyScopes` operationId).
+func (c *ClientWithResponses) UpdateAPIKeyScopesWithResponse(ctx context.Context, apiKeyID openapi_types.UUID, body UpdateAPIKeyScopesJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAPIKeyScopesResponse, error) {
+	rsp, err := c.UpdateAPIKeyScopes(ctx, apiKeyID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateAPIKeyScopesResponse(rsp)
+}
+
 // CompleteOIDCLoginWithResponse Complete OIDC login
 //
 // Validates the OIDC authorization response, enrolls or refreshes the configured user, and redirects with either a browser session or a native one-time grant.
@@ -26416,6 +26658,74 @@ func ParseRevokeAPIKeyResponse(rsp *http.Response) (*RevokeAPIKeyResponse, error
 			return nil, err
 		}
 		response.ApplicationProblemJSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateAPIKeyScopesResponse parses an HTTP response from a UpdateAPIKeyScopesWithResponse call
+func ParseUpdateAPIKeyScopesResponse(rsp *http.Response) (*UpdateAPIKeyScopesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateAPIKeyScopesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest APIKey
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLargeResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON413 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest Problem
@@ -32589,6 +32899,9 @@ type ServerInterface interface {
 	// RevokeAPIKey Revoke an API key
 	// (DELETE /api/v1/auth/api-keys/{apiKeyId})
 	RevokeAPIKey(w http.ResponseWriter, r *http.Request, apiKeyID openapi_types.UUID)
+	// UpdateAPIKeyScopes Replace an API key's scopes
+	// (PATCH /api/v1/auth/api-keys/{apiKeyId})
+	UpdateAPIKeyScopes(w http.ResponseWriter, r *http.Request, apiKeyID openapi_types.UUID)
 	// CompleteOIDCLogin Complete OIDC login
 	// (GET /api/v1/auth/callback)
 	CompleteOIDCLogin(w http.ResponseWriter, r *http.Request, params CompleteOIDCLoginParams)
@@ -33025,6 +33338,32 @@ func (siw *ServerInterfaceWrapper) RevokeAPIKey(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevokeAPIKey(w, r, apiKeyID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAPIKeyScopes operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAPIKeyScopes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "apiKeyId" -------------
+	var apiKeyID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "apiKeyId", r.PathValue("apiKeyId"), &apiKeyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "apiKeyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAPIKeyScopes(w, r, apiKeyID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36954,6 +37293,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/auth/api-keys", wrapper.ListAPIKeys)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/api-keys", wrapper.CreateAPIKey)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/auth/api-keys/{apiKeyId}", wrapper.RevokeAPIKey)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/auth/api-keys/{apiKeyId}", wrapper.UpdateAPIKeyScopes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/principals", wrapper.ListPrincipals)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/principals/{principalId}", wrapper.GetPrincipal)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/principals/{principalId}", wrapper.UpdatePrincipal)
@@ -37615,6 +37955,115 @@ func (response RevokeAPIKey405ApplicationProblemPlusJSONResponse) VisitRevokeAPI
 type RevokeAPIKey500ApplicationProblemPlusJSONResponse Problem
 
 func (response RevokeAPIKey500ApplicationProblemPlusJSONResponse) VisitRevokeAPIKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAPIKeyScopesRequestObject struct {
+	APIKeyID openapi_types.UUID `json:"apiKeyId"`
+	Body     *UpdateAPIKeyScopesJSONRequestBody
+}
+
+type UpdateAPIKeyScopesResponseObject interface {
+	VisitUpdateAPIKeyScopesResponse(w http.ResponseWriter) error
+}
+
+type UpdateAPIKeyScopes200JSONResponse APIKey
+
+func (response UpdateAPIKeyScopes200JSONResponse) VisitUpdateAPIKeyScopesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAPIKeyScopes400ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateAPIKeyScopes400ApplicationProblemPlusJSONResponse) VisitUpdateAPIKeyScopesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAPIKeyScopes401ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateAPIKeyScopes401ApplicationProblemPlusJSONResponse) VisitUpdateAPIKeyScopesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAPIKeyScopes403ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateAPIKeyScopes403ApplicationProblemPlusJSONResponse) VisitUpdateAPIKeyScopesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAPIKeyScopes404ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateAPIKeyScopes404ApplicationProblemPlusJSONResponse) VisitUpdateAPIKeyScopesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAPIKeyScopes413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeResponseApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAPIKeyScopes413ApplicationProblemPlusJSONResponse) VisitUpdateAPIKeyScopesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAPIKeyScopes500ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateAPIKeyScopes500ApplicationProblemPlusJSONResponse) VisitUpdateAPIKeyScopesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -47150,6 +47599,9 @@ type StrictServerInterface interface {
 	// RevokeAPIKey Revoke an API key
 	// (DELETE /api/v1/auth/api-keys/{apiKeyId})
 	RevokeAPIKey(ctx context.Context, request RevokeAPIKeyRequestObject) (RevokeAPIKeyResponseObject, error)
+	// UpdateAPIKeyScopes Replace an API key's scopes
+	// (PATCH /api/v1/auth/api-keys/{apiKeyId})
+	UpdateAPIKeyScopes(ctx context.Context, request UpdateAPIKeyScopesRequestObject) (UpdateAPIKeyScopesResponseObject, error)
 	// CompleteOIDCLogin Complete OIDC login
 	// (GET /api/v1/auth/callback)
 	CompleteOIDCLogin(ctx context.Context, request CompleteOIDCLoginRequestObject) (CompleteOIDCLoginResponseObject, error)
@@ -47625,6 +48077,39 @@ func (sh *strictHandler) RevokeAPIKey(w http.ResponseWriter, r *http.Request, ap
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeAPIKeyResponseObject); ok {
 		if err := validResponse.VisitRevokeAPIKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAPIKeyScopes operation middleware
+func (sh *strictHandler) UpdateAPIKeyScopes(w http.ResponseWriter, r *http.Request, apiKeyID openapi_types.UUID) {
+	var request UpdateAPIKeyScopesRequestObject
+
+	request.APIKeyID = apiKeyID
+
+	var body UpdateAPIKeyScopesJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateAPIKeyScopes(ctx, request.(UpdateAPIKeyScopesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAPIKeyScopes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAPIKeyScopesResponseObject); ok {
+		if err := validResponse.VisitUpdateAPIKeyScopesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

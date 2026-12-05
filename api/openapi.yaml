@@ -238,6 +238,8 @@ components:
       $ref: ./components/authentication.yaml#/APIKeyList
     APIKeyCreate:
       $ref: ./components/authentication.yaml#/APIKeyCreate
+    APIKeyScopeUpdate:
+      $ref: ./components/authentication.yaml#/APIKeyScopeUpdate
     APIKeyCredential:
       $ref: ./components/authentication.yaml#/APIKeyCredential
     Principal:

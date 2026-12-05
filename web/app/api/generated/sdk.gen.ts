@@ -296,6 +296,9 @@ import type {
   UnlockTargetGateScopeData,
   UnlockTargetGateScopeErrors,
   UnlockTargetGateScopeResponses,
+  UpdateApiKeyScopesData,
+  UpdateApiKeyScopesErrors,
+  UpdateApiKeyScopesResponses,
   UpdatePrincipalData,
   UpdatePrincipalErrors,
   UpdatePrincipalResponses,
@@ -2314,6 +2317,34 @@ export const revokeApiKey = <ThrowOnError extends boolean = false>(
     ],
     url: "/api/v1/auth/api-keys/{apiKeyId}",
     ...options,
+  });
+
+/**
+ * Replace an API key's scopes
+ *
+ * A signed-in user can update their own active keys. A signed-in administrator can also update active service-account keys. The existing token uses the new scopes on subsequent requests.
+ */
+export const updateApiKeyScopes = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateApiKeyScopesData, ThrowOnError>,
+): RequestResult<UpdateApiKeyScopesResponses, UpdateApiKeyScopesErrors, ThrowOnError> =>
+  (options.client ?? client).patch<
+    UpdateApiKeyScopesResponses,
+    UpdateApiKeyScopesErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: "cookie",
+        name: "slipramp_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/auth/api-keys/{apiKeyId}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });
 
 /**

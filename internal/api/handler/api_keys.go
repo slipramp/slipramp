@@ -24,6 +24,12 @@ type AccessService interface {
 		[]productidentity.Scope,
 		*time.Time,
 	) (productauth.APIKeyCredential, error)
+	UpdateAPIKeyScopes(
+		context.Context,
+		productidentity.Authentication,
+		uuid.UUID,
+		[]productidentity.Scope,
+	) (productidentity.APIKey, error)
 	RevokeAPIKey(context.Context, productidentity.Authentication, uuid.UUID) error
 	ListPrincipals(context.Context) ([]productidentity.Principal, error)
 	GetPrincipal(context.Context, uuid.UUID) (productidentity.Principal, error)
@@ -115,6 +121,43 @@ func (h *Handler) CreateAPIKey(
 			Location: fmt.Sprintf("/api/v1/auth/api-keys/%s", credential.Key.ID),
 		},
 	}, nil
+}
+
+func (h *Handler) UpdateAPIKeyScopes(
+	ctx context.Context,
+	request api.UpdateAPIKeyScopesRequestObject,
+) (api.UpdateAPIKeyScopesResponseObject, error) {
+	authentication, err := currentProductAuthentication(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		problem := NewProblem(http.StatusBadRequest, "API key scopes are required.")
+
+		return api.UpdateAPIKeyScopes400ApplicationProblemPlusJSONResponse(problem), nil
+	}
+
+	key, err := h.productAuth.UpdateAPIKeyScopes(ctx, authentication, request.APIKeyID, productScopes(request.Body.Scopes))
+	if err != nil {
+		switch {
+		case errors.Is(err, productauth.ErrForbidden):
+			problem := NewProblem(http.StatusForbidden, "The caller cannot update this API key.")
+
+			return api.UpdateAPIKeyScopes403ApplicationProblemPlusJSONResponse(problem), nil
+		case errors.Is(err, productidentity.ErrCredentialNotFound):
+			problem := NewProblem(http.StatusNotFound, "No active API key exists with that ID.")
+
+			return api.UpdateAPIKeyScopes404ApplicationProblemPlusJSONResponse(problem), nil
+		case errors.Is(err, productidentity.ErrInvalid):
+			problem := NewProblem(http.StatusBadRequest, err.Error())
+
+			return api.UpdateAPIKeyScopes400ApplicationProblemPlusJSONResponse(problem), nil
+		default:
+			return nil, err
+		}
+	}
+
+	return api.UpdateAPIKeyScopes200JSONResponse(apiKeyResponse(key)), nil
 }
 
 func (h *Handler) RevokeAPIKey(

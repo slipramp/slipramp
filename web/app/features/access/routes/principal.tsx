@@ -2,7 +2,8 @@ import { Alert, Badge, Button, Group, Paper, SimpleGrid, Stack, Text } from "@ma
 import type { ReactNode } from "react";
 import { Form, redirect, useNavigation } from "react-router";
 
-import { apiKeyCreateBody } from "~/features/access/api-key-form";
+import { apiKeyCreateBody, shouldRevalidateAPIKeys } from "~/features/access/api-key-form";
+import { saveAPIKeyScopes, type AccessActionResult } from "~/features/access/api-key-form.server";
 import { createServerAPIClient } from "~/api/client.server";
 import {
   createPrincipalApiKey,
@@ -27,6 +28,8 @@ import { pageFromSearchParam } from "~/shared/search-params";
 import type { Route } from "./+types/principal";
 
 const pageSize = 25;
+
+export const shouldRevalidate = shouldRevalidateAPIKeys;
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: pageTitle(loaderData?.principal?.displayName ?? "Principal") }];
@@ -67,7 +70,11 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
   };
 }
 
-export async function action({ context, params, request }: Route.ActionArgs) {
+export async function action({
+  context,
+  params,
+  request,
+}: Route.ActionArgs): Promise<AccessActionResult> {
   const formData = await request.formData();
   const client = createServerAPIClient(request, context);
 
@@ -82,6 +89,8 @@ export async function action({ context, params, request }: Route.ActionArgs) {
         ? { token: result.data.token }
         : { error: problemDetail(result.error, "The service-account key could not be created.") };
     }
+    case "update-api-key-scopes":
+      return saveAPIKeyScopes(client, formData);
     case "revoke-api-key": {
       const result = await revokeApiKey({
         client,
@@ -267,6 +276,7 @@ export default function Principal({ actionData, loaderData }: Route.ComponentPro
         <APIKeyTable
           apiKeys={loaderData.apiKeys}
           available={loaderData.apiKeysAvailable}
+          canEditScopes={isCurrentPrincipal || principal.kind === "service-account"}
           loadedAt={loaderData.loadedAt}
         />
         {loaderData.apiKeysAvailable && loaderData.total > 0 ? (

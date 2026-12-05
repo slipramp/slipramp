@@ -99,6 +99,27 @@ func (d *Database) GetAPIKeyPrincipal(
 	return key, principal, nil
 }
 
+func (d *Database) UpdateAPIKeyScopes(
+	ctx context.Context,
+	keyID uuid.UUID,
+	scopes []productidentity.Scope,
+	asOf time.Time,
+) (productidentity.APIKey, error) {
+	row, err := d.queries.UpdateAPIKeyScopes(ctx, storedb.UpdateAPIKeyScopesParams{
+		ID:     databaseUUID(keyID),
+		Scopes: apiKeyScopes(scopes),
+		AsOf:   databaseTime(asOf),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return productidentity.APIKey{}, productidentity.ErrCredentialNotFound
+	}
+	if err != nil {
+		return productidentity.APIKey{}, fmt.Errorf("update API key scopes: %w", err)
+	}
+
+	return apiKeyFromRow(row)
+}
+
 func (d *Database) TouchAPIKey(ctx context.Context, keyID uuid.UUID, lastUsedAt time.Time) error {
 	rowsAffected, err := d.queries.TouchAPIKey(
 		ctx,

@@ -131,6 +131,14 @@ FROM api_keys
 WHERE principal_id = sqlc.arg(principal_id)
 ORDER BY created_at DESC, id DESC;
 
+-- name: UpdateAPIKeyScopes :one
+UPDATE api_keys
+SET scopes = sqlc.arg(scopes)
+WHERE id = sqlc.arg(id)
+  AND revoked_at IS NULL
+  AND (expires_at IS NULL OR expires_at > sqlc.arg(as_of))
+RETURNING *;
+
 -- name: TouchAPIKey :execrows
 UPDATE api_keys
 SET last_used_at = GREATEST(

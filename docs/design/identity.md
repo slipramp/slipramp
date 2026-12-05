@@ -69,6 +69,11 @@ Users create their own keys through a local session. Administrators create
 service accounts and their keys through authenticated product operations. There
 is no bootstrap API key or anonymous product bypass.
 
+Users can replace the scopes on their own active keys through a local session.
+Administrators can also edit active service-account keys through a local
+session. An active key is unexpired and unrevoked. Scope changes apply to
+subsequent requests using the existing token.
+
 | Operation | Minimum role | API-key scope |
 | --- | --- | --- |
 | Read product state, history, logs, and non-sensitive Artifact contents | viewer | `slipramp:read` |

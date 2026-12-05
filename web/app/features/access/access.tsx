@@ -1,9 +1,11 @@
 import {
+  Alert,
   Badge,
   Button,
   Checkbox,
   Code,
   Group,
+  Modal,
   NativeSelect,
   Paper,
   SimpleGrid,
@@ -12,10 +14,18 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
-import { Form, useNavigation } from "react-router";
+import { useEffect, useState, type CSSProperties } from "react";
+import { Form, useFetcher, useNavigation, useSearchParams } from "react-router";
 
-import { apiKeyScopeOptions } from "~/features/access/api-key-form";
+import {
+  apiKeyForScopeEditing,
+  apiKeyIsActive,
+  apiKeyScopeOptions,
+  editScopesParam,
+  updateScopeEditSearchParams,
+} from "~/features/access/api-key-form";
 import type { ApiKey, ApiKeyScope } from "~/api/generated";
+import { useActionSuccessToast } from "~/shared/action-notifications";
 import { RelativeTime } from "~/shared/display-values";
 
 export function CreatedToken({ token }: Readonly<{ token: string }>) {
@@ -64,13 +74,7 @@ export function APIKeyForm({
           />
         </SimpleGrid>
         <Group align="flex-end" gap="lg" justify="space-between" wrap="wrap">
-          <Checkbox.Group label="Scopes" style={{ flex: "1 1 720px" }} withAsterisk>
-            <Group mt="xs">
-              {apiKeyScopeOptions.map((scope) => (
-                <Checkbox key={scope.value} label={scope.label} name="scopes" value={scope.value} />
-              ))}
-            </Group>
-          </Checkbox.Group>
+          <APIKeyScopeFields style={{ flex: "1 1 720px" }} />
           <Button loading={isSubmitting} type="submit">
             Create API key
           </Button>
@@ -83,8 +87,23 @@ export function APIKeyForm({
 export function APIKeyTable({
   apiKeys,
   available = true,
+  canEditScopes = true,
   loadedAt,
-}: Readonly<{ apiKeys: ApiKey[]; available?: boolean; loadedAt: number }>) {
+}: Readonly<{
+  apiKeys: ApiKey[];
+  available?: boolean;
+  canEditScopes?: boolean;
+  loadedAt: number;
+}>) {
+  const [params, setParams] = useSearchParams();
+  const editingKey = canEditScopes ? apiKeyForScopeEditing(params, apiKeys, loadedAt) : undefined;
+
+  useEffect(() => {
+    if (available && params.has(editScopesParam) && !editingKey) {
+      setParams(updateScopeEditSearchParams(params), { preventScrollReset: true, replace: true });
+    }
+  }, [available, editingKey, params, setParams]);
+
   if (!available) {
     return <Text c="dimmed">API keys are unavailable while the API is disconnected.</Text>;
   }
@@ -135,19 +154,121 @@ export function APIKeyTable({
                 <CredentialStatus apiKey={apiKey} loadedAt={loadedAt} />
               </Table.Td>
               <Table.Td>
-                {apiKey.revokedAt ? null : (
-                  <Form method="post">
-                    <input name="intent" type="hidden" value="revoke-api-key" />
-                    <input name="apiKeyId" type="hidden" value={apiKey.id} />
-                    <RevokeAPIKeyButton apiKeyId={apiKey.id} />
-                  </Form>
-                )}
+                <Group gap="xs" justify="flex-end" wrap="nowrap">
+                  {canEditScopes && apiKeyIsActive(apiKey, loadedAt) ? (
+                    <Button
+                      onClick={() =>
+                        setParams(updateScopeEditSearchParams(params, apiKey.id), {
+                          preventScrollReset: true,
+                        })
+                      }
+                      size="compact-xs"
+                      variant="subtle"
+                    >
+                      Edit scopes
+                    </Button>
+                  ) : null}
+                  {apiKey.revokedAt ? null : (
+                    <Form method="post">
+                      <input name="intent" type="hidden" value="revoke-api-key" />
+                      <input name="apiKeyId" type="hidden" value={apiKey.id} />
+                      <RevokeAPIKeyButton apiKeyId={apiKey.id} />
+                    </Form>
+                  )}
+                </Group>
               </Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>
       </Table>
+      {editingKey ? (
+        <APIKeyScopeEditor
+          apiKey={editingKey}
+          key={editingKey.id}
+          onClose={() =>
+            setParams(updateScopeEditSearchParams(params), {
+              preventScrollReset: true,
+              replace: true,
+            })
+          }
+        />
+      ) : null}
     </Table.ScrollContainer>
+  );
+}
+
+function APIKeyScopeFields({
+  disabled,
+  onChange,
+  style,
+  value,
+}: Readonly<{
+  disabled?: boolean;
+  onChange?: (scopes: string[]) => void;
+  style?: CSSProperties;
+  value?: string[];
+}>) {
+  return (
+    <Checkbox.Group
+      disabled={disabled}
+      label="Scopes"
+      onChange={onChange}
+      style={style}
+      value={value}
+      withAsterisk
+    >
+      <Group mt="xs">
+        {apiKeyScopeOptions.map((scope) => (
+          <Checkbox key={scope.value} label={scope.label} name="scopes" value={scope.value} />
+        ))}
+      </Group>
+    </Checkbox.Group>
+  );
+}
+
+function APIKeyScopeEditor({ apiKey, onClose }: Readonly<{ apiKey: ApiKey; onClose: () => void }>) {
+  const fetcher = useFetcher<{ message?: string; error?: string }>();
+  const [scopes, setScopes] = useState<string[]>(apiKey.scopes);
+  const busy = fetcher.state !== "idle";
+  const message = busy ? undefined : fetcher.data?.message;
+  useActionSuccessToast(busy ? undefined : fetcher.data, "Access updated", message);
+
+  useEffect(() => {
+    if (message) onClose();
+  }, [message, onClose]);
+
+  return (
+    <Modal
+      centered
+      closeOnClickOutside={!busy}
+      closeOnEscape={!busy}
+      onClose={onClose}
+      opened
+      size="lg"
+      title={`Edit scopes for ${apiKey.name}`}
+      withCloseButton={!busy}
+    >
+      <fetcher.Form method="post">
+        <Stack gap="lg">
+          <input name="intent" type="hidden" value="update-api-key-scopes" />
+          <input name="apiKeyId" type="hidden" value={apiKey.id} />
+          {!busy && fetcher.data?.error ? (
+            <Alert color="red" title="Could not save scopes">
+              {fetcher.data.error}
+            </Alert>
+          ) : null}
+          <APIKeyScopeFields disabled={busy} onChange={setScopes} value={scopes} />
+          <Group justify="flex-end">
+            <Button disabled={busy} onClick={onClose} type="button" variant="default">
+              Cancel
+            </Button>
+            <Button disabled={scopes.length === 0} loading={busy} type="submit">
+              Save scopes
+            </Button>
+          </Group>
+        </Stack>
+      </fetcher.Form>
+    </Modal>
   );
 }
 
@@ -206,7 +327,7 @@ function CredentialStatus({ apiKey, loadedAt }: Readonly<{ apiKey: ApiKey; loade
       </Badge>
     );
   }
-  if (apiKey.expiresAt && Date.parse(apiKey.expiresAt) <= loadedAt) {
+  if (!apiKeyIsActive(apiKey, loadedAt)) {
     return (
       <Badge color="orange" variant="light">
         Expired

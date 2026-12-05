@@ -3,6 +3,7 @@ package store
 import (
 	"crypto/sha256"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -147,6 +148,22 @@ func TestProductIdentityPersistenceIntegration(t *testing.T) {
 	if loadedKey.LastUsedAt == nil || !loadedKey.LastUsedAt.Equal(keyUsedAt) {
 		t.Errorf("LastUsedAt = %v, want %s", loadedKey.LastUsedAt, keyUsedAt)
 	}
+
+	scopes := []productidentity.Scope{productidentity.ScopePromotionsSubmit}
+	updatedKey, err := database.UpdateAPIKeyScopes(ctx, key.ID, scopes, keyUsedAt)
+	if err != nil || !slices.Equal(updatedKey.Scopes, scopes) {
+		t.Fatalf("UpdateAPIKeyScopes() = %#v, error = %v", updatedKey, err)
+	}
+	loadedKey, _, err = database.GetAPIKeyPrincipal(ctx, apiKeyDigest)
+	if err != nil || !slices.Equal(loadedKey.Scopes, scopes) || loadedKey.ID != key.ID ||
+		loadedKey.LastUsedAt == nil || !loadedKey.LastUsedAt.Equal(keyUsedAt) ||
+		loadedKey.ExpiresAt == nil || !loadedKey.ExpiresAt.Equal(*key.ExpiresAt) {
+		t.Fatalf("GetAPIKeyPrincipal() after scope update = %#v, error = %v", loadedKey, err)
+	}
+	if _, err := database.UpdateAPIKeyScopes(ctx, key.ID, scopes, *key.ExpiresAt); !errors.Is(err, productidentity.ErrCredentialNotFound) {
+		t.Errorf("UpdateAPIKeyScopes() at expiry error = %v, want not found", err)
+	}
+
 	revokedAt := keyUsedAt.Add(time.Minute)
 	if err := database.RevokeAPIKeysByPrincipal(ctx, serviceAccount.ID, revokedAt); err != nil {
 		t.Fatalf("RevokeAPIKeysByPrincipal() error = %v", err)
@@ -160,6 +177,9 @@ func TestProductIdentityPersistenceIntegration(t *testing.T) {
 	}
 	if loadedKey.RevokedAt == nil || !loadedKey.RevokedAt.Equal(revokedAt) {
 		t.Errorf("RevokedAt = %v, want %s", loadedKey.RevokedAt, revokedAt)
+	}
+	if _, err := database.UpdateAPIKeyScopes(ctx, key.ID, scopes, revokedAt); !errors.Is(err, productidentity.ErrCredentialNotFound) {
+		t.Errorf("UpdateAPIKeyScopes() after revocation error = %v, want not found", err)
 	}
 	if err := database.TouchAPIKey(ctx, key.ID, revokedAt.Add(time.Minute)); !errors.Is(err, productidentity.ErrCredentialNotFound) {
 		t.Errorf("TouchAPIKey() after revocation error = %v, want not found", err)

@@ -548,6 +548,40 @@ func (q *Queries) TouchWebSession(ctx context.Context, arg TouchWebSessionParams
 	return result.RowsAffected(), nil
 }
 
+const updateAPIKeyScopes = `-- name: UpdateAPIKeyScopes :one
+UPDATE api_keys
+SET scopes = $1
+WHERE id = $2
+  AND revoked_at IS NULL
+  AND (expires_at IS NULL OR expires_at > $3)
+RETURNING id, principal_id, created_by_principal_id, name, token_prefix, token_digest, scopes, created_at, expires_at, last_used_at, revoked_at
+`
+
+type UpdateAPIKeyScopesParams struct {
+	Scopes []string
+	ID     pgtype.UUID
+	AsOf   pgtype.Timestamptz
+}
+
+func (q *Queries) UpdateAPIKeyScopes(ctx context.Context, arg UpdateAPIKeyScopesParams) (ApiKey, error) {
+	row := q.db.QueryRow(ctx, updateAPIKeyScopes, arg.Scopes, arg.ID, arg.AsOf)
+	var i ApiKey
+	err := row.Scan(
+		&i.ID,
+		&i.PrincipalID,
+		&i.CreatedByPrincipalID,
+		&i.Name,
+		&i.TokenPrefix,
+		&i.TokenDigest,
+		&i.Scopes,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.LastUsedAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
 const updateOIDCIdentity = `-- name: UpdateOIDCIdentity :one
 UPDATE oidc_identities
 SET email = $1,

@@ -1,7 +1,8 @@
 import { Alert, Paper, Stack } from "@mantine/core";
 import { redirect } from "react-router";
 
-import { apiKeyCreateBody } from "~/features/access/api-key-form";
+import { apiKeyCreateBody, shouldRevalidateAPIKeys } from "~/features/access/api-key-form";
+import { saveAPIKeyScopes, type AccessActionResult } from "~/features/access/api-key-form.server";
 import { createServerAPIClient } from "~/api/client.server";
 import { createApiKey, listApiKeys, revokeApiKey } from "~/api/generated";
 import { APIKeyForm, APIKeyTable, CreatedToken } from "~/features/access/access";
@@ -15,6 +16,8 @@ import { pageFromSearchParam } from "~/shared/search-params";
 import type { Route } from "./+types/access";
 
 const pageSize = 25;
+
+export const shouldRevalidate = shouldRevalidateAPIKeys;
 
 export function meta() {
   return [{ title: pageTitle("Personal API keys") }];
@@ -47,7 +50,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   };
 }
 
-export async function action({ context, request }: Route.ActionArgs) {
+export async function action({ context, request }: Route.ActionArgs): Promise<AccessActionResult> {
   const formData = await request.formData();
   const client = createServerAPIClient(request, context);
 
@@ -58,6 +61,8 @@ export async function action({ context, request }: Route.ActionArgs) {
         ? { token: result.data.token }
         : { error: problemDetail(result.error, "The API key could not be created.") };
     }
+    case "update-api-key-scopes":
+      return saveAPIKeyScopes(client, formData);
     case "revoke-api-key": {
       const result = await revokeApiKey({
         client,

@@ -4447,6 +4447,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
   /api/v1/auth/api-keys/{apiKeyId}:
+    parameters:
+      - name: apiKeyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateAPIKeyScopes
+      summary: Replace an API key's scopes
+      description: A signed-in user can update their own active keys. A signed-in administrator can also update active service-account keys. The existing token uses the new scopes on subsequent requests.
+      security:
+        - ProductSession: []
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/APIKeyScopeUpdate'
+      responses:
+        '200':
+          description: The API key with updated scopes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIKey'
+        '400':
+          description: The API key identity or scopes are invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: A valid product session is required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The caller cannot update this API key.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The API key is missing, expired, or revoked.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          $ref: '#/components/responses/RequestTooLargeResponse'
+        '500':
+          description: The API key scopes could not be updated.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
     delete:
       operationId: revokeAPIKey
       summary: Revoke an API key
@@ -4456,13 +4516,6 @@ paths:
         - ProductBearer: []
       tags:
         - Authentication
-      parameters:
-        - name: apiKeyId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
       responses:
         '204':
           description: The API key is revoked.
@@ -6302,6 +6355,18 @@ components:
         expiresAt:
           type: string
           format: date-time
+    APIKeyScopeUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - scopes
+      properties:
+        scopes:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/APIKeyScope'
     APIKeyCredential:
       allOf:
         - $ref: '#/components/schemas/APIKey'

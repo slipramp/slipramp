@@ -81,6 +81,17 @@ func TestServiceCreatesAuthenticatesAndRevokesAPIKey(t *testing.T) {
 		t.Errorf("API key touch count = %d, want 1", store.keyTouches)
 	}
 
+	updated, err := service.UpdateAPIKeyScopes(t.Context(), session, credential.Key.ID,
+		[]productidentity.Scope{productidentity.ScopeRunsWrite})
+	if err != nil || updated.ID != credential.Key.ID || updated.TokenDigest != credential.Key.TokenDigest {
+		t.Fatalf("UpdateAPIKeyScopes() = %#v, error = %v", updated, err)
+	}
+	authentication, err = service.AuthenticateAPIKey(t.Context(), credential.Token)
+	if err != nil || !authentication.Authorizes(productidentity.PermissionRunsWrite) ||
+		authentication.Authorizes(productidentity.PermissionRead) || authentication.Authorizes(productidentity.PermissionRunsReview) {
+		t.Fatalf("authentication after scope update = %#v, error = %v", authentication, err)
+	}
+
 	if err := service.RevokeAPIKey(context.Background(), session, credential.Key.ID); err != nil {
 		t.Fatalf("RevokeAPIKey() error = %v", err)
 	}
@@ -99,8 +110,8 @@ func TestServiceCreatesAuthenticatesAndRevokesAPIKey(t *testing.T) {
 	if !errors.Is(err, productidentity.ErrUnauthenticated) {
 		t.Fatalf("authentication after revocation error = %v, want unauthenticated", err)
 	}
-	if store.keyTouches != 1 {
-		t.Errorf("revoked API key touch count = %d, want 1", store.keyTouches)
+	if store.keyTouches != 2 {
+		t.Errorf("revoked API key touch count = %d, want 2", store.keyTouches)
 	}
 }
 
@@ -397,6 +408,70 @@ func TestServiceAdministersPrincipalStateAndCredentials(t *testing.T) {
 	}
 	if err := service.RevokePrincipalSessions(context.Background(), user.ID); err != nil {
 		t.Fatalf("second RevokePrincipalSessions() error = %v", err)
+	}
+}
+
+func TestUpdateAPIKeyScopesAuthorizationAndValidation(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, time.October, 20, 12, 0, 0, 0, time.UTC)
+	store := newProductAuthStore()
+	service := newTestService(t, store, &recordingOIDCProvider{}, now)
+	owner := productidentity.Principal{
+		ID: uuid.New(), Kind: productidentity.KindUser, Role: productidentity.RoleViewer,
+		DisplayName: "Owner", CreatedAt: now, UpdatedAt: now,
+	}
+	admin := owner
+	admin.ID = uuid.New()
+	admin.Role = productidentity.RoleAdmin
+	account := owner
+	account.ID = uuid.New()
+	account.Kind = productidentity.KindServiceAccount
+	for _, principal := range []productidentity.Principal{owner, admin, account} {
+		store.principals[principal.ID] = principal
+	}
+	ownerSession := productidentity.Authentication{
+		Principal: owner, Method: productidentity.AuthenticationMethodWebSession, CredentialID: uuid.New(),
+	}
+	adminSession := ownerSession
+	adminSession.Principal = admin
+	adminKey := adminSession
+	adminKey.Method = productidentity.AuthenticationMethodAPIKey
+	adminKey.CredentialLabel = "admin key"
+	adminKey.Scopes = []productidentity.Scope{productidentity.ScopeAdmin}
+	read := []productidentity.Scope{productidentity.ScopeRead}
+	personal, err := service.CreateUserAPIKey(t.Context(), ownerSession, "personal", read, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	automation, err := service.CreatePrincipalAPIKey(t.Context(), account.ID, admin.ID, "automation", read, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		auth   productidentity.Authentication
+		keyID  uuid.UUID
+		scopes []productidentity.Scope
+		want   error
+	}{
+		{"owner session", ownerSession, personal.Key.ID, read, nil},
+		{"admin session for service account", adminSession, automation.Key.ID, read, nil},
+		{"admin for another user", adminSession, personal.Key.ID, read, ErrForbidden},
+		{"non-admin for service account", ownerSession, automation.Key.ID, read, ErrForbidden},
+		{"admin bearer key", adminKey, automation.Key.ID, read, ErrForbidden},
+		{"empty scopes", ownerSession, personal.Key.ID, nil, productidentity.ErrInvalid},
+		{"duplicate scopes", ownerSession, personal.Key.ID, []productidentity.Scope{read[0], read[0]}, productidentity.ErrInvalid},
+		{"unknown scope", ownerSession, personal.Key.ID, []productidentity.Scope{"unknown"}, productidentity.ErrInvalid},
+		{"missing key", ownerSession, uuid.New(), read, productidentity.ErrCredentialNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := service.UpdateAPIKeyScopes(t.Context(), tc.auth, tc.keyID, tc.scopes)
+			if !errors.Is(err, tc.want) {
+				t.Errorf("UpdateAPIKeyScopes() error = %v, want %v", err, tc.want)
+			}
+		})
 	}
 }
 

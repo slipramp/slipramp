@@ -238,6 +238,10 @@ export type ApiKeyCreate = {
   expiresAt?: string;
 };
 
+export type ApiKeyScopeUpdate = {
+  scopes: Array<ApiKeyScope>;
+};
+
 export type ApiKeyCredential = ApiKey & {
   /**
    * Complete secret returned only when the API key is created.
@@ -6695,6 +6699,54 @@ export type RevokeApiKeyResponses = {
 };
 
 export type RevokeApiKeyResponse = RevokeApiKeyResponses[keyof RevokeApiKeyResponses];
+
+export type UpdateApiKeyScopesData = {
+  body: ApiKeyScopeUpdate;
+  path: {
+    apiKeyId: string;
+  };
+  query?: never;
+  url: "/api/v1/auth/api-keys/{apiKeyId}";
+};
+
+export type UpdateApiKeyScopesErrors = {
+  /**
+   * The API key identity or scopes are invalid.
+   */
+  400: Problem;
+  /**
+   * A valid product session is required.
+   */
+  401: Problem;
+  /**
+   * The caller cannot update this API key.
+   */
+  403: Problem;
+  /**
+   * The API key is missing, expired, or revoked.
+   */
+  404: Problem;
+  /**
+   * The request body exceeds the accepted size limit.
+   */
+  413: Problem;
+  /**
+   * The API key scopes could not be updated.
+   */
+  500: Problem;
+};
+
+export type UpdateApiKeyScopesError = UpdateApiKeyScopesErrors[keyof UpdateApiKeyScopesErrors];
+
+export type UpdateApiKeyScopesResponses = {
+  /**
+   * The API key with updated scopes.
+   */
+  200: ApiKey;
+};
+
+export type UpdateApiKeyScopesResponse =
+  UpdateApiKeyScopesResponses[keyof UpdateApiKeyScopesResponses];
 
 export type ListPrincipalsData = {
   body?: never;

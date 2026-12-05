@@ -390,6 +390,17 @@ func TestAPIKeyAndServiceAccountManagementHTTP(t *testing.T) {
 		t.Errorf("create API key request = %#v", service)
 	}
 
+	keyPath := fmt.Sprintf("/api/v1/auth/api-keys/%s", key.ID)
+	updateRequest := authenticatedProductRequest(http.MethodPatch, keyPath, `{"scopes":["slipramp:runs:write"]}`)
+	updateRequest.Header.Set("Content-Type", "application/json")
+	updateResponse := httptest.NewRecorder()
+	httpHandler.ServeHTTP(updateResponse, updateRequest)
+	if updateResponse.Code != http.StatusOK || service.updatedAPIKeyID != key.ID ||
+		!strings.Contains(updateResponse.Body.String(), `"scopes":["slipramp:runs:write"]`) ||
+		strings.Contains(updateResponse.Body.String(), `"token":`) {
+		t.Fatalf("update status=%d key=%s body=%s", updateResponse.Code, service.updatedAPIKeyID, updateResponse.Body.String())
+	}
+
 	accountsRequest := authenticatedProductRequest(http.MethodGet, "/api/v1/principals", "")
 	accountsResponse := httptest.NewRecorder()
 	httpHandler.ServeHTTP(accountsResponse, accountsRequest)
@@ -501,11 +512,7 @@ func TestAPIKeyAndServiceAccountManagementHTTP(t *testing.T) {
 		)
 	}
 
-	revokeRequest := authenticatedProductRequest(
-		http.MethodDelete,
-		fmt.Sprintf("/api/v1/auth/api-keys/%s", key.ID),
-		"",
-	)
+	revokeRequest := authenticatedProductRequest(http.MethodDelete, keyPath, "")
 	revokeResponse := httptest.NewRecorder()
 	httpHandler.ServeHTTP(revokeResponse, revokeRequest)
 	if revokeResponse.Code != http.StatusNoContent || service.revokedAPIKeyID != key.ID {
@@ -549,6 +556,7 @@ type recordingProductAuthenticationService struct {
 	createAPIKeyAuth             productidentity.Authentication
 	createAPIKeyName             string
 	createAPIKeyScopes           []productidentity.Scope
+	updatedAPIKeyID              uuid.UUID
 	revokedAPIKeyID              uuid.UUID
 	principals                   []productidentity.Principal
 	createdServiceAccount        productidentity.Principal
@@ -640,6 +648,19 @@ func (s *recordingProductAuthenticationService) CreateUserAPIKey(
 	s.createAPIKeyScopes = scopes
 
 	return s.createdAPIKey, nil
+}
+
+func (s *recordingProductAuthenticationService) UpdateAPIKeyScopes(
+	_ context.Context,
+	_ productidentity.Authentication,
+	keyID uuid.UUID,
+	scopes []productidentity.Scope,
+) (productidentity.APIKey, error) {
+	s.updatedAPIKeyID = keyID
+	key := s.apiKeys[0]
+	key.Scopes = scopes
+
+	return key, nil
 }
 
 func (s *recordingProductAuthenticationService) RevokeAPIKey(

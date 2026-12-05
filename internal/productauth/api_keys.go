@@ -37,6 +37,7 @@ type accessStore interface {
 		productidentity.CredentialDigest,
 	) (productidentity.APIKey, productidentity.Principal, error)
 	ListAPIKeys(context.Context, uuid.UUID) ([]productidentity.APIKey, error)
+	UpdateAPIKeyScopes(context.Context, uuid.UUID, []productidentity.Scope, time.Time) (productidentity.APIKey, error)
 	TouchAPIKey(context.Context, uuid.UUID, time.Time) error
 	RevokeAPIKey(context.Context, uuid.UUID, time.Time) error
 	RevokeAPIKeysByPrincipal(context.Context, uuid.UUID, time.Time) error
@@ -203,6 +204,51 @@ func (s *Service) RevokePrincipalSessions(ctx context.Context, principalID uuid.
 	}
 
 	return nil
+}
+
+func (s *Service) UpdateAPIKeyScopes(
+	ctx context.Context,
+	authentication productidentity.Authentication,
+	keyID uuid.UUID,
+	scopes []productidentity.Scope,
+) (productidentity.APIKey, error) {
+	if keyID == uuid.Nil {
+		return productidentity.APIKey{}, fmt.Errorf("%w: API key ID is required", productidentity.ErrInvalid)
+	}
+	if err := authentication.Validate(); err != nil ||
+		!authentication.Authorizes(productidentity.PermissionRead) ||
+		authentication.Method != productidentity.AuthenticationMethodWebSession {
+		return productidentity.APIKey{}, ErrForbidden
+	}
+
+	key, err := s.store.GetAPIKey(ctx, keyID)
+	if err != nil {
+		return productidentity.APIKey{}, fmt.Errorf("get product API key: %w", err)
+	}
+	if key.PrincipalID != authentication.Principal.ID {
+		if !authentication.Authorizes(productidentity.PermissionAdmin) {
+			return productidentity.APIKey{}, ErrForbidden
+		}
+		principal, err := s.GetPrincipal(ctx, key.PrincipalID)
+		if err != nil {
+			return productidentity.APIKey{}, err
+		}
+		if principal.Kind != productidentity.KindServiceAccount {
+			return productidentity.APIKey{}, ErrForbidden
+		}
+	}
+
+	key.Scopes = normalizedAPIKeyScopes(scopes)
+	if err := key.Validate(); err != nil {
+		return productidentity.APIKey{}, err
+	}
+
+	updated, err := s.store.UpdateAPIKeyScopes(ctx, key.ID, key.Scopes, s.now().UTC())
+	if err != nil {
+		return productidentity.APIKey{}, fmt.Errorf("update product API key scopes: %w", err)
+	}
+
+	return updated, nil
 }
 
 func (s *Service) RevokeAPIKey(
