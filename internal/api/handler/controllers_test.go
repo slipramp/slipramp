@@ -1179,21 +1179,22 @@ type recordingControllerIdentityService struct {
 }
 
 type recordingArtifactService struct {
-	calls        int
-	request      artifact.AppendLogChunkRequest
-	err          error
-	stream       artifact.LogStream
-	streamCalls  int
-	streamRunID  uuid.UUID
-	streamOffset int64
-	failCalls    int
-	failRequest  artifact.FailLogRequest
-	failErr      error
-	storageUsage artifact.StorageUsage
-	storageErr   error
-	report       artifact.ReportContent
-	reportErr    error
-	reportCalls  int
+	calls            int
+	request          artifact.AppendLogChunkRequest
+	err              error
+	stream           artifact.LogStream
+	streamCalls      int
+	streamRunID      uuid.UUID
+	streamArtifactID *uuid.UUID
+	streamOffset     int64
+	failCalls        int
+	failRequest      artifact.FailLogRequest
+	failErr          error
+	storageUsage     artifact.StorageUsage
+	storageErr       error
+	report           artifact.ReportContent
+	reportErr        error
+	reportCalls      int
 }
 
 type recordingPromotionDispatchService struct {
@@ -1377,9 +1378,15 @@ func (*recordingArtifactService) OpenInput(context.Context, uuid.UUID, string) (
 	return artifact.Content{}, artifact.ErrNotFound
 }
 
-func (r *recordingArtifactService) StreamLog(_ context.Context, runID uuid.UUID, offset int64) (artifact.LogStream, error) {
+func (r *recordingArtifactService) StreamLog(
+	_ context.Context,
+	runID uuid.UUID,
+	artifactID *uuid.UUID,
+	offset int64,
+) (artifact.LogStream, error) {
 	r.streamCalls++
 	r.streamRunID = runID
+	r.streamArtifactID = artifactID
 	r.streamOffset = offset
 	if r.stream == nil {
 		return nil, artifact.ErrNotFound

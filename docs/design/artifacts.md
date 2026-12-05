@@ -54,8 +54,10 @@ In a phased Run, `phases.apply.inputs.<name>.fromPlan` resolves against the
 plan's declared outputs. The Server binds the sealed Artifact ID and SHA-256
 digest before queuing apply. The Harness downloads it using apply's execution
 token and verifies the digest before installing the file at `mountPath`.
-The Run owns separate `plan-log` and `apply-log` Artifacts. Live log reads
-follow the current execution and the sealed logs can be downloaded by ID.
+The Run owns separate `plan-log` and `apply-log` Artifacts. The Run log stream
+defaults to the current execution. A client can select a retained log by
+Artifact ID and reuse that ID with its byte offset when reconnecting. Sealed
+logs can also be downloaded by ID.
 
 Direct Actions remain independently runnable when their catalog declarations
 allow it.

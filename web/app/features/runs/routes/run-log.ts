@@ -11,9 +11,9 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     `/api/v1/runs/${encodeURIComponent(params.runId)}/logs`,
     getServerAPIURL(),
   );
-  const offsetBytes = requestURL.searchParams.get("offsetBytes");
-  if (offsetBytes !== null) {
-    upstreamURL.searchParams.set("offsetBytes", offsetBytes);
+  for (const name of ["artifactId", "offsetBytes"]) {
+    const value = requestURL.searchParams.get(name);
+    if (value !== null) upstreamURL.searchParams.set(name, value);
   }
 
   const headers = new Headers({ accept: "text/event-stream" });

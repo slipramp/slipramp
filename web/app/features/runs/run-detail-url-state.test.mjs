@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   defaultRunOutput,
   runDetailSearchParamNames,
+  runLogOutputs,
   selectedRunDetailValue,
   updateRunDetailSearchParams,
 } from "./run-detail-url-state.ts";
@@ -22,6 +23,24 @@ test("automatic output follows the Run phase and selects the first readable repo
   assert.equal(defaultRunOutput("finished", []), "log");
   assert.equal(defaultRunOutput("finished", [restricted]), "log");
   assert.equal(defaultRunOutput("finished", reports), "report:plan");
+});
+
+test("the retained plan stays visible during review and selectable once apply has a log", () => {
+  const plan = { name: "plan-log", id: "preview", kind: "log", retentionState: "retained" };
+  const apply = { name: "apply-log", id: "apply", kind: "log", retentionState: "retained" };
+  const review = runLogOutputs("apply", [plan]);
+  assert.equal(defaultRunOutput("queued", [], review.hasPreviousLog), "log");
+  assert.equal(review.latest.artifact, plan);
+
+  const running = runLogOutputs("apply", [apply, plan]);
+  assert.equal(running.latest.artifact, apply);
+  const pinned = selectedRunDetailValue(
+    new URLSearchParams("output=plan-log"),
+    runDetailSearchParamNames.output,
+    running.tabs.map((log) => log.value),
+    running.latest.value,
+  );
+  assert.equal(running.tabs.find((log) => log.value === pinned).artifact, plan);
 });
 
 test("selects valid output and lifecycle values with a safe fallback", () => {

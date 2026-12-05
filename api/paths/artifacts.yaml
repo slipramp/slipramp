@@ -225,6 +225,10 @@ runLogs:
         in: path
         required: true
         schema: { type: string, format: uuid }
+      - name: artifactId
+        in: query
+        description: Select a log Artifact belonging to this Run. Defaults to the current execution's log.
+        schema: { type: string, format: uuid }
       - name: offsetBytes
         in: query
         required: false

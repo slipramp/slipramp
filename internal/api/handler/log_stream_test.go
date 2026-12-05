@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,8 +25,10 @@ import (
 func TestRunLogSSEFramesAndReconnectCursors(t *testing.T) {
 	t.Parallel()
 
+	planID := uuid.New()
 	for _, test := range []struct {
 		name       string
+		artifactID *uuid.UUID
 		offset     *int64
 		lastID     string
 		wantOffset int64
@@ -35,7 +38,7 @@ func TestRunLogSSEFramesAndReconnectCursors(t *testing.T) {
 		largeChunk bool
 	}{
 		{name: "initial stream", largeChunk: true},
-		{name: "last event ID", lastID: "11", wantOffset: 11},
+		{name: "resume selected log", artifactID: &planID, lastID: "11", wantOffset: 11},
 		{name: "explicit offset takes precedence", offset: new(int64(3)), lastID: "11", wantOffset: 3},
 		{name: "drained cursor", offset: new(int64(23)), wantOffset: 23, drained: true},
 		{name: "failed log", failed: true},
@@ -77,8 +80,15 @@ func TestRunLogSSEFramesAndReconnectCursors(t *testing.T) {
 			}
 			artifacts := &recordingArtifactService{stream: stream}
 			path := "/api/v1/runs/" + runID.String() + "/logs"
+			query := url.Values{}
 			if test.offset != nil {
-				path += "?offsetBytes=" + strconv.FormatInt(*test.offset, 10)
+				query.Set("offsetBytes", strconv.FormatInt(*test.offset, 10))
+			}
+			if test.artifactID != nil {
+				query.Set("artifactId", test.artifactID.String())
+			}
+			if len(query) > 0 {
+				path += "?" + query.Encode()
 			}
 			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
 			if test.lastID != "" {
@@ -96,6 +106,9 @@ func TestRunLogSSEFramesAndReconnectCursors(t *testing.T) {
 				!response.Flushed || artifacts.streamCalls != 1 || artifacts.streamRunID != runID ||
 				artifacts.streamOffset != test.wantOffset {
 				t.Fatalf("stream response = %d, headers %v, offset %d", response.Code, response.Header(), artifacts.streamOffset)
+			}
+			if test.artifactID != nil && (artifacts.streamArtifactID == nil || *artifacts.streamArtifactID != *test.artifactID) {
+				t.Fatalf("stream artifact = %v, want %v", artifacts.streamArtifactID, test.artifactID)
 			}
 			frames := strings.Split(strings.TrimSuffix(response.Body.String(), "\n\n"), "\n\n")
 			if !test.drained {

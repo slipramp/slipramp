@@ -5992,8 +5992,10 @@ type CreateRunParams struct {
 
 // StreamRunLogParams defines parameters for StreamRunLog.
 type StreamRunLogParams struct {
-	OffsetBytes *int64  `form:"offsetBytes,omitempty" json:"offsetBytes,omitempty"`
-	LastEventID *string `json:"Last-Event-ID,omitempty"`
+	// ArtifactID Select a log Artifact belonging to this Run. Defaults to the current execution's log.
+	ArtifactID  *openapi_types.UUID `form:"artifactId,omitempty" json:"artifactId,omitempty"`
+	OffsetBytes *int64              `form:"offsetBytes,omitempty" json:"offsetBytes,omitempty"`
+	LastEventID *string             `json:"Last-Event-ID,omitempty"`
 }
 
 // RerunRunParams defines parameters for RerunRun.
@@ -14599,6 +14601,18 @@ func NewStreamRunLogRequest(server string, runID openapi_types.UUID, params *Str
 		// styled parameters, preserving literal commas as delimiters
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
+
+		if params.ArtifactID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "artifactId", *params.ArtifactID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
 
 		if params.OffsetBytes != nil {
 
@@ -37467,6 +37481,19 @@ func (siw *ServerInterfaceWrapper) StreamRunLog(w http.ResponseWriter, r *http.R
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params StreamRunLogParams
+
+	// ------------- Optional query parameter "artifactId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "artifactId", r.URL.Query(), &params.ArtifactID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "artifactId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "artifactId", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "offsetBytes" -------------
 

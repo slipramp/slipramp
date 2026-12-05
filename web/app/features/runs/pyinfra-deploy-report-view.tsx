@@ -64,11 +64,13 @@ export function PyinfraDeployReportView({
   canReadContents,
   embedded = false,
   load,
+  logOutput,
 }: Readonly<{
   artifact: Artifact;
   canReadContents: boolean;
   embedded?: boolean;
   load: ReportLoad;
+  logOutput: string;
 }>) {
   const report = artifact.report;
   if (!report || report.kind !== "pyinfra-deploy") return null;
@@ -92,7 +94,9 @@ export function PyinfraDeployReportView({
 
       <ReportSummary report={report} />
       <ReportDetailNotice state={load.state} />
-      {detail ? <PyinfraDeployDetail artifactId={artifact.id} report={detail} /> : null}
+      {detail ? (
+        <PyinfraDeployDetail artifactId={artifact.id} logOutput={logOutput} report={detail} />
+      ) : null}
     </Stack>
   );
 
@@ -141,8 +145,9 @@ function ReportSummary({ report }: Readonly<{ report: NonNullable<Artifact["repo
 
 function PyinfraDeployDetail({
   artifactId,
+  logOutput,
   report,
-}: Readonly<{ artifactId: string; report: PyinfraDeployReport }>) {
+}: Readonly<{ artifactId: string; logOutput: string; report: PyinfraDeployReport }>) {
   const [searchParams, setSearchParams] = useSearchParams();
   const keyword =
     runReportSearchParam(searchParams, artifactId, runReportSearchParamNames.query) ?? "";
@@ -335,6 +340,7 @@ function PyinfraDeployDetail({
                       )
                     }
                     operation={operation}
+                    logOutput={logOutput}
                     searchParams={searchParams}
                   />
                 );
@@ -350,6 +356,7 @@ function PyinfraDeployDetail({
 function OperationRows({
   expanded,
   host,
+  logOutput,
   onExpand,
   onHostSelect,
   operation,
@@ -357,6 +364,7 @@ function OperationRows({
 }: Readonly<{
   expanded: boolean;
   host: string;
+  logOutput: string;
   onExpand: () => void;
   onHostSelect: (host: string) => void;
   operation: PyinfraOperation;
@@ -365,7 +373,7 @@ function OperationRows({
   const visible = host ? operationForHost(operation, host) : operation;
   const logSearchParams = updateRunDetailSearchParams(searchParams, {
     [runDetailSearchParamNames.logQuery]: operation.names[0],
-    [runDetailSearchParamNames.output]: "log",
+    [runDetailSearchParamNames.output]: logOutput,
   });
 
   return (

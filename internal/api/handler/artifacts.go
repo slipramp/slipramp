@@ -28,7 +28,7 @@ type ArtifactService interface {
 	OpenArtifact(context.Context, uuid.UUID) (artifact.Content, error)
 	OpenReport(context.Context, uuid.UUID) (artifact.ReportContent, error)
 	OpenInput(context.Context, uuid.UUID, string) (artifact.Content, error)
-	StreamLog(context.Context, uuid.UUID, int64) (artifact.LogStream, error)
+	StreamLog(context.Context, uuid.UUID, *uuid.UUID, int64) (artifact.LogStream, error)
 }
 
 func (h *Handler) AppendExecutionLogChunk(

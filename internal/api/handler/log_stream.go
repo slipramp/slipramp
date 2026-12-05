@@ -32,7 +32,7 @@ func (h *Handler) StreamRunLog(
 		}
 	}
 
-	stream, err := h.artifacts.StreamLog(ctx, request.RunID, offset)
+	stream, err := h.artifacts.StreamLog(ctx, request.RunID, request.Params.ArtifactID, offset)
 	if errors.Is(err, artifact.ErrInvalid) {
 		problem := NewProblem(http.StatusBadRequest, err.Error())
 		return api.StreamRunLog400ApplicationProblemPlusJSONResponse(problem), nil

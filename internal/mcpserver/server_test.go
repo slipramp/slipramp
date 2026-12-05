@@ -928,6 +928,7 @@ func (a *recordingArtifacts) OpenArtifact(_ context.Context, artifactID uuid.UUI
 func (a *recordingArtifacts) StreamLog(
 	_ context.Context,
 	_ uuid.UUID,
+	_ *uuid.UUID,
 	offset int64,
 ) (artifact.LogStream, error) {
 	if a.err != nil {

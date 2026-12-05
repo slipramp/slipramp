@@ -41,19 +41,20 @@ type durableLogStream struct {
 	terminal   error
 }
 
-func (s *Service) StreamLog(ctx context.Context, runID uuid.UUID, offsetBytes int64) (LogStream, error) {
+func (s *Service) StreamLog(
+	ctx context.Context,
+	runID uuid.UUID,
+	artifactID *uuid.UUID,
+	offsetBytes int64,
+) (LogStream, error) {
 	if offsetBytes < 0 {
 		return nil, invalid("log offset must not be negative")
 	}
-	run, err := s.runs.GetRunArtifactContext(ctx, runID)
+	record, err := s.runLogArtifact(ctx, runID, artifactID)
 	if err != nil {
 		return nil, err
 	}
-	record, err := s.artifacts.GetArtifactByRunAndName(ctx, runID, run.LogName())
-	if err != nil {
-		return nil, err
-	}
-	if record.RetentionState != RetentionRetained {
+	if record.RunID != runID || record.Kind != KindLog || record.RetentionState != RetentionRetained {
 		return nil, ErrNotFound
 	}
 	if offsetBytes > record.SizeBytes {
@@ -69,6 +70,17 @@ func (s *Service) StreamLog(ctx context.Context, runID uuid.UUID, offsetBytes in
 		cursor:     offsetBytes,
 	}
 	return stream, nil
+}
+
+func (s *Service) runLogArtifact(ctx context.Context, runID uuid.UUID, artifactID *uuid.UUID) (Artifact, error) {
+	if artifactID != nil {
+		return s.artifacts.GetArtifact(ctx, *artifactID)
+	}
+	run, err := s.runs.GetRunArtifactContext(ctx, runID)
+	if err != nil {
+		return Artifact{}, err
+	}
+	return s.artifacts.GetArtifactByRunAndName(ctx, runID, run.LogName())
 }
 
 func (s *durableLogStream) Next() (LogStreamChunk, error) {

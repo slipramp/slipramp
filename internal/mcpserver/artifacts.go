@@ -29,7 +29,7 @@ const (
 type ArtifactService interface {
 	List(context.Context, uuid.UUID) ([]artifact.Record, error)
 	OpenArtifact(context.Context, uuid.UUID) (artifact.Content, error)
-	StreamLog(context.Context, uuid.UUID, int64) (artifact.LogStream, error)
+	StreamLog(context.Context, uuid.UUID, *uuid.UUID, int64) (artifact.LogStream, error)
 }
 
 type contentPageInput struct {
@@ -127,7 +127,7 @@ func (s *toolHandler) readRunLog(
 	nextOffset := offset
 	durableSize := logRecord.SizeBytes
 	if offset < logRecord.SizeBytes {
-		stream, err := s.artifacts.StreamLog(ctx, runID, offset)
+		stream, err := s.artifacts.StreamLog(ctx, runID, &logRecord.ID, offset)
 		if errors.Is(err, artifact.ErrNotFound) {
 			return nil, readRunLogOutput{}, errors.New("the Run log does not exist")
 		}

@@ -1,6 +1,20 @@
 import SwiftUI
 import UIKit
 
+extension Run.ExecutionKindPayload {
+    var logName: String {
+        self == .command ? "log" : "\(rawValue)-log"
+    }
+
+    var logTitle: String {
+        switch self {
+        case .command: "Run log"
+        case .plan: "Plan log"
+        case .apply: "Apply log"
+        }
+    }
+}
+
 @MainActor
 private final class RunLogViewModel: ObservableObject {
     enum Status: Equatable {
@@ -31,59 +45,41 @@ private final class RunLogViewModel: ObservableObject {
         self.runID = runID
     }
 
-    func follow() async {
+    func follow(_ execution: Run.ExecutionKindPayload) async {
         resetContents()
         status = .connecting
-        var finishedPlanLog = false
 
         while !Task.isCancelled {
-            let run: Run
             do {
-                run = try await client.getRun(id: runID)
-            } catch is CancellationError {
-                return
-            } catch {
-                guard shouldRetryConnection(after: error) else {
-                    status = .failed(error.localizedDescription)
+                let run = try await client.getRun(id: runID)
+                let artifacts = try await client.listRunArtifacts(runID: runID).items
+                if let log = artifacts.first(where: { $0.kind == .log && $0.name == execution.logName }) {
+                    guard log.retentionState == .retained else {
+                        status = .unavailable(
+                            label: "Log unavailable",
+                            message: "This log is no longer retained.",
+                            isFailure: false
+                        )
+                        return
+                    }
+                    try await followAvailableLog(artifactID: log.id)
                     return
                 }
-                status = .reconnecting
-                guard await waitForRefresh() else {
+                if run.executionKind != execution {
+                    status = .unavailable(
+                        label: "No logs available",
+                        message: "This execution finished without a log.",
+                        isFailure: false
+                    )
                     return
                 }
-                continue
-            }
-
-            if finishedPlanLog {
-                if run.executionKind == .plan {
-                    guard run.phase != .finished, await waitForRefresh() else { return }
-                    continue
-                }
-                resetContents()
-                finishedPlanLog = false
-            }
-
-            if run.phase == .queued {
-                status = .waitingForJob
-                guard await waitForRefresh() else {
-                    return
-                }
-                continue
-            }
-
-            status = .connecting
-            do {
-                try await followAvailableLog()
-                guard run.executionKind == .plan, run.phase != .finished else { return }
-                finishedPlanLog = true
-            } catch is CancellationError {
-                return
-            } catch let SliprampAPIError.http(httpStatus, _, _) where httpStatus == 404 {
                 if run.phase == .finished {
                     status = unavailableStatus(for: run)
                     return
                 }
-                status = .waitingForLogs
+                status = run.phase == .queued ? .waitingForJob : .waitingForLogs
+            } catch is CancellationError {
+                return
             } catch {
                 guard shouldRetryConnection(after: error) else {
                     status = .failed(error.localizedDescription)
@@ -92,9 +88,7 @@ private final class RunLogViewModel: ObservableObject {
                 status = .reconnecting
             }
 
-            guard await waitForRefresh() else {
-                return
-            }
+            guard await waitForRefresh() else { return }
         }
     }
 
@@ -105,8 +99,8 @@ private final class RunLogViewModel: ObservableObject {
         omittedBytes = 0
     }
 
-    private func followAvailableLog() async throws {
-        for try await update in client.streamRunLog(id: runID) {
+    private func followAvailableLog(artifactID: String) async throws {
+        for try await update in client.streamRunLog(id: runID, artifactID: artifactID) {
             switch update {
             case .connected:
                 status = .live
@@ -286,8 +280,10 @@ private func uiColor(_ color: ANSITextColor, opacity: Double) -> UIColor {
 
 struct RunLogView: View {
     @StateObject private var model: RunLogViewModel
+    let execution: Run.ExecutionKindPayload
 
-    init(client: SliprampAPIClient, runID: String) {
+    init(client: SliprampAPIClient, runID: String, execution: Run.ExecutionKindPayload) {
+        self.execution = execution
         _model = StateObject(wrappedValue: RunLogViewModel(client: client, runID: runID))
     }
 
@@ -336,10 +332,10 @@ struct RunLogView: View {
                 }
             }
         }
-        .navigationTitle("Run log")
+        .navigationTitle(execution.logTitle)
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            await model.follow()
+            await model.follow(execution)
         }
     }
 

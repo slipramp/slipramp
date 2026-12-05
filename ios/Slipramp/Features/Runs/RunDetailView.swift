@@ -257,6 +257,14 @@ struct RunDetailView: View {
         }
     }
 
+    private func logLink(_ execution: Run.ExecutionKindPayload) -> some View {
+        NavigationLink {
+            RunLogView(client: client, runID: runID, execution: execution)
+        } label: {
+            actionLabel(execution.logTitle, systemImage: "terminal")
+        }
+    }
+
     @ViewBuilder
     private func statusSection(_ run: Run) -> some View {
         Section {
@@ -296,10 +304,12 @@ struct RunDetailView: View {
         }
 
         Section("Actions") {
-            NavigationLink {
-                RunLogView(client: client, runID: runID)
-            } label: {
-                actionLabel("View live log", systemImage: "terminal")
+            let hasPlanLog = model.artifacts.contains { $0.kind == .log && $0.name == Run.ExecutionKindPayload.plan.logName }
+            if run.executionKind == .plan || hasPlanLog {
+                logLink(.plan)
+            }
+            if run.executionKind != .plan {
+                logLink(run.executionKind)
             }
 
             if run.phase == .finished {

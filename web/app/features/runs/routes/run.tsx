@@ -102,6 +102,7 @@ import { reportDetailRequestState, type ReportLoad } from "~/features/runs/run-r
 import {
   defaultRunOutput,
   reportOutputValue,
+  runLogOutputs,
   runDetailSearchParamNames,
   selectedRunDetailValue,
   updateRunDetailSearchParams,
@@ -333,10 +334,6 @@ export default function RunDetail({ actionData, loaderData }: Route.ComponentPro
 
   const run = loaderData.run;
   const applySelection = findArtifactConsumer(loaderData.artifacts, run.artifactConsumers, "apply");
-  const logName = run.executionKind !== "command" ? `${run.executionKind}-log` : "log";
-  const logArtifact = loaderData.artifacts.find(
-    (artifact) => artifact.kind === "log" && artifact.name === logName,
-  );
   const artifactCanBeApplied =
     run.outcome === "succeeded" &&
     applySelection?.artifact.state === "sealed" &&
@@ -524,7 +521,6 @@ export default function RunDetail({ actionData, loaderData }: Route.ComponentPro
         artifactRunsAvailable={loaderData.artifactRunsAvailable}
         artifacts={loaderData.artifacts}
         consumers={run.artifactConsumers}
-        logArtifact={logArtifact}
         principal={loaderData.principal}
         reportLoads={loaderData.reportLoads}
         repositoryName={loaderData.repositoryName}
@@ -544,7 +540,6 @@ function RunWorkspace({
   artifactRunsAvailable,
   artifacts,
   consumers,
-  logArtifact,
   principal,
   reportLoads,
   repositoryName,
@@ -554,7 +549,6 @@ function RunWorkspace({
   artifactRunsAvailable: Record<string, boolean>;
   artifacts: Artifact[];
   consumers: Record<string, RunArtifactConsumer[]>;
-  logArtifact?: Artifact;
   principal?: ProductPrincipal;
   reportLoads: ReportLoad[];
   repositoryName?: string;
@@ -565,16 +559,28 @@ function RunWorkspace({
     () => artifacts.filter((artifact) => artifact.report !== undefined),
     [artifacts],
   );
-  const outputValues = useMemo(
-    () => [...reportArtifacts.map((artifact) => reportOutputValue(artifact.id)), "log", "details"],
-    [reportArtifacts],
+  const logs = useMemo(
+    () => runLogOutputs(run.executionKind, artifacts),
+    [run.executionKind, artifacts],
   );
-  const selectedOutput = selectedRunDetailValue(
+  const outputValues = useMemo(
+    () => [
+      ...reportArtifacts.map((artifact) => reportOutputValue(artifact.id)),
+      ...logs.tabs.map((tab) => tab.value),
+      "log",
+      "details",
+    ],
+    [reportArtifacts, logs],
+  );
+  const output = selectedRunDetailValue(
     searchParams,
     runDetailSearchParamNames.output,
     outputValues,
-    defaultRunOutput(run.phase, reportLoads),
+    defaultRunOutput(run.phase, reportLoads, logs.hasPreviousLog),
   );
+  const selectedOutput = output === "log" ? logs.latest.value : output;
+  const selectedLog = logs.tabs.find((tab) => tab.value === selectedOutput) ?? logs.latest;
+  const logQuery = searchParams.get(runDetailSearchParamNames.logQuery) ?? "";
   const hasCancellation = run.cancellation.state !== "not-requested";
   const availableStages = hasCancellation ? stagesWithCancellation : lifecycleStages;
   const selectedStage = selectedRunDetailValue(
@@ -610,11 +616,11 @@ function RunWorkspace({
     setSearchParams,
   ]);
 
-  function selectOutput(output: string | null) {
-    if (!output) return;
+  function selectOutput(value: string | null) {
+    if (!value) return;
     setSearchParams(
       updateRunDetailSearchParams(searchParams, {
-        [runDetailSearchParamNames.output]: output,
+        [runDetailSearchParamNames.output]: value,
       }),
       { preventScrollReset: true },
     );
@@ -662,9 +668,15 @@ function RunWorkspace({
                 {artifact.name}
               </Tabs.Tab>
             ))}
-            <Tabs.Tab leftSection={<IconTerminal2 aria-hidden size={16} />} value="log">
-              Run log
-            </Tabs.Tab>
+            {logs.tabs.map((log) => (
+              <Tabs.Tab
+                key={log.value}
+                leftSection={<IconTerminal2 aria-hidden size={16} />}
+                value={log.value}
+              >
+                {log.label}
+              </Tabs.Tab>
+            ))}
             <Tabs.Tab leftSection={<IconInfoCircle aria-hidden size={16} />} value="details">
               Run details
             </Tabs.Tab>
@@ -679,7 +691,12 @@ function RunWorkspace({
                 value={reportOutputValue(artifact.id)}
               >
                 {load ? (
-                  <RunReportOutput artifact={artifact} load={load} principal={principal} />
+                  <RunReportOutput
+                    artifact={artifact}
+                    load={load}
+                    logOutput={run.executionKind === "command" ? "log" : "plan-log"}
+                    principal={principal}
+                  />
                 ) : (
                   <Alert color="red" title="Report could not be loaded">
                     Slipramp did not return an availability record for this report Artifact.
@@ -689,16 +706,20 @@ function RunWorkspace({
             );
           })}
 
-          <Tabs.Panel className={styles.outputPanel} pt="xs" value="log">
-            <RunLogViewer
-              artifact={logArtifact}
-              embedded
-              initialSearchQuery={searchParams.get(runDetailSearchParamNames.logQuery) ?? ""}
-              key={`${run.id}:${run.executionKind}:${searchParams.get(runDetailSearchParamNames.logQuery) ?? ""}`}
-              runFinished={run.phase === "finished"}
-              runId={run.id}
-            />
-          </Tabs.Panel>
+          {logs.tabs.map((log) => (
+            <Tabs.Panel key={log.value} className={styles.outputPanel} pt="xs" value={log.value}>
+              {log === selectedLog && (
+                <RunLogViewer
+                  artifact={log.artifact}
+                  embedded
+                  initialSearchQuery={logQuery}
+                  key={`${run.id}:${log.artifact?.id ?? log.value}:${logQuery}`}
+                  runFinished={run.phase === "finished"}
+                  runId={run.id}
+                />
+              )}
+            </Tabs.Panel>
+          ))}
 
           <Tabs.Panel value="details">
             <RunDetails
@@ -734,8 +755,14 @@ function RunWorkspace({
 function RunReportOutput({
   artifact,
   load,
+  logOutput,
   principal,
-}: Readonly<{ artifact: Artifact; load: ReportLoad; principal?: ProductPrincipal }>) {
+}: Readonly<{
+  artifact: Artifact;
+  load: ReportLoad;
+  logOutput: string;
+  principal?: ProductPrincipal;
+}>) {
   const canReadContents = canReadArtifactContents(artifact, principal);
   switch (artifact.report?.kind) {
     case "terraform-plan":
@@ -751,6 +778,7 @@ function RunReportOutput({
     case "pyinfra-deploy":
       return (
         <PyinfraDeployReportView
+          logOutput={logOutput}
           artifact={artifact}
           canReadContents={canReadContents}
           embedded

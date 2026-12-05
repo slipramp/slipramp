@@ -93,7 +93,7 @@ Reuse the queued, assigned, preparing, running, and finished transitions for
 individual executions. The Run API exposes the current Job kind in `executionKind`
 and its lifecycle position in `phase`. Between Jobs, `apply` is `queued` and
 review and scheduling state explain a wait for approval, a Gate, or capacity.
-Product API contract 7 requires the execution kind on every Run response.
+Product API contract 8 supports selecting the execution log by Artifact ID.
 Cluster and Placement capacity count assigned, preparing, and running executions. A Run waiting between Jobs retains its Target position
 while releasing those execution slots.
 
@@ -136,8 +136,9 @@ for scheduling and handoff. [Controller execution](./execution.md)
 Artifacts remain owned by the Run and record the producing execution. Scope
 transfer credentials, output names, and log cursors to the execution so each
 Job can access its declared inputs and outputs. Keep the saved plan available
-until the Run finishes. The Run detail streams the current execution log, lists
-both log Artifacts, and exposes structured plan reports produced by the repository.
+until the Run finishes. Run detail shows the plan log during review and lets
+operators open either execution's retained log after apply starts. Structured
+plan reports produced by the repository are also available on the Run.
 [Logs and Artifacts](./artifacts.md)
 
 Cancellation while waiting ends the Run and prevents apply assignment. During

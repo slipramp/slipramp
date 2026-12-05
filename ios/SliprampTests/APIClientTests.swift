@@ -24,7 +24,7 @@ final class APIClientTests: XCTestCase {
                 """
                 {
                   "serverVersion": "test-version",
-                  "productApiContract": 7,
+                  "productApiContract": 8,
                   "authenticationMethods": ["api-key"],
                   "kargoEnabled": false
                 }
@@ -39,14 +39,14 @@ final class APIClientTests: XCTestCase {
 
         let incompatible = ServerCompatibility(
             serverVersion: "older-version",
-            productApiContract: 6,
+            productApiContract: 7,
             authenticationMethods: ["api-key"],
             kargoEnabled: false
         )
         XCTAssertThrowsError(try ClientCompatibilityPolicy.validate(incompatible)) { error in
             XCTAssertEqual(
                 error as? SliprampAPIError,
-                .incompatibleProductAPIContract(server: 6)
+                .incompatibleProductAPIContract(server: 7)
             )
         }
     }
@@ -752,10 +752,11 @@ final class APIClientTests: XCTestCase {
         )
         let runID = "19d265a2-c116-4e8f-b547-a824a9039574"
 
+        let artifactID = UUID().uuidString
         StubURLProtocol.requestHandler = { request in
             XCTAssertEqual(request.httpMethod, "GET")
             XCTAssertEqual(request.url?.path, "/api/v1/runs/\(runID)/logs")
-            XCTAssertEqual(request.url?.query, "offsetBytes=0")
+            XCTAssertEqual(request.url?.query, "artifactId=\(artifactID)&offsetBytes=0")
             XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "text/event-stream")
 
             let response = HTTPURLResponse(
@@ -767,7 +768,7 @@ final class APIClientTests: XCTestCase {
             return (response, Data("id: 0\nevent: sealed\ndata: {}\n\n".utf8))
         }
 
-        var iterator = client.streamRunLog(id: runID).makeAsyncIterator()
+        var iterator = client.streamRunLog(id: runID, artifactID: artifactID).makeAsyncIterator()
         let connected = try await iterator.next()
         let sealed = try await iterator.next()
         let finished = try await iterator.next()

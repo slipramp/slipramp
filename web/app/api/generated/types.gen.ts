@@ -6318,6 +6318,10 @@ export type StreamRunLogData = {
     runId: string;
   };
   query?: {
+    /**
+     * Select a log Artifact belonging to this Run. Defaults to the current execution's log.
+     */
+    artifactId?: string;
     offsetBytes?: number;
   };
   url: "/api/v1/runs/{runId}/logs";

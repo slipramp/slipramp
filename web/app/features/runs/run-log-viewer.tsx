@@ -81,7 +81,8 @@ export function RunLogViewer({
   runFinished?: boolean;
   runId: string;
 }>) {
-  const logAvailable = artifact !== undefined;
+  const artifactId = artifact?.id;
+  const logAvailable = artifact?.retentionState === "retained";
   const logAvailableRef = useRef(logAvailable);
   const initialOffsetBytes = Math.max(0, (artifact?.sizeBytes ?? 0) - LOG_TAIL_WINDOW_BYTES);
   const [buffer] = useState(() => new BoundedLogBuffer(initialOffsetBytes));
@@ -111,12 +112,13 @@ export function RunLogViewer({
   }, [logAvailable]);
 
   useEffect(() => {
-    if (!streamActive) return;
+    if (!streamActive || !logAvailable || !artifactId) return;
 
     return startRunLogStreamSession({
       buffer,
       buildURL: (offsetBytes) => {
         const streamURL = new URL(`/api/v1/runs/${runId}/logs`, window.location.origin);
+        streamURL.searchParams.set("artifactId", artifactId);
         streamURL.searchParams.set("offsetBytes", String(offsetBytes));
         return streamURL.toString();
       },
@@ -125,7 +127,7 @@ export function RunLogViewer({
       isArtifactAvailable: () => logAvailableRef.current,
       onBufferChanged: () => setBufferVersion((current) => current + 1),
     });
-  }, [buffer, runId, streamActive]);
+  }, [artifactId, buffer, logAvailable, runId, streamActive]);
 
   const matchingLines = buffer.findMatchingLines(searchQuery);
   const selectedMatchPosition = Math.min(matchPosition, Math.max(matchingLines.length - 1, 0));
@@ -298,13 +300,20 @@ export function RunLogViewer({
     </>
   );
 
+  if (artifact && !logAvailable) {
+    return (
+      <Alert color="orange" title="Log unavailable">
+        The contents of this log are no longer retained.
+      </Alert>
+    );
+  }
+
   const inlineViewer = (
     <Stack gap="sm">
       {renderControls(() => setFullscreenOpened(true))}
       {!artifact && runFinished ? (
         <Alert color="orange" title="Run log unavailable">
-          This Run finished without a retained log Artifact. Lifecycle and outcome details remain
-          available in Run details.
+          This execution finished without a retained log. Its outcome is available in Run details.
         </Alert>
       ) : null}
       {diagnostic ? (

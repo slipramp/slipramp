@@ -683,6 +683,7 @@ struct SliprampAPIClient: @unchecked Sendable {
 
     func streamRunLog(
         id: String,
+        artifactID: String,
         from initialOffset: Int64 = 0
     ) -> AsyncThrowingStream<RunLogStreamUpdate, Error> {
         AsyncThrowingStream { continuation in
@@ -695,7 +696,10 @@ struct SliprampAPIClient: @unchecked Sendable {
                         do {
                             let url = try endpoint(
                                 path: "api/v1/runs/\(id)/logs",
-                                queryItems: [URLQueryItem(name: "offsetBytes", value: String(offset))]
+                                queryItems: [
+                                    URLQueryItem(name: "artifactId", value: artifactID),
+                                    URLQueryItem(name: "offsetBytes", value: String(offset))
+                                ]
                             )
                             var request = URLRequest(url: url)
                             request.httpMethod = "GET"

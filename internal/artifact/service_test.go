@@ -76,16 +76,16 @@ func (s *serviceMetadataStore) CreateArtifactWithReport(
 	return record, nil
 }
 
-func (s *serviceMetadataStore) GetArtifact(_ context.Context, _ uuid.UUID) (Artifact, error) {
-	if s.record == nil {
+func (s *serviceMetadataStore) GetArtifact(_ context.Context, id uuid.UUID) (Artifact, error) {
+	if s.record == nil || s.record.ID != id {
 		return Artifact{}, ErrNotFound
 	}
 
 	return *s.record, nil
 }
 
-func (s *serviceMetadataStore) GetArtifactByRunAndName(context.Context, uuid.UUID, string) (Artifact, error) {
-	if s.record == nil {
+func (s *serviceMetadataStore) GetArtifactByRunAndName(_ context.Context, runID uuid.UUID, name string) (Artifact, error) {
+	if s.record == nil || s.record.RunID != runID || s.record.Name != name {
 		return Artifact{}, ErrNotFound
 	}
 
@@ -511,7 +511,7 @@ func TestServiceSealsAndReconnectsToDurableLog(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			contents.err = test.sourceErr
-			stream, err := service.StreamLog(context.Background(), runID, test.offset)
+			stream, err := service.StreamLog(context.Background(), runID, nil, test.offset)
 			if err != nil {
 				t.Fatalf("StreamLog() error = %v", err)
 			}
@@ -555,7 +555,7 @@ func TestServiceBoundsCoalescedHistoricalLogChunks(t *testing.T) {
 		}
 	}
 
-	stream, err := service.StreamLog(context.Background(), runID, 0)
+	stream, err := service.StreamLog(context.Background(), runID, nil, 0)
 	if err != nil {
 		t.Fatalf("StreamLog() error = %v", err)
 	}
@@ -608,7 +608,7 @@ func TestServiceFailsIncompleteLogIdempotently(t *testing.T) {
 		t.Errorf("AppendLogChunk() error = %v, want closed log", err)
 	}
 
-	stream, err := service.StreamLog(context.Background(), runID, 0)
+	stream, err := service.StreamLog(context.Background(), runID, nil, 0)
 	if err != nil {
 		t.Fatalf("StreamLog() error = %v", err)
 	}
@@ -622,6 +622,53 @@ func TestServiceFailsIncompleteLogIdempotently(t *testing.T) {
 	}
 }
 
+func TestServiceStreamsSelectedPlanLogDuringApply(t *testing.T) {
+	t.Parallel()
+
+	runID, planID := uuid.New(), uuid.New()
+	record := Artifact{
+		ID: planID, RunID: runID, Name: "plan-log", Kind: KindLog,
+		State: StateSealed, RetentionState: RetentionRetained, SizeBytes: 4,
+	}
+	metadata := &serviceMetadataStore{
+		runCluster: "colo",
+		context:    RunContext{Execution: Execution{RunID: runID, Kind: "apply"}},
+		record:     &record,
+		chunks:     map[int64]LogChunk{0: {ArtifactID: planID, ObjectKey: "plan", SizeBytes: 4}},
+	}
+	service := newTestService(metadata, &serviceContentStore{objects: map[string]string{"plan": "plan"}})
+	if _, err := service.StreamLog(t.Context(), runID, nil, 0); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("current apply log error = %v, want not found", err)
+	}
+	stream, err := service.StreamLog(t.Context(), runID, &planID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = stream.Close() }()
+	chunk, err := stream.Next()
+	if err != nil || string(chunk.Contents) != "lan" {
+		t.Fatalf("retained plan log = %q, %v", chunk.Contents, err)
+	}
+
+	for _, test := range []struct {
+		name      string
+		runID     uuid.UUID
+		kind      Kind
+		retention RetentionState
+	}{
+		{"other Run", uuid.New(), KindLog, RetentionRetained},
+		{"output Artifact", runID, KindOutput, RetentionRetained},
+		{"expired log", runID, KindLog, RetentionExpired},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			record.Kind, record.RetentionState = test.kind, test.retention
+			if _, err := service.StreamLog(t.Context(), test.runID, &planID, 0); !errors.Is(err, ErrNotFound) {
+				t.Errorf("selected log error = %v, want not found", err)
+			}
+		})
+	}
+}
+
 func TestServiceLogStreamFollowsAppendAndCloseCancelsRead(t *testing.T) {
 	t.Parallel()
 
@@ -632,7 +679,7 @@ func TestServiceLogStreamFollowsAppendAndCloseCancelsRead(t *testing.T) {
 	if _, err := service.GetLogCursor(context.Background(), runID, "colo"); err != nil {
 		t.Fatalf("GetLogCursor() error = %v", err)
 	}
-	stream, err := service.StreamLog(context.Background(), runID, 0)
+	stream, err := service.StreamLog(context.Background(), runID, nil, 0)
 	if err != nil {
 		t.Fatalf("StreamLog() error = %v", err)
 	}
