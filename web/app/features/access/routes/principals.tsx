@@ -1,5 +1,5 @@
-import { Alert, Anchor, Badge, Paper, Stack, Table, Text, Title } from "@mantine/core";
-import { Link, redirect } from "react-router";
+import { Alert, Badge, Paper, Stack, Table, Text, Title } from "@mantine/core";
+import { redirect } from "react-router";
 
 import { createServerAPIClient } from "~/api/client.server";
 import { createServiceAccount, listPrincipals } from "~/api/generated";
@@ -118,7 +118,6 @@ export default function Principals({ actionData, loaderData }: Route.ComponentPr
                   <Table.Th>Role</Table.Th>
                   <Table.Th>Status</Table.Th>
                   <Table.Th>Created</Table.Th>
-                  <Table.Th />
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -132,6 +131,7 @@ export default function Principals({ actionData, loaderData }: Route.ComponentPr
                           </Text>
                         }
                         name={principal.displayName}
+                        nameTo={`/principals/${principal.principalId}`}
                       />
                     </Table.Td>
                     <Table.Td>
@@ -149,11 +149,6 @@ export default function Principals({ actionData, loaderData }: Route.ComponentPr
                     </Table.Td>
                     <Table.Td>
                       <Datestamp value={principal.createdAt} />
-                    </Table.Td>
-                    <Table.Td>
-                      <Anchor component={Link} to={`/principals/${principal.principalId}`}>
-                        Manage
-                      </Anchor>
                     </Table.Td>
                   </Table.Tr>
                 ))}
