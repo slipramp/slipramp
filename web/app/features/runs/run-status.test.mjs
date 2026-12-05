@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { readRunActivityFilter, runStatusColor, runStatusLabel } from "./run-status.ts";
+import {
+  lifecycleStageLabel,
+  readRunActivityFilter,
+  runStatusColor,
+  runStatusLabel,
+} from "./run-status.ts";
 
 function readActivity(search) {
   return readRunActivityFilter(new URL("/runs" + search, "http://localhost"));
@@ -31,6 +36,23 @@ test("pending review takes precedence over the queued execution status", () => {
   assert.equal(runStatusColor(pending), "yellow");
   assert.equal(runStatusLabel(approved), "queued");
   assert.equal(runStatusColor(approved), "gray");
+});
+
+test("the queued lifecycle step shows Awaiting Approval only while approval blocks the Run", () => {
+  const pending = { phase: "queued", review: { state: "pending" } };
+  assert.equal(lifecycleStageLabel("queued", pending), "Awaiting Approval");
+  const awaitingReview = { ...pending, schedulingState: "awaiting-review" };
+  assert.equal(lifecycleStageLabel("queued", awaitingReview), "Awaiting Approval");
+  assert.equal(lifecycleStageLabel("assigned", awaitingReview), "Assigned");
+  assert.equal(
+    lifecycleStageLabel("queued", { ...pending, schedulingState: "target-busy" }),
+    "Queued",
+  );
+  assert.equal(
+    lifecycleStageLabel("queued", { ...pending, review: { state: "approved" } }),
+    "Queued",
+  );
+  assert.equal(lifecycleStageLabel("queued", { ...pending, phase: "finished" }), "Queued");
 });
 
 test("queued status presents the derived scheduling reason", () => {

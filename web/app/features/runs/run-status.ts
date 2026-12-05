@@ -1,6 +1,21 @@
 import type { Run, RunActivityFilter } from "~/api/generated";
 import { gateWaitLabel } from "../gates/gate-presentation.ts";
 
+export type RunLifecycleStage = Run["phase"] | "cancellation";
+
+function isAwaitingApproval(run: Pick<Run, "phase" | "review" | "schedulingState">) {
+  return (
+    run.phase === "queued" &&
+    (run.schedulingState === "awaiting-review" ||
+      (run.schedulingState === undefined && run.review.state === "pending"))
+  );
+}
+
+export function lifecycleStageLabel(stage: RunLifecycleStage, run: Run) {
+  if (stage === "queued" && isAwaitingApproval(run)) return "Awaiting Approval";
+  return `${stage.slice(0, 1).toLocaleUpperCase()}${stage.slice(1)}`;
+}
+
 export const runActivityOptions = [
   { value: "queued", label: "Queued" },
   { value: "starting", label: "Starting" },
@@ -52,10 +67,9 @@ export function runStatusColor(run: Run) {
 export function runStatusLabel(
   run: Pick<Run, "outcome" | "phase" | "review" | "schedulingState"> & Partial<Pick<Run, "gates">>,
 ) {
+  if (isAwaitingApproval(run)) return "Awaiting review";
   if (run.phase === "queued") {
     switch (run.schedulingState) {
-      case "awaiting-review":
-        return "Awaiting review";
       case "awaiting-gates":
         return gateWaitLabel(run.gates?.requirements ?? []);
       case "target-busy":
@@ -67,7 +81,6 @@ export function runStatusLabel(
       case "eligible":
         return "Eligible";
     }
-    if (run.review.state === "pending") return "Awaiting review";
   }
 
   return run.outcome ?? run.phase;

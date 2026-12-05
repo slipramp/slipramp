@@ -92,7 +92,12 @@ import { formValue, optionalFormValue } from "~/shared/form-data";
 import { pageTitle } from "~/shared/page-title";
 import { useTimeZone } from "~/shared/time-zone-preference";
 import { runActivity, runResultActivity } from "~/features/mascot/execution-activity";
-import { runStatusColor, runStatusLabel } from "~/features/runs/run-status";
+import {
+  lifecycleStageLabel,
+  runStatusColor,
+  runStatusLabel,
+  type RunLifecycleStage,
+} from "~/features/runs/run-status";
 import { gateWaitExplanation } from "~/features/gates/gate-presentation";
 import { loadLockStatus } from "~/features/gates/gate-policy.server";
 import { LockWarning } from "~/features/gates/lock-warning";
@@ -434,14 +439,7 @@ export default function RunDetail({ actionData, loaderData }: Route.ComponentPro
           ) : null
         }
         back={<PageBackLink label="Back to run history" to="/runs" />}
-        badges={
-          <>
-            <RunStatusBadge run={run} />
-            {run.executionKind !== "command" ? (
-              <Badge variant="light">{run.executionKind}</Badge>
-            ) : null}
-          </>
-        }
+        badges={<RunStatusBadge run={run} />}
         description={
           run.actionDescription || run.actionDocumentationUrl ? (
             <Text c="dimmed">
@@ -532,7 +530,6 @@ export default function RunDetail({ actionData, loaderData }: Route.ComponentPro
 
 const lifecycleStages: Run["phase"][] = ["queued", "assigned", "preparing", "running", "finished"];
 
-type RunLifecycleStage = Run["phase"] | "cancellation";
 const stagesWithCancellation: RunLifecycleStage[] = [...lifecycleStages, "cancellation"];
 
 function RunWorkspace({
@@ -637,6 +634,8 @@ function RunWorkspace({
 
   const canReview = principal?.role === "operator" || principal?.role === "admin";
   const lifecycleProps = { canReview, onStageChange: selectStage, run, selectedStage };
+  const phaseBadge =
+    run.executionKind === "command" ? null : <Badge variant="light">{run.executionKind}</Badge>;
 
   return (
     <Box className={styles.workspace}>
@@ -645,13 +644,16 @@ function RunWorkspace({
           <Accordion.Control>
             <Group justify="space-between" pr="sm" wrap="nowrap">
               <Text fw={650}>Lifecycle</Text>
-              <Badge color={runStatusColor(run)} variant="light">
-                {lifecycleStageLabel(selectedStage)}
-              </Badge>
+              <Group gap="xs" justify="flex-end">
+                <Badge color={runStatusColor(run)} variant="light">
+                  {lifecycleStageLabel(selectedStage, run)}
+                </Badge>
+                {phaseBadge}
+              </Group>
             </Group>
           </Accordion.Control>
           <Accordion.Panel>
-            <RunLifecycle {...lifecycleProps} showHeading={false} />
+            <RunLifecycle {...lifecycleProps} />
           </Accordion.Panel>
         </Accordion.Item>
       </Accordion>
@@ -737,7 +739,15 @@ function RunWorkspace({
       </Paper>
 
       <Paper className={styles.desktopLifecycle} p="md" withBorder>
-        <RunLifecycle {...lifecycleProps} />
+        <RunLifecycle
+          {...lifecycleProps}
+          heading={
+            <Group justify="space-between" wrap="nowrap">
+              <Title order={2}>Lifecycle</Title>
+              {phaseBadge}
+            </Group>
+          }
+        />
       </Paper>
       <ReleaseGateDialog
         gates={run.gates}
@@ -1105,16 +1115,16 @@ function JobAndImageDetails({ run }: Readonly<{ run: Run }>) {
 
 function RunLifecycle({
   canReview,
+  heading,
   onStageChange,
   run,
   selectedStage,
-  showHeading = true,
 }: Readonly<{
   canReview: boolean;
+  heading?: ReactNode;
   onStageChange: (stage: RunLifecycleStage) => void;
   run: Run;
   selectedStage: RunLifecycleStage;
-  showHeading?: boolean;
 }>) {
   const activeStep = lifecycleStages.indexOf(run.phase);
   const currentTime = useCurrentTime(run.phase !== "finished");
@@ -1122,7 +1132,6 @@ function RunLifecycle({
   const steps: Array<{
     detail: string;
     icon: TablerIcon;
-    label: string;
     stage: Run["phase"];
     value?: string;
   }> = [
@@ -1139,7 +1148,6 @@ function RunLifecycle({
               currentTime,
             ),
       icon: IconClock,
-      label: "Queued",
       stage: "queued",
       value: run.createdAt,
     },
@@ -1153,7 +1161,6 @@ function RunLifecycle({
         currentTime,
       ),
       icon: IconServer2,
-      label: "Assigned",
       stage: "assigned",
       value: run.assignedAt,
     },
@@ -1167,7 +1174,6 @@ function RunLifecycle({
         currentTime,
       ),
       icon: IconLoader2,
-      label: "Preparing",
       stage: "preparing",
       value: run.preparingAt,
     },
@@ -1181,7 +1187,6 @@ function RunLifecycle({
         currentTime,
       ),
       icon: IconPlayerPlay,
-      label: "Running",
       stage: "running",
       value: run.startedAt,
     },
@@ -1190,7 +1195,6 @@ function RunLifecycle({
         ? `Run ${run.outcome ?? "finished"}${run.exitCode === undefined ? "" : ` with exit code ${run.exitCode}`}`
         : "Terminal outcome not recorded",
       icon: finishedIcon(run),
-      label: "Finished",
       stage: "finished",
       value: run.finishedAt,
     },
@@ -1205,9 +1209,9 @@ function RunLifecycle({
 
   return (
     <Stack gap="md">
-      {(showHeading || summary.length > 0) && (
+      {(heading || summary.length > 0) && (
         <Stack gap="xs">
-          {showHeading && <Title order={2}>Lifecycle</Title>}
+          {heading}
           {summary.length > 0 && (
             <Group gap="xs">
               {summary.map((value) => (
@@ -1245,7 +1249,7 @@ function RunLifecycle({
             <LifecycleStep
               key={step.stage}
               icon={Icon}
-              label={step.label}
+              label={lifecycleStageLabel(step.stage, run)}
               time={step.value}
               status={state}
               color={color}
@@ -1301,7 +1305,7 @@ function LifecycleStageDetail({
     <Paper bg="var(--mantine-color-default-hover)" p="sm" radius="md">
       <Stack gap={5}>
         <Text fw={700} size="sm">
-          {lifecycleStageLabel(stage)}
+          {lifecycleStageLabel(stage, run)}
         </Text>
         {value ? (
           <Timestamp c="dimmed" size="xs" value={value} />
@@ -1464,10 +1468,6 @@ function finishedIcon(run: Run): TablerIcon {
     default:
       return IconCheck;
   }
-}
-
-function lifecycleStageLabel(stage: RunLifecycleStage) {
-  return `${stage.slice(0, 1).toLocaleUpperCase()}${stage.slice(1)}`;
 }
 
 function ParameterTable({ parameters }: Readonly<{ parameters: Run["parameters"] }>) {
