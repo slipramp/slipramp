@@ -6,7 +6,7 @@ import { RouterContextProvider } from "react-router";
 import { instrumentAPIClient } from "../../api/client-performance.server.ts";
 import {
   serverPerformanceMiddleware,
-  serverPerformanceTraceContext,
+  getServerPerformanceTrace,
   ServerPerformanceTrace,
 } from "./performance.server.ts";
 
@@ -36,8 +36,9 @@ test("caps serialized spans and reports omitted metrics", () => {
 
 test("middleware adds the completed request trace to the response", async () => {
   const context = new RouterContextProvider();
+  assert.equal(getServerPerformanceTrace(context), null);
   const response = await serverPerformanceMiddleware({ context }, async () => {
-    context.get(serverPerformanceTraceContext)?.start("loader", "root").finish();
+    getServerPerformanceTrace(context)?.start("loader", "root").finish();
     return new Response("ok", { status: 202 });
   });
 

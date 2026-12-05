@@ -63,9 +63,7 @@ export class ServerPerformanceTrace {
   }
 }
 
-export const serverPerformanceTraceContext = createContext<ServerPerformanceTrace | undefined>(
-  undefined,
-);
+const serverPerformanceTraceContext = createContext<ServerPerformanceTrace | null>(null);
 
 export function getServerPerformanceTrace(context: Pick<RouterContextProvider, "get">) {
   return context.get(serverPerformanceTraceContext);
