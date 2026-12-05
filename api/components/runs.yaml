@@ -479,6 +479,10 @@ PullRequestRunSource:
     number:
       type: integer
       minimum: 1
+    url:
+      type: string
+      format: uri
+      description: GitHub pull request page for the Run's source repository.
     baseSha:
       type: string
       description: Accepted tracked-branch commit supplying the catalog.

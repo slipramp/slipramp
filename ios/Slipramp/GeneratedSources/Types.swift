@@ -5113,6 +5113,10 @@ internal enum Components {
             internal var triggerName: Components.Schemas.CatalogName
             /// - Remark: Generated from `#/components/schemas/PullRequestRunSource/number`.
             internal var number: Swift.Int
+            /// GitHub pull request page for the Run's source repository.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PullRequestRunSource/url`.
+            internal var url: Swift.String?
             /// Accepted tracked-branch commit supplying the catalog.
             ///
             /// - Remark: Generated from `#/components/schemas/PullRequestRunSource/baseSha`.
@@ -5128,18 +5132,21 @@ internal enum Components {
             /// - Parameters:
             ///   - triggerName:
             ///   - number:
+            ///   - url: GitHub pull request page for the Run's source repository.
             ///   - baseSha: Accepted tracked-branch commit supplying the catalog.
             ///   - headSha: Exact same-repository pull request commit checked out by the Job.
             ///   - deliveryId:
             internal init(
                 triggerName: Components.Schemas.CatalogName,
                 number: Swift.Int,
+                url: Swift.String? = nil,
                 baseSha: Swift.String,
                 headSha: Swift.String,
                 deliveryId: Swift.String
             ) {
                 self.triggerName = triggerName
                 self.number = number
+                self.url = url
                 self.baseSha = baseSha
                 self.headSha = headSha
                 self.deliveryId = deliveryId
@@ -5147,6 +5154,7 @@ internal enum Components {
             internal enum CodingKeys: String, CodingKey {
                 case triggerName
                 case number
+                case url
                 case baseSha
                 case headSha
                 case deliveryId

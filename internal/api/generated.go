@@ -4557,6 +4557,9 @@ type PullRequestRunSource struct {
 	HeadSha     string      `json:"headSha"`
 	Number      int         `json:"number"`
 	TriggerName CatalogName `json:"triggerName"`
+
+	// URL GitHub pull request page for the Run's source repository.
+	URL *string `json:"url,omitempty"`
 }
 
 // PullRequestTrigger Preview same-repository pull requests matching Target watch patterns.

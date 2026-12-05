@@ -193,6 +193,15 @@ func githubName(cloneURL string) string {
 	return strings.ToLower(name)
 }
 
+func PullRequestURL(cloneURL string, number int) *string {
+	name := githubName(cloneURL)
+	if name == "" || number < 1 {
+		return nil
+	}
+	link := fmt.Sprintf("https://github.com/%s/pull/%d", name, number)
+	return &link
+}
+
 type pullRef struct {
 	SHA, Ref string
 	Repo     struct {

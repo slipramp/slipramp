@@ -122,7 +122,7 @@ func TestAPIRunSourceProjectsScheduledOccurrence(t *testing.T) {
 			TriggerName: "nightly-preview",
 			ScheduledAt: scheduledAt,
 		},
-	})
+	}, "")
 	if projected.Type != api.RunSourceTypeSchedule || projected.Schedule == nil ||
 		projected.Schedule.TriggerName != "nightly-preview" ||
 		!projected.Schedule.ScheduledAt.Equal(scheduledAt) || projected.Git != nil ||

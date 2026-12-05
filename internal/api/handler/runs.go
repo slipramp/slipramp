@@ -19,6 +19,7 @@ import (
 	"github.com/slipramp/slipramp/internal/catalog"
 	"github.com/slipramp/slipramp/internal/cluster"
 	"github.com/slipramp/slipramp/internal/productidentity"
+	"github.com/slipramp/slipramp/internal/prpreview"
 	"github.com/slipramp/slipramp/internal/repository"
 	"github.com/slipramp/slipramp/internal/run"
 )
@@ -454,7 +455,7 @@ func runResponse(
 		Placement:              api.CatalogName(record.PlacementName),
 		Cluster:                api.CatalogName(record.ClusterName),
 		Timeout:                optionalString(cmp.Or(record.Snapshot.Action.Timeout, record.Snapshot.Placement.Timeout)),
-		Source:                 apiRunSource(record.Source),
+		Source:                 apiRunSource(record.Source, record.Snapshot.Repository.CloneURL),
 		RerunOfRunID:           record.RerunOfRunID,
 		RerunMode:              apiRerunMode(record.RerunMode),
 		CreatedBy:              apiActorSnapshot(record.CreatedBy),
@@ -503,7 +504,7 @@ func apiRerunMode(value *run.RerunMode) *api.RunRerunMode {
 	return &converted
 }
 
-func apiRunSource(source run.Source) api.RunSource {
+func apiRunSource(source run.Source, cloneURL string) api.RunSource {
 	response := api.RunSource{Type: api.RunSourceType(source.Type)}
 	if source.Git != nil {
 		response.Git = &api.GitRunSource{
@@ -513,7 +514,12 @@ func apiRunSource(source run.Source) api.RunSource {
 	}
 	if pr := source.PullRequest; pr != nil {
 		response.PullRequest = &api.PullRequestRunSource{
-			TriggerName: pr.TriggerName, Number: pr.Number, BaseSha: pr.BaseSHA, HeadSha: pr.HeadSHA, DeliveryID: pr.DeliveryID,
+			TriggerName: pr.TriggerName,
+			Number:      pr.Number,
+			URL:         prpreview.PullRequestURL(cloneURL, pr.Number),
+			BaseSha:     pr.BaseSHA,
+			HeadSha:     pr.HeadSHA,
+			DeliveryID:  pr.DeliveryID,
 		}
 	}
 	if source.Schedule != nil {

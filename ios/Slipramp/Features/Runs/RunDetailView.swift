@@ -489,6 +489,10 @@ struct RunDetailView: View {
                 } label: {
                     LabeledContent("Source", value: run.source.displayLabel)
                 }
+            } else if let value = run.source.pullRequest?.url, let url = URL(string: value) {
+                LabeledContent("Source") {
+                    Link(run.source.displayLabel, destination: url)
+                }
             } else {
                 LabeledContent("Source", value: run.source.displayLabel)
             }

@@ -1,4 +1,4 @@
-import { Tooltip, UnstyledButton } from "@mantine/core";
+import { Anchor, Tooltip, UnstyledButton } from "@mantine/core";
 import type { RunSource } from "~/api/generated";
 import { formatTimestamp } from "~/shared/display";
 
@@ -7,9 +7,16 @@ export function RunSourceLabel({
   timeZone,
 }: Readonly<{ source: RunSource; timeZone: string }>) {
   if (source.type === "pull-request") {
-    return source.pullRequest
-      ? `PR #${source.pullRequest.number} · ${source.pullRequest.triggerName}`
-      : "Pull request";
+    const pr = source.pullRequest;
+    if (!pr) return "Pull request";
+    const label = `PR #${pr.number}`;
+    return pr.url ? (
+      <Anchor fz="inherit" href={pr.url} rel="noreferrer" target="_blank">
+        {label}
+      </Anchor>
+    ) : (
+      label
+    );
   }
   if (source.type === "git" || source.type === "schedule") {
     const label = source.type === "git" ? "Git commit" : "Schedule";

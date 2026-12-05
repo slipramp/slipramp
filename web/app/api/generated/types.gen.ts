@@ -2601,6 +2601,10 @@ export type PullRequestRunSource = {
   triggerName: CatalogName;
   number: number;
   /**
+   * GitHub pull request page for the Run's source repository.
+   */
+  url?: string;
+  /**
    * Accepted tracked-branch commit supplying the catalog.
    */
   baseSha: string;

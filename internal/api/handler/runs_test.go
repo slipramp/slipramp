@@ -54,10 +54,26 @@ func TestAPIRunSourceIncludesPromotionBacklink(t *testing.T) {
 		Promotion: &run.PromotionRunSource{
 			PromotionID: promotionID,
 		},
-	})
+	}, "")
 	if response.Type != api.RunSourceTypePromotion || response.Promotion == nil ||
 		response.Promotion.PromotionID != promotionID {
 		t.Errorf("API Run source = %#v", response)
+	}
+}
+
+func TestAPIRunSourceLinksPullRequest(t *testing.T) {
+	t.Parallel()
+
+	source := run.Source{Type: run.SourceTypePullRequest, PullRequest: &run.PullRequestRunSource{Number: 16}}
+	for _, cloneURL := range []string{
+		"https://github.com/example/infra.git",
+		"git@github.com:example/infra.git",
+		"ssh://git@github.com/example/infra.git",
+	} {
+		pr := apiRunSource(source, cloneURL).PullRequest
+		if pr == nil || pr.URL == nil || *pr.URL != "https://github.com/example/infra/pull/16" {
+			t.Errorf("PR source for %q = %#v", cloneURL, pr)
+		}
 	}
 }
 

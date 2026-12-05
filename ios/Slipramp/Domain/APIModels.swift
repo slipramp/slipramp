@@ -223,7 +223,7 @@ extension Components.Schemas.RunSource {
         case .git:
             "Git trigger"
         case .pullRequest:
-            pullRequest.map { "PR #\($0.number) · \($0.triggerName)" } ?? "Pull request"
+            pullRequest.map { "PR #\($0.number)" } ?? "Pull request"
         case .schedule:
             schedule.map { "Schedule · \($0.triggerName)" } ?? "Schedule"
         case .promotion:
