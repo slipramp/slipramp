@@ -1,20 +1,28 @@
 import { Alert, Badge, Button, Group, Paper, SimpleGrid, Stack, Text } from "@mantine/core";
 import type { ReactNode } from "react";
-import { Form, redirect, useNavigation } from "react-router";
+import { Form, redirect, replace, useNavigation } from "react-router";
 
-import { apiKeyCreateBody, shouldRevalidateAPIKeys } from "~/features/access/api-key-form";
-import { saveAPIKeyScopes, type AccessActionResult } from "~/features/access/api-key-form.server";
+import {
+  apiKeyCreateBody,
+  normalizeRevokedAPIKeyFilter,
+  showRevokedAPIKeys,
+} from "~/features/access/api-key-form";
+import type { AccessActionResult } from "~/features/access/api-key-form.server";
 import { createServerAPIClient } from "~/api/client.server";
 import {
   createPrincipalApiKey,
   getPrincipal,
   listPrincipalApiKeys,
-  revokeApiKey,
   revokePrincipalApiKeys,
   revokePrincipalSessions,
   updatePrincipal,
 } from "~/api/generated";
-import { APIKeyForm, APIKeyTable, CreatedToken } from "~/features/access/access";
+import {
+  APIKeyForm,
+  APIKeyRevokedFilter,
+  APIKeyTable,
+  CreatedToken,
+} from "~/features/access/access";
 import { getProductPrincipal } from "~/features/auth/product-authentication.server";
 import { useActionSuccessToast } from "~/shared/action-notifications";
 import { RelativeTime } from "~/shared/display-values";
@@ -29,14 +37,15 @@ import type { Route } from "./+types/principal";
 
 const pageSize = 25;
 
-export const shouldRevalidate = shouldRevalidateAPIKeys;
-
 export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: pageTitle(loaderData?.principal?.displayName ?? "Principal") }];
 }
 
 export async function loader({ context, params, request }: Route.LoaderArgs) {
   const url = new URL(request.url);
+  if (normalizeRevokedAPIKeyFilter(url.searchParams))
+    return replace(`${url.pathname}${url.search}`);
+
   const page = pageFromSearchParam(url.searchParams.get("page"), pageSize);
   const client = createServerAPIClient(request, context);
   const [currentPrincipal, principalResult, keysResult] = await Promise.all([
@@ -45,7 +54,11 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     listPrincipalApiKeys({
       client,
       path: { principalId: params.principalId },
-      query: { limit: pageSize, offset: (page - 1) * pageSize },
+      query: {
+        includeRevoked: showRevokedAPIKeys(url.searchParams) || undefined,
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+      },
     }),
   ]);
   if (keysResult.data) {
@@ -88,17 +101,6 @@ export async function action({
       return result.data
         ? { token: result.data.token }
         : { error: problemDetail(result.error, "The service-account key could not be created.") };
-    }
-    case "update-api-key-scopes":
-      return saveAPIKeyScopes(client, formData);
-    case "revoke-api-key": {
-      const result = await revokeApiKey({
-        client,
-        path: { apiKeyId: formValue(formData, "apiKeyId") },
-      });
-      return result.response?.status === 204
-        ? { message: "The API key was revoked." }
-        : { error: problemDetail(result.error, "The API key could not be revoked.") };
     }
     case "set-principal-disabled": {
       const disabled = formValue(formData, "disabled") === "true";
@@ -267,7 +269,7 @@ export default function Principal({ actionData, loaderData }: Route.ComponentPro
       </Stack>
 
       <Stack gap="lg">
-        <SectionHeader title="API keys" />
+        <SectionHeader actions={<APIKeyRevokedFilter />} title="API keys" />
         {principal.kind === "service-account" ? (
           <Paper p="md" withBorder>
             <APIKeyForm intent="create-principal-api-key" principalId={principal.principalId} />
@@ -276,7 +278,6 @@ export default function Principal({ actionData, loaderData }: Route.ComponentPro
         <APIKeyTable
           apiKeys={loaderData.apiKeys}
           available={loaderData.apiKeysAvailable}
-          canEditScopes={isCurrentPrincipal || principal.kind === "service-account"}
           loadedAt={loaderData.loadedAt}
         />
         {loaderData.apiKeysAvailable && loaderData.total > 0 ? (

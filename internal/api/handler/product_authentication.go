@@ -24,8 +24,11 @@ const (
 
 var productOperationPermissions = map[string]productidentity.Permission{
 	"ListAPIKeys":                    productidentity.PermissionRead,
+	"GetAPIKey":                      productidentity.PermissionRead,
 	"CreateAPIKey":                   productidentity.PermissionRead,
 	"UpdateAPIKeyScopes":             productidentity.PermissionRead,
+	"RotateAPIKey":                   productidentity.PermissionRead,
+	"RetirePreviousAPIKeyToken":      productidentity.PermissionRead,
 	"RevokeAPIKey":                   productidentity.PermissionAPIKeyRevoke,
 	"ListPrincipals":                 productidentity.PermissionAdmin,
 	"GetPrincipal":                   productidentity.PermissionAdmin,

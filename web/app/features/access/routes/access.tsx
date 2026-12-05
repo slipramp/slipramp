@@ -1,11 +1,20 @@
 import { Alert, Paper, Stack } from "@mantine/core";
-import { redirect } from "react-router";
+import { redirect, replace } from "react-router";
 
-import { apiKeyCreateBody, shouldRevalidateAPIKeys } from "~/features/access/api-key-form";
-import { saveAPIKeyScopes, type AccessActionResult } from "~/features/access/api-key-form.server";
+import {
+  apiKeyCreateBody,
+  normalizeRevokedAPIKeyFilter,
+  showRevokedAPIKeys,
+} from "~/features/access/api-key-form";
+import type { AccessActionResult } from "~/features/access/api-key-form.server";
 import { createServerAPIClient } from "~/api/client.server";
-import { createApiKey, listApiKeys, revokeApiKey } from "~/api/generated";
-import { APIKeyForm, APIKeyTable, CreatedToken } from "~/features/access/access";
+import { createApiKey, listApiKeys } from "~/api/generated";
+import {
+  APIKeyForm,
+  APIKeyRevokedFilter,
+  APIKeyTable,
+  CreatedToken,
+} from "~/features/access/access";
 import { useActionSuccessToast } from "~/shared/action-notifications";
 import { PageHeader, SectionHeader } from "~/shared/page";
 import { ListPagination } from "~/shared/list-controls";
@@ -17,19 +26,24 @@ import type { Route } from "./+types/access";
 
 const pageSize = 25;
 
-export const shouldRevalidate = shouldRevalidateAPIKeys;
-
 export function meta() {
   return [{ title: pageTitle("Personal API keys") }];
 }
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const url = new URL(request.url);
+  if (normalizeRevokedAPIKeyFilter(url.searchParams))
+    return replace(`${url.pathname}${url.search}`);
+
   const page = pageFromSearchParam(url.searchParams.get("page"), pageSize);
   const client = createServerAPIClient(request, context);
   const apiKeysResult = await listApiKeys({
     client,
-    query: { limit: pageSize, offset: (page - 1) * pageSize },
+    query: {
+      includeRevoked: showRevokedAPIKeys(url.searchParams) || undefined,
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+    },
   });
 
   if (apiKeysResult.data) {
@@ -61,17 +75,6 @@ export async function action({ context, request }: Route.ActionArgs): Promise<Ac
         ? { token: result.data.token }
         : { error: problemDetail(result.error, "The API key could not be created.") };
     }
-    case "update-api-key-scopes":
-      return saveAPIKeyScopes(client, formData);
-    case "revoke-api-key": {
-      const result = await revokeApiKey({
-        client,
-        path: { apiKeyId: formValue(formData, "apiKeyId") },
-      });
-      return result.response?.status === 204
-        ? { message: "The API key was revoked." }
-        : { error: problemDetail(result.error, "The API key could not be revoked.") };
-    }
     default:
       return { error: "The requested access operation is not supported." };
   }
@@ -99,7 +102,7 @@ export default function PersonalAccess({ actionData, loaderData }: Route.Compone
       {actionData?.token ? <CreatedToken token={actionData.token} /> : null}
 
       <Stack gap="lg">
-        <SectionHeader title="Your keys" />
+        <SectionHeader actions={<APIKeyRevokedFilter />} title="Your keys" />
         <Paper p="md" withBorder>
           <APIKeyForm intent="create-api-key" />
         </Paper>

@@ -11,6 +11,69 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const authenticateAPIKey = `-- name: AuthenticateAPIKey :one
+UPDATE api_keys AS key
+SET last_used_at = CASE
+    WHEN key.token_digest = $1::bytea
+        THEN GREATEST(key.last_used_at, key.created_at, $2::timestamptz)
+    ELSE key.last_used_at
+END,
+previous_token_last_used_at = CASE
+    WHEN key.previous_token_digest = $1::bytea
+        THEN GREATEST(key.previous_token_last_used_at, key.created_at, $2::timestamptz)
+    ELSE key.previous_token_last_used_at
+END
+FROM principals AS principal
+WHERE key.principal_id = principal.id
+  AND principal.disabled_at IS NULL
+  AND key.revoked_at IS NULL
+  AND (
+      (key.token_digest = $1 AND (key.expires_at IS NULL OR key.expires_at > $2))
+      OR (key.previous_token_digest = $1 AND key.previous_token_valid_until > $2)
+  )
+RETURNING key.id, key.principal_id, key.created_by_principal_id, key.name, key.token_prefix, key.token_digest, key.scopes, key.created_at, key.expires_at, key.last_used_at, key.revoked_at, key.previous_token_digest, key.previous_token_valid_until, key.previous_token_prefix, key.previous_token_last_used_at, principal.id, principal.kind, principal.display_name, principal.role, principal.disabled_at, principal.created_at, principal.updated_at
+`
+
+type AuthenticateAPIKeyParams struct {
+	TokenDigest []byte
+	AsOf        pgtype.Timestamptz
+}
+
+type AuthenticateAPIKeyRow struct {
+	ApiKey    ApiKey
+	Principal Principal
+}
+
+func (q *Queries) AuthenticateAPIKey(ctx context.Context, arg AuthenticateAPIKeyParams) (AuthenticateAPIKeyRow, error) {
+	row := q.db.QueryRow(ctx, authenticateAPIKey, arg.TokenDigest, arg.AsOf)
+	var i AuthenticateAPIKeyRow
+	err := row.Scan(
+		&i.ApiKey.ID,
+		&i.ApiKey.PrincipalID,
+		&i.ApiKey.CreatedByPrincipalID,
+		&i.ApiKey.Name,
+		&i.ApiKey.TokenPrefix,
+		&i.ApiKey.TokenDigest,
+		&i.ApiKey.Scopes,
+		&i.ApiKey.CreatedAt,
+		&i.ApiKey.ExpiresAt,
+		&i.ApiKey.LastUsedAt,
+		&i.ApiKey.RevokedAt,
+		&i.ApiKey.PreviousTokenDigest,
+		&i.ApiKey.PreviousTokenValidUntil,
+		&i.ApiKey.PreviousTokenPrefix,
+		&i.ApiKey.PreviousTokenLastUsedAt,
+		&i.Principal.ID,
+		&i.Principal.Kind,
+		&i.Principal.DisplayName,
+		&i.Principal.Role,
+		&i.Principal.DisabledAt,
+		&i.Principal.CreatedAt,
+		&i.Principal.UpdatedAt,
+	)
+	return i, err
+}
+
 const createAPIKey = `-- name: CreateAPIKey :one
 INSERT INTO api_keys (
     id,
@@ -33,7 +96,7 @@ INSERT INTO api_keys (
     $8,
     $9
 )
-RETURNING id, principal_id, created_by_principal_id, name, token_prefix, token_digest, scopes, created_at, expires_at, last_used_at, revoked_at
+RETURNING id, principal_id, created_by_principal_id, name, token_prefix, token_digest, scopes, created_at, expires_at, last_used_at, revoked_at, previous_token_digest, previous_token_valid_until, previous_token_prefix, previous_token_last_used_at
 `
 
 type CreateAPIKeyParams struct {
@@ -73,6 +136,10 @@ func (q *Queries) CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (Api
 		&i.ExpiresAt,
 		&i.LastUsedAt,
 		&i.RevokedAt,
+		&i.PreviousTokenDigest,
+		&i.PreviousTokenValidUntil,
+		&i.PreviousTokenPrefix,
+		&i.PreviousTokenLastUsedAt,
 	)
 	return i, err
 }
@@ -272,7 +339,7 @@ func (q *Queries) DeleteWebSessionsByPrincipal(ctx context.Context, principalID 
 }
 
 const getAPIKey = `-- name: GetAPIKey :one
-SELECT id, principal_id, created_by_principal_id, name, token_prefix, token_digest, scopes, created_at, expires_at, last_used_at, revoked_at
+SELECT id, principal_id, created_by_principal_id, name, token_prefix, token_digest, scopes, created_at, expires_at, last_used_at, revoked_at, previous_token_digest, previous_token_valid_until, previous_token_prefix, previous_token_last_used_at
 FROM api_keys
 WHERE id = $1
 `
@@ -292,31 +359,10 @@ func (q *Queries) GetAPIKey(ctx context.Context, id pgtype.UUID) (ApiKey, error)
 		&i.ExpiresAt,
 		&i.LastUsedAt,
 		&i.RevokedAt,
-	)
-	return i, err
-}
-
-const getAPIKeyByDigest = `-- name: GetAPIKeyByDigest :one
-SELECT id, principal_id, created_by_principal_id, name, token_prefix, token_digest, scopes, created_at, expires_at, last_used_at, revoked_at
-FROM api_keys
-WHERE token_digest = $1
-`
-
-func (q *Queries) GetAPIKeyByDigest(ctx context.Context, tokenDigest []byte) (ApiKey, error) {
-	row := q.db.QueryRow(ctx, getAPIKeyByDigest, tokenDigest)
-	var i ApiKey
-	err := row.Scan(
-		&i.ID,
-		&i.PrincipalID,
-		&i.CreatedByPrincipalID,
-		&i.Name,
-		&i.TokenPrefix,
-		&i.TokenDigest,
-		&i.Scopes,
-		&i.CreatedAt,
-		&i.ExpiresAt,
-		&i.LastUsedAt,
-		&i.RevokedAt,
+		&i.PreviousTokenDigest,
+		&i.PreviousTokenValidUntil,
+		&i.PreviousTokenPrefix,
+		&i.PreviousTokenLastUsedAt,
 	)
 	return i, err
 }
@@ -393,14 +439,20 @@ func (q *Queries) GetWebSessionByDigest(ctx context.Context, tokenDigest []byte)
 }
 
 const listAPIKeysByPrincipal = `-- name: ListAPIKeysByPrincipal :many
-SELECT id, principal_id, created_by_principal_id, name, token_prefix, token_digest, scopes, created_at, expires_at, last_used_at, revoked_at
+SELECT id, principal_id, created_by_principal_id, name, token_prefix, token_digest, scopes, created_at, expires_at, last_used_at, revoked_at, previous_token_digest, previous_token_valid_until, previous_token_prefix, previous_token_last_used_at
 FROM api_keys
 WHERE principal_id = $1
+  AND ($2::boolean OR revoked_at IS NULL)
 ORDER BY created_at DESC, id DESC
 `
 
-func (q *Queries) ListAPIKeysByPrincipal(ctx context.Context, principalID pgtype.UUID) ([]ApiKey, error) {
-	rows, err := q.db.Query(ctx, listAPIKeysByPrincipal, principalID)
+type ListAPIKeysByPrincipalParams struct {
+	PrincipalID    pgtype.UUID
+	IncludeRevoked bool
+}
+
+func (q *Queries) ListAPIKeysByPrincipal(ctx context.Context, arg ListAPIKeysByPrincipalParams) ([]ApiKey, error) {
+	rows, err := q.db.Query(ctx, listAPIKeysByPrincipal, arg.PrincipalID, arg.IncludeRevoked)
 	if err != nil {
 		return nil, err
 	}
@@ -420,6 +472,10 @@ func (q *Queries) ListAPIKeysByPrincipal(ctx context.Context, principalID pgtype
 			&i.ExpiresAt,
 			&i.LastUsedAt,
 			&i.RevokedAt,
+			&i.PreviousTokenDigest,
+			&i.PreviousTokenValidUntil,
+			&i.PreviousTokenPrefix,
+			&i.PreviousTokenLastUsedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -465,9 +521,37 @@ func (q *Queries) ListPrincipals(ctx context.Context) ([]Principal, error) {
 	return items, nil
 }
 
+const retirePreviousAPIKeyToken = `-- name: RetirePreviousAPIKeyToken :execrows
+UPDATE api_keys
+SET previous_token_digest = NULL,
+    previous_token_prefix = NULL,
+    previous_token_last_used_at = NULL,
+    previous_token_valid_until = NULL
+WHERE id = $1
+  AND revoked_at IS NULL
+  AND token_prefix = $2::text
+`
+
+type RetirePreviousAPIKeyTokenParams struct {
+	ID                  pgtype.UUID
+	ExpectedTokenPrefix string
+}
+
+func (q *Queries) RetirePreviousAPIKeyToken(ctx context.Context, arg RetirePreviousAPIKeyTokenParams) (int64, error) {
+	result, err := q.db.Exec(ctx, retirePreviousAPIKeyToken, arg.ID, arg.ExpectedTokenPrefix)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const revokeAPIKey = `-- name: RevokeAPIKey :execrows
 UPDATE api_keys
-SET revoked_at = COALESCE(revoked_at, $1)
+SET revoked_at = COALESCE(revoked_at, $1),
+    previous_token_digest = NULL,
+    previous_token_prefix = NULL,
+    previous_token_last_used_at = NULL,
+    previous_token_valid_until = NULL
 WHERE id = $2
 `
 
@@ -486,7 +570,11 @@ func (q *Queries) RevokeAPIKey(ctx context.Context, arg RevokeAPIKeyParams) (int
 
 const revokeAPIKeysByPrincipal = `-- name: RevokeAPIKeysByPrincipal :execrows
 UPDATE api_keys
-SET revoked_at = $1
+SET revoked_at = $1,
+    previous_token_digest = NULL,
+    previous_token_prefix = NULL,
+    previous_token_last_used_at = NULL,
+    previous_token_valid_until = NULL
 WHERE principal_id = $2
   AND revoked_at IS NULL
 `
@@ -504,28 +592,79 @@ func (q *Queries) RevokeAPIKeysByPrincipal(ctx context.Context, arg RevokeAPIKey
 	return result.RowsAffected(), nil
 }
 
-const touchAPIKey = `-- name: TouchAPIKey :execrows
+const rotateAPIKey = `-- name: RotateAPIKey :one
 UPDATE api_keys
-SET last_used_at = GREATEST(
-    COALESCE(last_used_at, created_at),
-    $1
-)
-WHERE id = $2
+SET token_prefix = $1,
+    token_digest = $2,
+    expires_at = COALESCE($3::timestamptz, expires_at),
+    last_used_at = NULL,
+    previous_token_digest = CASE
+        WHEN $4::timestamptz IS NOT NULL
+            AND (expires_at IS NULL OR expires_at > $5::timestamptz)
+            THEN token_digest
+    END,
+    previous_token_prefix = CASE
+        WHEN $4::timestamptz IS NOT NULL
+            AND (expires_at IS NULL OR expires_at > $5::timestamptz)
+            THEN token_prefix
+    END,
+    previous_token_last_used_at = CASE
+        WHEN $4::timestamptz IS NOT NULL
+            AND (expires_at IS NULL OR expires_at > $5::timestamptz)
+            THEN last_used_at
+    END,
+    previous_token_valid_until = CASE
+        WHEN $4::timestamptz IS NOT NULL
+            AND (expires_at IS NULL OR expires_at > $5::timestamptz)
+            THEN LEAST($4::timestamptz, expires_at, $3::timestamptz)
+    END
+WHERE id = $6
   AND revoked_at IS NULL
-  AND (expires_at IS NULL OR expires_at > $1)
+  AND token_prefix = $7::text
+  AND ($4::timestamptz IS NULL OR previous_token_valid_until IS NULL
+      OR previous_token_valid_until <= $5::timestamptz)
+RETURNING id, principal_id, created_by_principal_id, name, token_prefix, token_digest, scopes, created_at, expires_at, last_used_at, revoked_at, previous_token_digest, previous_token_valid_until, previous_token_prefix, previous_token_last_used_at
 `
 
-type TouchAPIKeyParams struct {
-	LastUsedAt pgtype.Timestamptz
-	ID         pgtype.UUID
+type RotateAPIKeyParams struct {
+	TokenPrefix             string
+	TokenDigest             []byte
+	ExpiresAt               pgtype.Timestamptz
+	PreviousTokenValidUntil pgtype.Timestamptz
+	AsOf                    pgtype.Timestamptz
+	ID                      pgtype.UUID
+	ExpectedTokenPrefix     string
 }
 
-func (q *Queries) TouchAPIKey(ctx context.Context, arg TouchAPIKeyParams) (int64, error) {
-	result, err := q.db.Exec(ctx, touchAPIKey, arg.LastUsedAt, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) RotateAPIKey(ctx context.Context, arg RotateAPIKeyParams) (ApiKey, error) {
+	row := q.db.QueryRow(ctx, rotateAPIKey,
+		arg.TokenPrefix,
+		arg.TokenDigest,
+		arg.ExpiresAt,
+		arg.PreviousTokenValidUntil,
+		arg.AsOf,
+		arg.ID,
+		arg.ExpectedTokenPrefix,
+	)
+	var i ApiKey
+	err := row.Scan(
+		&i.ID,
+		&i.PrincipalID,
+		&i.CreatedByPrincipalID,
+		&i.Name,
+		&i.TokenPrefix,
+		&i.TokenDigest,
+		&i.Scopes,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.LastUsedAt,
+		&i.RevokedAt,
+		&i.PreviousTokenDigest,
+		&i.PreviousTokenValidUntil,
+		&i.PreviousTokenPrefix,
+		&i.PreviousTokenLastUsedAt,
+	)
+	return i, err
 }
 
 const touchWebSession = `-- name: TouchWebSession :execrows
@@ -554,7 +693,7 @@ SET scopes = $1
 WHERE id = $2
   AND revoked_at IS NULL
   AND (expires_at IS NULL OR expires_at > $3)
-RETURNING id, principal_id, created_by_principal_id, name, token_prefix, token_digest, scopes, created_at, expires_at, last_used_at, revoked_at
+RETURNING id, principal_id, created_by_principal_id, name, token_prefix, token_digest, scopes, created_at, expires_at, last_used_at, revoked_at, previous_token_digest, previous_token_valid_until, previous_token_prefix, previous_token_last_used_at
 `
 
 type UpdateAPIKeyScopesParams struct {
@@ -578,6 +717,10 @@ func (q *Queries) UpdateAPIKeyScopes(ctx context.Context, arg UpdateAPIKeyScopes
 		&i.ExpiresAt,
 		&i.LastUsedAt,
 		&i.RevokedAt,
+		&i.PreviousTokenDigest,
+		&i.PreviousTokenValidUntil,
+		&i.PreviousTokenPrefix,
+		&i.PreviousTokenLastUsedAt,
 	)
 	return i, err
 }

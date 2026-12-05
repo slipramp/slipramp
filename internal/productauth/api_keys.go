@@ -18,11 +18,18 @@ import (
 const (
 	apiKeyTokenMarker         = "slipramp_key_"
 	apiKeyDisplaySecretLength = 12
+	apiKeyRotationGracePeriod = 24 * time.Hour
 )
 
 type APIKeyCredential struct {
 	Key   productidentity.APIKey
 	Token string
+}
+
+type APIKeyRotation struct {
+	TokenPrefix string
+	Immediate   bool
+	ExpiresAt   *time.Time
 }
 
 type accessStore interface {
@@ -32,13 +39,15 @@ type accessStore interface {
 	UpdatePrincipalDisabled(context.Context, uuid.UUID, bool, time.Time) (productidentity.Principal, error)
 	CreateAPIKey(context.Context, productidentity.APIKey) (productidentity.APIKey, error)
 	GetAPIKey(context.Context, uuid.UUID) (productidentity.APIKey, error)
-	GetAPIKeyPrincipal(
+	AuthenticateAPIKey(
 		context.Context,
 		productidentity.CredentialDigest,
+		time.Time,
 	) (productidentity.APIKey, productidentity.Principal, error)
-	ListAPIKeys(context.Context, uuid.UUID) ([]productidentity.APIKey, error)
+	ListAPIKeys(context.Context, uuid.UUID, bool) ([]productidentity.APIKey, error)
 	UpdateAPIKeyScopes(context.Context, uuid.UUID, []productidentity.Scope, time.Time) (productidentity.APIKey, error)
-	TouchAPIKey(context.Context, uuid.UUID, time.Time) error
+	RotateAPIKey(context.Context, uuid.UUID, string, productidentity.APIKey, time.Time) (productidentity.APIKey, error)
+	RetirePreviousAPIKeyToken(context.Context, uuid.UUID, string) error
 	RevokeAPIKey(context.Context, uuid.UUID, time.Time) error
 	RevokeAPIKeysByPrincipal(context.Context, uuid.UUID, time.Time) error
 	DeleteWebSessionsByPrincipal(context.Context, uuid.UUID) error
@@ -47,26 +56,54 @@ type accessStore interface {
 func (s *Service) ListOwnAPIKeys(
 	ctx context.Context,
 	authentication productidentity.Authentication,
+	includeRevoked bool,
 ) ([]productidentity.APIKey, error) {
 	if err := authentication.Validate(); err != nil ||
 		!authentication.Authorizes(productidentity.PermissionRead) {
 		return nil, ErrForbidden
 	}
 
-	return s.listAPIKeys(ctx, authentication.Principal.ID)
+	return s.listAPIKeys(ctx, authentication.Principal.ID, includeRevoked)
 }
 
-func (s *Service) listAPIKeys(ctx context.Context, principalID uuid.UUID) ([]productidentity.APIKey, error) {
+func (s *Service) listAPIKeys(
+	ctx context.Context,
+	principalID uuid.UUID,
+	includeRevoked bool,
+) ([]productidentity.APIKey, error) {
 	if principalID == uuid.Nil {
 		return nil, fmt.Errorf("%w: principal ID is required", productidentity.ErrInvalid)
 	}
 
-	keys, err := s.store.ListAPIKeys(ctx, principalID)
+	keys, err := s.store.ListAPIKeys(ctx, principalID, includeRevoked)
 	if err != nil {
 		return nil, fmt.Errorf("list product API keys: %w", err)
 	}
 
 	return keys, nil
+}
+
+func (s *Service) GetAPIKey(
+	ctx context.Context,
+	authentication productidentity.Authentication,
+	keyID uuid.UUID,
+) (productidentity.APIKey, error) {
+	if keyID == uuid.Nil {
+		return productidentity.APIKey{}, fmt.Errorf("%w: API key ID is required", productidentity.ErrInvalid)
+	}
+	if err := authentication.Validate(); err != nil || !authentication.Authorizes(productidentity.PermissionRead) {
+		return productidentity.APIKey{}, ErrForbidden
+	}
+
+	key, err := s.store.GetAPIKey(ctx, keyID)
+	if err != nil {
+		return productidentity.APIKey{}, fmt.Errorf("get product API key: %w", err)
+	}
+	if key.PrincipalID != authentication.Principal.ID && !authentication.Authorizes(productidentity.PermissionAdmin) {
+		return productidentity.APIKey{}, ErrForbidden
+	}
+
+	return key, nil
 }
 
 func (s *Service) CreateUserAPIKey(
@@ -157,12 +194,13 @@ func (s *Service) CreateServiceAccount(
 func (s *Service) ListPrincipalAPIKeys(
 	ctx context.Context,
 	principalID uuid.UUID,
+	includeRevoked bool,
 ) ([]productidentity.APIKey, error) {
 	if _, err := s.GetPrincipal(ctx, principalID); err != nil {
 		return nil, err
 	}
 
-	return s.listAPIKeys(ctx, principalID)
+	return s.listAPIKeys(ctx, principalID, includeRevoked)
 }
 
 func (s *Service) CreatePrincipalAPIKey(
@@ -212,30 +250,9 @@ func (s *Service) UpdateAPIKeyScopes(
 	keyID uuid.UUID,
 	scopes []productidentity.Scope,
 ) (productidentity.APIKey, error) {
-	if keyID == uuid.Nil {
-		return productidentity.APIKey{}, fmt.Errorf("%w: API key ID is required", productidentity.ErrInvalid)
-	}
-	if err := authentication.Validate(); err != nil ||
-		!authentication.Authorizes(productidentity.PermissionRead) ||
-		authentication.Method != productidentity.AuthenticationMethodWebSession {
-		return productidentity.APIKey{}, ErrForbidden
-	}
-
-	key, err := s.store.GetAPIKey(ctx, keyID)
+	key, err := s.editableAPIKey(ctx, authentication, keyID)
 	if err != nil {
-		return productidentity.APIKey{}, fmt.Errorf("get product API key: %w", err)
-	}
-	if key.PrincipalID != authentication.Principal.ID {
-		if !authentication.Authorizes(productidentity.PermissionAdmin) {
-			return productidentity.APIKey{}, ErrForbidden
-		}
-		principal, err := s.GetPrincipal(ctx, key.PrincipalID)
-		if err != nil {
-			return productidentity.APIKey{}, err
-		}
-		if principal.Kind != productidentity.KindServiceAccount {
-			return productidentity.APIKey{}, ErrForbidden
-		}
+		return productidentity.APIKey{}, err
 	}
 
 	key.Scopes = normalizedAPIKeyScopes(scopes)
@@ -249,6 +266,125 @@ func (s *Service) UpdateAPIKeyScopes(
 	}
 
 	return updated, nil
+}
+
+func (s *Service) editableAPIKey(
+	ctx context.Context,
+	authentication productidentity.Authentication,
+	keyID uuid.UUID,
+) (productidentity.APIKey, error) {
+	if authentication.Method != productidentity.AuthenticationMethodWebSession {
+		return productidentity.APIKey{}, ErrForbidden
+	}
+
+	key, err := s.GetAPIKey(ctx, authentication, keyID)
+	if err != nil {
+		return productidentity.APIKey{}, err
+	}
+	if key.PrincipalID != authentication.Principal.ID {
+		principal, err := s.GetPrincipal(ctx, key.PrincipalID)
+		if err != nil {
+			return productidentity.APIKey{}, err
+		}
+		if principal.Kind != productidentity.KindServiceAccount {
+			return productidentity.APIKey{}, ErrForbidden
+		}
+	}
+
+	if key.RevokedAt != nil {
+		return productidentity.APIKey{}, productidentity.ErrCredentialNotFound
+	}
+
+	return key, nil
+}
+
+func (s *Service) RotateAPIKey(
+	ctx context.Context,
+	authentication productidentity.Authentication,
+	keyID uuid.UUID,
+	rotation APIKeyRotation,
+) (APIKeyCredential, error) {
+	key, err := s.editableAPIKey(ctx, authentication, keyID)
+	if err != nil {
+		return APIKeyCredential{}, err
+	}
+	if err := checkAPIKeyTokenPrefix(key, rotation.TokenPrefix); err != nil {
+		return APIKeyCredential{}, err
+	}
+
+	now := s.now().UTC()
+	if rotation.ExpiresAt != nil {
+		if !rotation.ExpiresAt.After(now) || !rotation.ExpiresAt.After(key.CreatedAt) {
+			return APIKeyCredential{}, fmt.Errorf("%w: the new expiry must be in the future", productidentity.ErrInvalid)
+		}
+	} else if key.ExpiresAt != nil && !key.ExpiresAt.After(now) {
+		return APIKeyCredential{}, fmt.Errorf("%w: an expired key requires a new expiry", productidentity.ErrInvalid)
+	}
+
+	var previousTokenValidUntil *time.Time
+	if !rotation.Immediate {
+		if key.PreviousTokenValidUntil != nil && key.PreviousTokenValidUntil.After(now) {
+			return APIKeyCredential{}, fmt.Errorf("%w: a planned rotation is already in progress", productidentity.ErrCredentialChanged)
+		}
+		deadline := now.Add(apiKeyRotationGracePeriod)
+		previousTokenValidUntil = &deadline
+	}
+
+	for range maximumCreateTries {
+		token, prefix, digest, err := s.newAPIKeyToken()
+		if err != nil {
+			return APIKeyCredential{}, err
+		}
+		if prefix == key.TokenPrefix {
+			continue
+		}
+
+		replacement := productidentity.APIKey{
+			TokenPrefix:             prefix,
+			TokenDigest:             digest,
+			ExpiresAt:               cloneTime(rotation.ExpiresAt),
+			PreviousTokenValidUntil: previousTokenValidUntil,
+		}
+		rotated, err := s.store.RotateAPIKey(ctx, key.ID, key.TokenPrefix, replacement, now)
+		if errors.Is(err, productidentity.ErrCredentialConflict) {
+			continue
+		}
+		if err != nil {
+			return APIKeyCredential{}, fmt.Errorf("rotate product API key: %w", err)
+		}
+
+		return APIKeyCredential{Key: rotated, Token: token}, nil
+	}
+
+	return APIKeyCredential{}, productidentity.ErrCredentialConflict
+}
+
+func (s *Service) RetirePreviousAPIKeyToken(
+	ctx context.Context,
+	authentication productidentity.Authentication,
+	keyID uuid.UUID,
+	tokenPrefix string,
+) error {
+	key, err := s.editableAPIKey(ctx, authentication, keyID)
+	if err != nil {
+		return err
+	}
+	if err := checkAPIKeyTokenPrefix(key, tokenPrefix); err != nil {
+		return err
+	}
+
+	return s.store.RetirePreviousAPIKeyToken(ctx, key.ID, tokenPrefix)
+}
+
+func checkAPIKeyTokenPrefix(key productidentity.APIKey, tokenPrefix string) error {
+	if tokenPrefix == "" {
+		return fmt.Errorf("%w: current token prefix is required", productidentity.ErrInvalid)
+	}
+	if key.TokenPrefix != tokenPrefix {
+		return productidentity.ErrCredentialChanged
+	}
+
+	return nil
 }
 
 func (s *Service) RevokeAPIKey(
@@ -289,14 +425,9 @@ func (s *Service) createAPIKey(
 	expiresAt *time.Time,
 ) (APIKeyCredential, error) {
 	for range maximumCreateTries {
-		secret, err := s.randomSecret()
+		token, prefix, digest, err := s.newAPIKeyToken()
 		if err != nil {
-			return APIKeyCredential{}, fmt.Errorf("generate product API key: %w", err)
-		}
-		token := apiKeyTokenMarker + secret
-		digest, err := apiKeyDigest(token)
-		if err != nil {
-			return APIKeyCredential{}, fmt.Errorf("digest product API key: %w", err)
+			return APIKeyCredential{}, err
 		}
 
 		now := s.now().UTC()
@@ -305,7 +436,7 @@ func (s *Service) createAPIKey(
 			PrincipalID:          principalID,
 			CreatedByPrincipalID: createdByPrincipalID,
 			Name:                 name,
-			TokenPrefix:          apiKeyTokenMarker + secret[:apiKeyDisplaySecretLength],
+			TokenPrefix:          prefix,
 			TokenDigest:          digest,
 			Scopes:               normalizedAPIKeyScopes(scopes),
 			CreatedAt:            now,
@@ -329,32 +460,32 @@ func (s *Service) createAPIKey(
 	return APIKeyCredential{}, productidentity.ErrCredentialConflict
 }
 
+func (s *Service) newAPIKeyToken() (string, string, productidentity.CredentialDigest, error) {
+	secret, err := s.randomSecret()
+	if err != nil {
+		return "", "", productidentity.CredentialDigest{}, fmt.Errorf("generate product API key: %w", err)
+	}
+	token := apiKeyTokenMarker + secret
+	digest, err := apiKeyDigest(token)
+	if err != nil {
+		return "", "", productidentity.CredentialDigest{}, fmt.Errorf("digest product API key: %w", err)
+	}
+
+	return token, token[:len(apiKeyTokenMarker)+apiKeyDisplaySecretLength], digest, nil
+}
+
 func (s *Service) AuthenticateAPIKey(ctx context.Context, token string) (productidentity.Authentication, error) {
 	digest, err := apiKeyDigest(token)
 	if err != nil {
 		return productidentity.Authentication{}, productidentity.ErrUnauthenticated
 	}
 
-	key, principal, err := s.store.GetAPIKeyPrincipal(ctx, digest)
+	key, principal, err := s.store.AuthenticateAPIKey(ctx, digest, s.now().UTC())
 	if errors.Is(err, productidentity.ErrCredentialNotFound) {
 		return productidentity.Authentication{}, productidentity.ErrUnauthenticated
 	}
 	if err != nil {
-		return productidentity.Authentication{}, fmt.Errorf("get product API key: %w", err)
-	}
-
-	now := s.now().UTC()
-	if key.RevokedAt != nil ||
-		(key.ExpiresAt != nil && !now.Before(*key.ExpiresAt)) ||
-		principal.DisabledAt != nil {
-		return productidentity.Authentication{}, productidentity.ErrUnauthenticated
-	}
-	if err := s.store.TouchAPIKey(ctx, key.ID, now); err != nil {
-		if errors.Is(err, productidentity.ErrCredentialNotFound) {
-			return productidentity.Authentication{}, productidentity.ErrUnauthenticated
-		}
-
-		return productidentity.Authentication{}, fmt.Errorf("touch product API key: %w", err)
+		return productidentity.Authentication{}, fmt.Errorf("authenticate product API key: %w", err)
 	}
 
 	authentication := productidentity.Authentication{

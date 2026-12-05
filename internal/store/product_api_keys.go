@@ -55,8 +55,15 @@ func (d *Database) GetAPIKey(ctx context.Context, keyID uuid.UUID) (productident
 	return apiKeyFromRow(row)
 }
 
-func (d *Database) ListAPIKeys(ctx context.Context, principalID uuid.UUID) ([]productidentity.APIKey, error) {
-	rows, err := d.queries.ListAPIKeysByPrincipal(ctx, databaseUUID(principalID))
+func (d *Database) ListAPIKeys(
+	ctx context.Context,
+	principalID uuid.UUID,
+	includeRevoked bool,
+) ([]productidentity.APIKey, error) {
+	rows, err := d.queries.ListAPIKeysByPrincipal(ctx, storedb.ListAPIKeysByPrincipalParams{
+		PrincipalID:    databaseUUID(principalID),
+		IncludeRevoked: includeRevoked,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list API keys: %w", err)
 	}
@@ -73,30 +80,29 @@ func (d *Database) ListAPIKeys(ctx context.Context, principalID uuid.UUID) ([]pr
 	return keys, nil
 }
 
-func (d *Database) GetAPIKeyPrincipal(
+func (d *Database) AuthenticateAPIKey(
 	ctx context.Context,
 	tokenDigest productidentity.CredentialDigest,
+	asOf time.Time,
 ) (productidentity.APIKey, productidentity.Principal, error) {
-	row, err := d.queries.GetAPIKeyByDigest(ctx, tokenDigest[:])
+	row, err := d.queries.AuthenticateAPIKey(ctx, storedb.AuthenticateAPIKeyParams{
+		TokenDigest: tokenDigest[:],
+		AsOf:        databaseTime(asOf),
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return productidentity.APIKey{}, productidentity.Principal{},
 			productidentity.ErrCredentialNotFound
 	}
 	if err != nil {
 		return productidentity.APIKey{}, productidentity.Principal{},
-			fmt.Errorf("get API key: %w", err)
+			fmt.Errorf("authenticate API key: %w", err)
 	}
 
-	key, err := apiKeyFromRow(row)
+	key, err := apiKeyFromRow(row.ApiKey)
 	if err != nil {
 		return productidentity.APIKey{}, productidentity.Principal{}, err
 	}
-	principal, err := d.GetPrincipal(ctx, key.PrincipalID)
-	if err != nil {
-		return productidentity.APIKey{}, productidentity.Principal{}, err
-	}
-
-	return key, principal, nil
+	return key, principalFromRow(row.Principal), nil
 }
 
 func (d *Database) UpdateAPIKeyScopes(
@@ -120,19 +126,45 @@ func (d *Database) UpdateAPIKeyScopes(
 	return apiKeyFromRow(row)
 }
 
-func (d *Database) TouchAPIKey(ctx context.Context, keyID uuid.UUID, lastUsedAt time.Time) error {
-	rowsAffected, err := d.queries.TouchAPIKey(
-		ctx,
-		storedb.TouchAPIKeyParams{
-			LastUsedAt: databaseTime(lastUsedAt),
-			ID:         databaseUUID(keyID),
-		},
-	)
+func (d *Database) RotateAPIKey(
+	ctx context.Context,
+	keyID uuid.UUID,
+	expectedTokenPrefix string,
+	replacement productidentity.APIKey,
+	asOf time.Time,
+) (productidentity.APIKey, error) {
+	row, err := d.queries.RotateAPIKey(ctx, storedb.RotateAPIKeyParams{
+		ID:                      databaseUUID(keyID),
+		ExpectedTokenPrefix:     expectedTokenPrefix,
+		TokenPrefix:             replacement.TokenPrefix,
+		TokenDigest:             replacement.TokenDigest[:],
+		ExpiresAt:               optionalDatabaseTime(replacement.ExpiresAt),
+		PreviousTokenValidUntil: optionalDatabaseTime(replacement.PreviousTokenValidUntil),
+		AsOf:                    databaseTime(asOf),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return productidentity.APIKey{}, productidentity.ErrCredentialChanged
+	}
+	if constraintMatches(err, apiKeyTokenPrefixConstraint, apiKeyTokenDigestConstraint, "api_keys_previous_token_valid") {
+		return productidentity.APIKey{}, productidentity.ErrCredentialConflict
+	}
 	if err != nil {
-		return fmt.Errorf("touch API key: %w", err)
+		return productidentity.APIKey{}, fmt.Errorf("rotate API key: %w", err)
+	}
+
+	return apiKeyFromRow(row)
+}
+
+func (d *Database) RetirePreviousAPIKeyToken(ctx context.Context, keyID uuid.UUID, tokenPrefix string) error {
+	rowsAffected, err := d.queries.RetirePreviousAPIKeyToken(ctx, storedb.RetirePreviousAPIKeyTokenParams{
+		ID:                  databaseUUID(keyID),
+		ExpectedTokenPrefix: tokenPrefix,
+	})
+	if err != nil {
+		return fmt.Errorf("retire previous API key token: %w", err)
 	}
 	if rowsAffected != 1 {
-		return productidentity.ErrCredentialNotFound
+		return productidentity.ErrCredentialChanged
 	}
 
 	return nil
@@ -187,17 +219,20 @@ func apiKeyFromRow(row storedb.ApiKey) (productidentity.APIKey, error) {
 	}
 
 	return productidentity.APIKey{
-		ID:                   uuid.UUID(row.ID.Bytes),
-		PrincipalID:          uuid.UUID(row.PrincipalID.Bytes),
-		CreatedByPrincipalID: uuid.UUID(row.CreatedByPrincipalID.Bytes),
-		Name:                 row.Name,
-		TokenPrefix:          row.TokenPrefix,
-		TokenDigest:          digest,
-		Scopes:               scopes,
-		CreatedAt:            row.CreatedAt.Time.UTC(),
-		ExpiresAt:            applicationTime(row.ExpiresAt),
-		LastUsedAt:           applicationTime(row.LastUsedAt),
-		RevokedAt:            applicationTime(row.RevokedAt),
+		ID:                      uuid.UUID(row.ID.Bytes),
+		PrincipalID:             uuid.UUID(row.PrincipalID.Bytes),
+		CreatedByPrincipalID:    uuid.UUID(row.CreatedByPrincipalID.Bytes),
+		Name:                    row.Name,
+		TokenPrefix:             row.TokenPrefix,
+		TokenDigest:             digest,
+		Scopes:                  scopes,
+		CreatedAt:               row.CreatedAt.Time.UTC(),
+		ExpiresAt:               applicationTime(row.ExpiresAt),
+		LastUsedAt:              applicationTime(row.LastUsedAt),
+		RevokedAt:               applicationTime(row.RevokedAt),
+		PreviousTokenPrefix:     row.PreviousTokenPrefix,
+		PreviousTokenLastUsedAt: applicationTime(row.PreviousTokenLastUsedAt),
+		PreviousTokenValidUntil: applicationTime(row.PreviousTokenValidUntil),
 	}, nil
 }
 

@@ -204,7 +204,7 @@ func TestServiceManagesUserAndServiceAccountAPIKeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateUserAPIKey() error = %v", err)
 	}
-	userKeys, err := service.ListOwnAPIKeys(context.Background(), session)
+	userKeys, err := service.ListOwnAPIKeys(context.Background(), session, false)
 	if err != nil || len(userKeys) != 1 || userKeys[0].ID != userCredential.Key.ID {
 		t.Fatalf("ListAPIKeys() keys=%#v error=%v", userKeys, err)
 	}
@@ -228,9 +228,20 @@ func TestServiceManagesUserAndServiceAccountAPIKeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreatePrincipalAPIKey() error = %v", err)
 	}
-	serviceKeys, err := service.ListPrincipalAPIKeys(context.Background(), serviceAccount.ID)
+	serviceKeys, err := service.ListPrincipalAPIKeys(context.Background(), serviceAccount.ID, false)
 	if err != nil || len(serviceKeys) != 1 || serviceKeys[0].ID != serviceCredential.Key.ID {
 		t.Fatalf("ListPrincipalAPIKeys() keys=%#v error=%v", serviceKeys, err)
+	}
+	if key, err := service.GetAPIKey(t.Context(), session, serviceCredential.Key.ID); err != nil || key.ID != serviceCredential.Key.ID {
+		t.Fatalf("administrator GetAPIKey() key=%#v error=%v", key, err)
+	}
+	viewerSession := session
+	viewerSession.Principal.Role = productidentity.RoleViewer
+	if key, err := service.GetAPIKey(t.Context(), viewerSession, userCredential.Key.ID); err != nil || key.ID != userCredential.Key.ID {
+		t.Fatalf("owner GetAPIKey() key=%#v error=%v", key, err)
+	}
+	if _, err := service.GetAPIKey(t.Context(), viewerSession, serviceCredential.Key.ID); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("cross-principal GetAPIKey() error = %v, want forbidden", err)
 	}
 
 	promotionOnlyUserKey := productidentity.Authentication{
@@ -247,6 +258,9 @@ func TestServiceManagesUserAndServiceAccountAPIKeys(t *testing.T) {
 	}
 	if err := service.RevokeAPIKey(context.Background(), session, serviceCredential.Key.ID); err != nil {
 		t.Fatalf("administrator revoke error = %v", err)
+	}
+	if key, err := service.GetAPIKey(t.Context(), session, serviceCredential.Key.ID); err != nil || key.RevokedAt == nil {
+		t.Fatalf("GetAPIKey() after revocation key=%#v error=%v", key, err)
 	}
 }
 
@@ -273,6 +287,74 @@ func TestServiceRejectsAPIKeyCredentialMintingAnotherUserKey(t *testing.T) {
 	)
 	if !errors.Is(err, ErrForbidden) {
 		t.Fatalf("CreateUserAPIKey() error = %v, want forbidden", err)
+	}
+}
+
+func TestServiceRotatesAPIKeyThroughOwnerSession(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, time.October, 20, 12, 0, 0, 0, time.UTC)
+	store := newProductAuthStore()
+	service := newTestService(t, store, &recordingOIDCProvider{}, now)
+	service.now = func() time.Time { return now }
+	owner := productidentity.Principal{
+		ID: uuid.New(), Kind: productidentity.KindUser, Role: productidentity.RoleAdmin,
+		DisplayName: "Owner", CreatedAt: now, UpdatedAt: now,
+	}
+	store.principals[owner.ID] = owner
+	session := productidentity.Authentication{
+		Principal: owner, Method: productidentity.AuthenticationMethodWebSession, CredentialID: uuid.New(),
+	}
+	expiresAt := now.Add(48 * time.Hour)
+	original, err := service.CreateUserAPIKey(
+		t.Context(), session, "automation", []productidentity.Scope{productidentity.ScopeAdmin}, &expiresAt,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bearer, err := service.AuthenticateAPIKey(t.Context(), original.Token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rotation := APIKeyRotation{TokenPrefix: original.Key.TokenPrefix}
+	if _, err := service.RotateAPIKey(t.Context(), bearer, original.Key.ID, rotation); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("RotateAPIKey() with a bearer key: %v", err)
+	}
+	if err := service.RetirePreviousAPIKeyToken(t.Context(), bearer, original.Key.ID, rotation.TokenPrefix); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("RetirePreviousAPIKeyToken() with a bearer key: %v", err)
+	}
+
+	rotated, err := service.RotateAPIKey(t.Context(), session, original.Key.ID, rotation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rotated.Token == original.Token || rotated.Key.ID != original.Key.ID || rotated.Key.Name != original.Key.Name ||
+		rotated.Key.LastUsedAt != nil || rotated.Key.ExpiresAt == nil || !rotated.Key.ExpiresAt.Equal(expiresAt) ||
+		rotated.Key.PreviousTokenValidUntil == nil || !rotated.Key.PreviousTokenValidUntil.Equal(now.Add(24*time.Hour)) {
+		t.Fatalf("rotation returned unexpected key metadata: %#v", rotated.Key)
+	}
+	if _, err := service.RotateAPIKey(t.Context(), session, original.Key.ID, rotation); !errors.Is(err, productidentity.ErrCredentialChanged) {
+		t.Fatalf("rotation with a stale token prefix: %v", err)
+	}
+	rotation.TokenPrefix = rotated.Key.TokenPrefix
+	if _, err := service.RotateAPIKey(t.Context(), session, original.Key.ID, rotation); !errors.Is(err, productidentity.ErrCredentialChanged) {
+		t.Fatalf("rotation with a live previous token: %v", err)
+	}
+	if err := service.RetirePreviousAPIKeyToken(t.Context(), session, original.Key.ID, rotated.Key.TokenPrefix); err != nil {
+		t.Fatal(err)
+	}
+
+	now = expiresAt
+	if _, err := service.RotateAPIKey(t.Context(), session, original.Key.ID, rotation); !errors.Is(err, productidentity.ErrInvalid) {
+		t.Fatalf("rotation of expired key without a new expiry: %v", err)
+	}
+	renewedExpiry := now.Add(time.Hour)
+	rotation.ExpiresAt = &renewedExpiry
+	rotation.Immediate = true
+	renewed, err := service.RotateAPIKey(t.Context(), session, original.Key.ID, rotation)
+	if err != nil || renewed.Key.ExpiresAt == nil || !renewed.Key.ExpiresAt.Equal(renewedExpiry) ||
+		renewed.Key.PreviousTokenValidUntil != nil {
+		t.Fatalf("immediate rotation returned key %#v, error %v", renewed.Key, err)
 	}
 }
 

@@ -2299,14 +2299,17 @@ func (e ListRunsParamsPhase) Valid() bool {
 
 // APIKey defines model for APIKey.
 type APIKey struct {
-	CreatedAt   time.Time          `json:"createdAt"`
-	ExpiresAt   *time.Time         `json:"expiresAt,omitempty"`
-	ID          openapi_types.UUID `json:"id"`
-	LastUsedAt  *time.Time         `json:"lastUsedAt,omitempty"`
-	Name        string             `json:"name"`
-	PrincipalID openapi_types.UUID `json:"principalId"`
-	RevokedAt   *time.Time         `json:"revokedAt,omitempty"`
-	Scopes      []APIKeyScope      `json:"scopes"`
+	CreatedAt time.Time          `json:"createdAt"`
+	ExpiresAt *time.Time         `json:"expiresAt,omitempty"`
+	ID        openapi_types.UUID `json:"id"`
+
+	// LastUsedAt Most recent use of the current token. Reset on rotation.
+	LastUsedAt    *time.Time           `json:"lastUsedAt,omitempty"`
+	Name          string               `json:"name"`
+	PreviousToken *APIKeyPreviousToken `json:"previousToken,omitempty"`
+	PrincipalID   openapi_types.UUID   `json:"principalId"`
+	RevokedAt     *time.Time           `json:"revokedAt,omitempty"`
+	Scopes        []APIKeyScope        `json:"scopes"`
 
 	// TokenPrefix Non-secret prefix suitable for identifying the credential.
 	TokenPrefix string `json:"tokenPrefix"`
@@ -2321,16 +2324,19 @@ type APIKeyCreate struct {
 
 // APIKeyCredential defines model for APIKeyCredential.
 type APIKeyCredential struct {
-	CreatedAt   time.Time          `json:"createdAt"`
-	ExpiresAt   *time.Time         `json:"expiresAt,omitempty"`
-	ID          openapi_types.UUID `json:"id"`
-	LastUsedAt  *time.Time         `json:"lastUsedAt,omitempty"`
-	Name        string             `json:"name"`
-	PrincipalID openapi_types.UUID `json:"principalId"`
-	RevokedAt   *time.Time         `json:"revokedAt,omitempty"`
-	Scopes      []APIKeyScope      `json:"scopes"`
+	CreatedAt time.Time          `json:"createdAt"`
+	ExpiresAt *time.Time         `json:"expiresAt,omitempty"`
+	ID        openapi_types.UUID `json:"id"`
 
-	// Token Complete secret returned only when the API key is created.
+	// LastUsedAt Most recent use of the current token. Reset on rotation.
+	LastUsedAt    *time.Time           `json:"lastUsedAt,omitempty"`
+	Name          string               `json:"name"`
+	PreviousToken *APIKeyPreviousToken `json:"previousToken,omitempty"`
+	PrincipalID   openapi_types.UUID   `json:"principalId"`
+	RevokedAt     *time.Time           `json:"revokedAt,omitempty"`
+	Scopes        []APIKeyScope        `json:"scopes"`
+
+	// Token Complete secret returned once on key creation or token rotation.
 	Token string `json:"token"`
 
 	// TokenPrefix Non-secret prefix suitable for identifying the credential.
@@ -2343,6 +2349,29 @@ type APIKeyList struct {
 	Limit  int      `json:"limit"`
 	Offset int      `json:"offset"`
 	Total  int      `json:"total"`
+}
+
+// APIKeyPreviousToken defines model for APIKeyPreviousToken.
+type APIKeyPreviousToken struct {
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+
+	// RetiresAt Deadline for the previous token during the rotation grace period.
+	RetiresAt time.Time `json:"retiresAt"`
+
+	// TokenPrefix Non-secret prefix of the previous token, when available.
+	TokenPrefix *string `json:"tokenPrefix,omitempty"`
+}
+
+// APIKeyRotation defines model for APIKeyRotation.
+type APIKeyRotation struct {
+	// ExpiresAt Optional new expiry. Required to rotate an expired key.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+
+	// Immediate Invalidate all existing tokens when issuing the replacement.
+	Immediate *bool `json:"immediate,omitempty"`
+
+	// TokenPrefix Prefix of the current token observed by the caller.
+	TokenPrefix string `json:"tokenPrefix"`
 }
 
 // APIKeyScope defines model for APIKeyScope.
@@ -5564,6 +5593,15 @@ type Unauthorized = Problem
 type ListAPIKeysParams struct {
 	Limit  *int   `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *int32 `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// IncludeRevoked Include revoked keys in the list.
+	IncludeRevoked *bool `form:"includeRevoked,omitempty" json:"includeRevoked,omitempty"`
+}
+
+// RetirePreviousAPIKeyTokenParams defines parameters for RetirePreviousAPIKeyToken.
+type RetirePreviousAPIKeyTokenParams struct {
+	// TokenPrefix Prefix of the current token observed by the caller.
+	TokenPrefix string `form:"tokenPrefix" json:"tokenPrefix"`
 }
 
 // CompleteOIDCLoginParams defines parameters for CompleteOIDCLogin.
@@ -5648,6 +5686,9 @@ type ListPrincipalsParams struct {
 type ListPrincipalAPIKeysParams struct {
 	Limit  *int   `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *int32 `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// IncludeRevoked Include revoked keys in the list.
+	IncludeRevoked *bool `form:"includeRevoked,omitempty" json:"includeRevoked,omitempty"`
 }
 
 // ListPromotionBranchDriftParams defines parameters for ListPromotionBranchDrift.
@@ -5898,6 +5939,9 @@ type CreateAPIKeyJSONRequestBody = APIKeyCreate
 
 // UpdateAPIKeyScopesJSONRequestBody defines body for UpdateAPIKeyScopes for application/json ContentType.
 type UpdateAPIKeyScopesJSONRequestBody = APIKeyScopeUpdate
+
+// RotateAPIKeyJSONRequestBody defines body for RotateAPIKey for application/json ContentType.
+type RotateAPIKeyJSONRequestBody = APIKeyRotation
 
 // ExchangeNativeOIDCLoginJSONRequestBody defines body for ExchangeNativeOIDCLogin for application/json ContentType.
 type ExchangeNativeOIDCLoginJSONRequestBody = NativeOIDCExchange
@@ -6618,6 +6662,13 @@ type ClientInterface interface {
 	// Corresponds with DELETE /api/v1/auth/api-keys/{apiKeyId} (the `RevokeAPIKey` operationId).
 	RevokeAPIKey(ctx context.Context, apiKeyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAPIKey Get API key and token metadata
+	//
+	// The owner can view the key. An administrator with administrator scope can view any key. The response contains no token secrets.
+	//
+	// Corresponds with GET /api/v1/auth/api-keys/{apiKeyId} (the `GetAPIKey` operationId).
+	GetAPIKey(ctx context.Context, apiKeyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// UpdateAPIKeyScopesWithBody Replace an API key's scopes
 	//
 	// A signed-in user can update their own active keys. A signed-in administrator can also update active service-account keys. The existing token uses the new scopes on subsequent requests.
@@ -6635,6 +6686,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /api/v1/auth/api-keys/{apiKeyId} (the `UpdateAPIKeyScopes` operationId).
 	UpdateAPIKeyScopes(ctx context.Context, apiKeyID openapi_types.UUID, body UpdateAPIKeyScopesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetirePreviousAPIKeyToken Retire the previous token for an API key
+	//
+	// Ends the rotation grace period early. Repeating retirement for the same current token succeeds.
+	//
+	// Corresponds with DELETE /api/v1/auth/api-keys/{apiKeyId}/previous-token (the `RetirePreviousAPIKeyToken` operationId).
+	RetirePreviousAPIKeyToken(ctx context.Context, apiKeyID openapi_types.UUID, params *RetirePreviousAPIKeyTokenParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RotateAPIKeyWithBody Rotate the token for an existing API key
+	//
+	// A signed-in user can rotate their own keys. A signed-in administrator can also rotate service-account keys. Rotation returns the replacement secret once. By default the previous token stays valid for up to 24 hours, bounded by the token expiries. Immediate rotation invalidates all existing tokens. Rotation preserves the key ID, owner, name, and scopes.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/auth/api-keys/{apiKeyId}/rotate (the `RotateAPIKey` operationId).
+	RotateAPIKeyWithBody(ctx context.Context, apiKeyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RotateAPIKey Rotate the token for an existing API key
+	//
+	// A signed-in user can rotate their own keys. A signed-in administrator can also rotate service-account keys. Rotation returns the replacement secret once. By default the previous token stays valid for up to 24 hours, bounded by the token expiries. Immediate rotation invalidates all existing tokens. Rotation preserves the key ID, owner, name, and scopes.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/auth/api-keys/{apiKeyId}/rotate (the `RotateAPIKey` operationId).
+	RotateAPIKey(ctx context.Context, apiKeyID openapi_types.UUID, body RotateAPIKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CompleteOIDCLogin Complete OIDC login
 	//
@@ -7678,6 +7754,23 @@ func (c *Client) RevokeAPIKey(ctx context.Context, apiKeyID openapi_types.UUID, 
 	return c.Client.Do(req)
 }
 
+// GetAPIKey Get API key and token metadata
+//
+// The owner can view the key. An administrator with administrator scope can view any key. The response contains no token secrets.
+//
+// Corresponds with GET /api/v1/auth/api-keys/{apiKeyId} (the `GetAPIKey` operationId).
+func (c *Client) GetAPIKey(ctx context.Context, apiKeyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAPIKeyRequest(c.Server, apiKeyID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // UpdateAPIKeyScopesWithBody Replace an API key's scopes
 //
 // A signed-in user can update their own active keys. A signed-in administrator can also update active service-account keys. The existing token uses the new scopes on subsequent requests.
@@ -7706,6 +7799,61 @@ func (c *Client) UpdateAPIKeyScopesWithBody(ctx context.Context, apiKeyID openap
 // Corresponds with PATCH /api/v1/auth/api-keys/{apiKeyId} (the `UpdateAPIKeyScopes` operationId).
 func (c *Client) UpdateAPIKeyScopes(ctx context.Context, apiKeyID openapi_types.UUID, body UpdateAPIKeyScopesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateAPIKeyScopesRequest(c.Server, apiKeyID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RetirePreviousAPIKeyToken Retire the previous token for an API key
+//
+// Ends the rotation grace period early. Repeating retirement for the same current token succeeds.
+//
+// Corresponds with DELETE /api/v1/auth/api-keys/{apiKeyId}/previous-token (the `RetirePreviousAPIKeyToken` operationId).
+func (c *Client) RetirePreviousAPIKeyToken(ctx context.Context, apiKeyID openapi_types.UUID, params *RetirePreviousAPIKeyTokenParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetirePreviousAPIKeyTokenRequest(c.Server, apiKeyID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RotateAPIKeyWithBody Rotate the token for an existing API key
+//
+// A signed-in user can rotate their own keys. A signed-in administrator can also rotate service-account keys. Rotation returns the replacement secret once. By default the previous token stays valid for up to 24 hours, bounded by the token expiries. Immediate rotation invalidates all existing tokens. Rotation preserves the key ID, owner, name, and scopes.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/auth/api-keys/{apiKeyId}/rotate (the `RotateAPIKey` operationId).
+func (c *Client) RotateAPIKeyWithBody(ctx context.Context, apiKeyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRotateAPIKeyRequestWithBody(c.Server, apiKeyID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RotateAPIKey Rotate the token for an existing API key
+//
+// A signed-in user can rotate their own keys. A signed-in administrator can also rotate service-account keys. Rotation returns the replacement secret once. By default the previous token stays valid for up to 24 hours, bounded by the token expiries. Immediate rotation invalidates all existing tokens. Rotation preserves the key ID, owner, name, and scopes.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/auth/api-keys/{apiKeyId}/rotate (the `RotateAPIKey` operationId).
+func (c *Client) RotateAPIKey(ctx context.Context, apiKeyID openapi_types.UUID, body RotateAPIKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRotateAPIKeyRequest(c.Server, apiKeyID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10025,6 +10173,18 @@ func NewListAPIKeysRequest(server string, params *ListAPIKeysParams) (*http.Requ
 
 		}
 
+		if params.IncludeRevoked != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeRevoked", *params.IncludeRevoked, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -10113,6 +10273,40 @@ func NewRevokeAPIKeyRequest(server string, apiKeyID openapi_types.UUID) (*http.R
 	return req, nil
 }
 
+// NewGetAPIKeyRequest constructs an http.Request for the GetAPIKey method
+func NewGetAPIKeyRequest(server string, apiKeyID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "apiKeyId", apiKeyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/auth/api-keys/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewUpdateAPIKeyScopesRequest calls the generic UpdateAPIKeyScopes builder with application/json body
 func NewUpdateAPIKeyScopesRequest(server string, apiKeyID openapi_types.UUID, body UpdateAPIKeyScopesJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -10151,6 +10345,110 @@ func NewUpdateAPIKeyScopesRequestWithBody(server string, apiKeyID openapi_types.
 	}
 
 	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRetirePreviousAPIKeyTokenRequest constructs an http.Request for the RetirePreviousAPIKeyToken method
+func NewRetirePreviousAPIKeyTokenRequest(server string, apiKeyID openapi_types.UUID, params *RetirePreviousAPIKeyTokenParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "apiKeyId", apiKeyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/auth/api-keys/%s/previous-token", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tokenPrefix", params.TokenPrefix, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRotateAPIKeyRequest calls the generic RotateAPIKey builder with application/json body
+func NewRotateAPIKeyRequest(server string, apiKeyID openapi_types.UUID, body RotateAPIKeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRotateAPIKeyRequestWithBody(server, apiKeyID, "application/json", bodyReader)
+}
+
+// NewRotateAPIKeyRequestWithBody constructs an http.Request for the RotateAPIKey method, with any body, and a specified content type
+func NewRotateAPIKeyRequestWithBody(server string, apiKeyID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "apiKeyId", apiKeyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/auth/api-keys/%s/rotate", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -11935,6 +12233,18 @@ func NewListPrincipalAPIKeysRequest(server string, principalID openapi_types.UUI
 		if params.Offset != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeRevoked != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeRevoked", *params.IncludeRevoked, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -15347,6 +15657,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /api/v1/auth/api-keys/{apiKeyId} (the `RevokeAPIKey` operationId).
 	RevokeAPIKeyWithResponse(ctx context.Context, apiKeyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*RevokeAPIKeyResponse, error)
 
+	// GetAPIKeyWithResponse Get API key and token metadata
+	//
+	// The owner can view the key. An administrator with administrator scope can view any key. The response contains no token secrets.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/auth/api-keys/{apiKeyId} (the `GetAPIKey` operationId).
+	GetAPIKeyWithResponse(ctx context.Context, apiKeyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetAPIKeyResponse, error)
+
 	// UpdateAPIKeyScopesWithBodyWithResponse Replace an API key's scopes
 	//
 	// A signed-in user can update their own active keys. A signed-in administrator can also update active service-account keys. The existing token uses the new scopes on subsequent requests.
@@ -15364,6 +15683,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /api/v1/auth/api-keys/{apiKeyId} (the `UpdateAPIKeyScopes` operationId).
 	UpdateAPIKeyScopesWithResponse(ctx context.Context, apiKeyID openapi_types.UUID, body UpdateAPIKeyScopesJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAPIKeyScopesResponse, error)
+
+	// RetirePreviousAPIKeyTokenWithResponse Retire the previous token for an API key
+	//
+	// Ends the rotation grace period early. Repeating retirement for the same current token succeeds.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/auth/api-keys/{apiKeyId}/previous-token (the `RetirePreviousAPIKeyToken` operationId).
+	RetirePreviousAPIKeyTokenWithResponse(ctx context.Context, apiKeyID openapi_types.UUID, params *RetirePreviousAPIKeyTokenParams, reqEditors ...RequestEditorFn) (*RetirePreviousAPIKeyTokenResponse, error)
+
+	// RotateAPIKeyWithBodyWithResponse Rotate the token for an existing API key
+	//
+	// A signed-in user can rotate their own keys. A signed-in administrator can also rotate service-account keys. Rotation returns the replacement secret once. By default the previous token stays valid for up to 24 hours, bounded by the token expiries. Immediate rotation invalidates all existing tokens. Rotation preserves the key ID, owner, name, and scopes.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/auth/api-keys/{apiKeyId}/rotate (the `RotateAPIKey` operationId).
+	RotateAPIKeyWithBodyWithResponse(ctx context.Context, apiKeyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RotateAPIKeyResponse, error)
+
+	// RotateAPIKeyWithResponse Rotate the token for an existing API key
+	//
+	// A signed-in user can rotate their own keys. A signed-in administrator can also rotate service-account keys. Rotation returns the replacement secret once. By default the previous token stays valid for up to 24 hours, bounded by the token expiries. Immediate rotation invalidates all existing tokens. Rotation preserves the key ID, owner, name, and scopes.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/auth/api-keys/{apiKeyId}/rotate (the `RotateAPIKey` operationId).
+	RotateAPIKeyWithResponse(ctx context.Context, apiKeyID openapi_types.UUID, body RotateAPIKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*RotateAPIKeyResponse, error)
 
 	// CompleteOIDCLoginWithResponse Complete OIDC login
 	//
@@ -16883,6 +17229,82 @@ func (r RevokeAPIKeyResponse) ContentType() string {
 	return ""
 }
 
+type GetAPIKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *APIKey
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *Problem
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Problem
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *Problem
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *Problem
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAPIKeyResponse) GetJSON200() *APIKey {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetAPIKeyResponse) GetApplicationProblemJSON400() *Problem {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetAPIKeyResponse) GetApplicationProblemJSON401() *Problem {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetAPIKeyResponse) GetApplicationProblemJSON403() *Problem {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetAPIKeyResponse) GetApplicationProblemJSON404() *Problem {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetAPIKeyResponse) GetApplicationProblemJSON500() *Problem {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAPIKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAPIKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAPIKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAPIKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type UpdateAPIKeyScopesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -16960,6 +17382,172 @@ func (r UpdateAPIKeyScopesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateAPIKeyScopesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RetirePreviousAPIKeyTokenResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *Problem
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Problem
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *Problem
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *Problem
+	// ApplicationProblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationProblemJSON409 *Problem
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *Problem
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r RetirePreviousAPIKeyTokenResponse) GetApplicationProblemJSON400() *Problem {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RetirePreviousAPIKeyTokenResponse) GetApplicationProblemJSON401() *Problem {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RetirePreviousAPIKeyTokenResponse) GetApplicationProblemJSON403() *Problem {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RetirePreviousAPIKeyTokenResponse) GetApplicationProblemJSON404() *Problem {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RetirePreviousAPIKeyTokenResponse) GetApplicationProblemJSON409() *Problem {
+	return r.ApplicationProblemJSON409
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r RetirePreviousAPIKeyTokenResponse) GetApplicationProblemJSON500() *Problem {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r RetirePreviousAPIKeyTokenResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RetirePreviousAPIKeyTokenResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RetirePreviousAPIKeyTokenResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RetirePreviousAPIKeyTokenResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RotateAPIKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *APIKeyCredential
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *Problem
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Problem
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *Problem
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *Problem
+	// ApplicationProblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationProblemJSON409 *Problem
+	// ApplicationProblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationProblemJSON413 *RequestTooLargeResponse
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RotateAPIKeyResponse) GetJSON200() *APIKeyCredential {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r RotateAPIKeyResponse) GetApplicationProblemJSON400() *Problem {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r RotateAPIKeyResponse) GetApplicationProblemJSON401() *Problem {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RotateAPIKeyResponse) GetApplicationProblemJSON403() *Problem {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RotateAPIKeyResponse) GetApplicationProblemJSON404() *Problem {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r RotateAPIKeyResponse) GetApplicationProblemJSON409() *Problem {
+	return r.ApplicationProblemJSON409
+}
+
+// GetApplicationProblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r RotateAPIKeyResponse) GetApplicationProblemJSON413() *RequestTooLargeResponse {
+	return r.ApplicationProblemJSON413
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r RotateAPIKeyResponse) GetApplicationProblemJSON500() *Problem {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r RotateAPIKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RotateAPIKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RotateAPIKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RotateAPIKeyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24449,6 +25037,21 @@ func (c *ClientWithResponses) RevokeAPIKeyWithResponse(ctx context.Context, apiK
 	return ParseRevokeAPIKeyResponse(rsp)
 }
 
+// GetAPIKeyWithResponse Get API key and token metadata
+//
+// The owner can view the key. An administrator with administrator scope can view any key. The response contains no token secrets.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/auth/api-keys/{apiKeyId} (the `GetAPIKey` operationId).
+func (c *ClientWithResponses) GetAPIKeyWithResponse(ctx context.Context, apiKeyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetAPIKeyResponse, error) {
+	rsp, err := c.GetAPIKey(ctx, apiKeyID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAPIKeyResponse(rsp)
+}
+
 // UpdateAPIKeyScopesWithBodyWithResponse Replace an API key's scopes
 //
 // A signed-in user can update their own active keys. A signed-in administrator can also update active service-account keys. The existing token uses the new scopes on subsequent requests.
@@ -24477,6 +25080,51 @@ func (c *ClientWithResponses) UpdateAPIKeyScopesWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseUpdateAPIKeyScopesResponse(rsp)
+}
+
+// RetirePreviousAPIKeyTokenWithResponse Retire the previous token for an API key
+//
+// Ends the rotation grace period early. Repeating retirement for the same current token succeeds.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/auth/api-keys/{apiKeyId}/previous-token (the `RetirePreviousAPIKeyToken` operationId).
+func (c *ClientWithResponses) RetirePreviousAPIKeyTokenWithResponse(ctx context.Context, apiKeyID openapi_types.UUID, params *RetirePreviousAPIKeyTokenParams, reqEditors ...RequestEditorFn) (*RetirePreviousAPIKeyTokenResponse, error) {
+	rsp, err := c.RetirePreviousAPIKeyToken(ctx, apiKeyID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetirePreviousAPIKeyTokenResponse(rsp)
+}
+
+// RotateAPIKeyWithBodyWithResponse Rotate the token for an existing API key
+//
+// A signed-in user can rotate their own keys. A signed-in administrator can also rotate service-account keys. Rotation returns the replacement secret once. By default the previous token stays valid for up to 24 hours, bounded by the token expiries. Immediate rotation invalidates all existing tokens. Rotation preserves the key ID, owner, name, and scopes.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/auth/api-keys/{apiKeyId}/rotate (the `RotateAPIKey` operationId).
+func (c *ClientWithResponses) RotateAPIKeyWithBodyWithResponse(ctx context.Context, apiKeyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RotateAPIKeyResponse, error) {
+	rsp, err := c.RotateAPIKeyWithBody(ctx, apiKeyID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRotateAPIKeyResponse(rsp)
+}
+
+// RotateAPIKeyWithResponse Rotate the token for an existing API key
+//
+// A signed-in user can rotate their own keys. A signed-in administrator can also rotate service-account keys. Rotation returns the replacement secret once. By default the previous token stays valid for up to 24 hours, bounded by the token expiries. Immediate rotation invalidates all existing tokens. Rotation preserves the key ID, owner, name, and scopes.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/auth/api-keys/{apiKeyId}/rotate (the `RotateAPIKey` operationId).
+func (c *ClientWithResponses) RotateAPIKeyWithResponse(ctx context.Context, apiKeyID openapi_types.UUID, body RotateAPIKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*RotateAPIKeyResponse, error) {
+	rsp, err := c.RotateAPIKey(ctx, apiKeyID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRotateAPIKeyResponse(rsp)
 }
 
 // CompleteOIDCLoginWithResponse Complete OIDC login
@@ -26671,6 +27319,67 @@ func ParseRevokeAPIKeyResponse(rsp *http.Response) (*RevokeAPIKeyResponse, error
 	return response, nil
 }
 
+// ParseGetAPIKeyResponse parses an HTTP response from a GetAPIKeyWithResponse call
+func ParseGetAPIKeyResponse(rsp *http.Response) (*GetAPIKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAPIKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest APIKey
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseUpdateAPIKeyScopesResponse parses an HTTP response from a UpdateAPIKeyScopesWithResponse call
 func ParseUpdateAPIKeyScopesResponse(rsp *http.Response) (*UpdateAPIKeyScopesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -26719,6 +27428,145 @@ func ParseUpdateAPIKeyScopesResponse(rsp *http.Response) (*UpdateAPIKeyScopesRes
 			return nil, err
 		}
 		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLargeResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRetirePreviousAPIKeyTokenResponse parses an HTTP response from a RetirePreviousAPIKeyTokenWithResponse call
+func ParseRetirePreviousAPIKeyTokenResponse(rsp *http.Response) (*RetirePreviousAPIKeyTokenResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RetirePreviousAPIKeyTokenResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRotateAPIKeyResponse parses an HTTP response from a RotateAPIKeyWithResponse call
+func ParseRotateAPIKeyResponse(rsp *http.Response) (*RotateAPIKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RotateAPIKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest APIKeyCredential
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
 		var dest RequestTooLargeResponse
@@ -32899,9 +33747,18 @@ type ServerInterface interface {
 	// RevokeAPIKey Revoke an API key
 	// (DELETE /api/v1/auth/api-keys/{apiKeyId})
 	RevokeAPIKey(w http.ResponseWriter, r *http.Request, apiKeyID openapi_types.UUID)
+	// GetAPIKey Get API key and token metadata
+	// (GET /api/v1/auth/api-keys/{apiKeyId})
+	GetAPIKey(w http.ResponseWriter, r *http.Request, apiKeyID openapi_types.UUID)
 	// UpdateAPIKeyScopes Replace an API key's scopes
 	// (PATCH /api/v1/auth/api-keys/{apiKeyId})
 	UpdateAPIKeyScopes(w http.ResponseWriter, r *http.Request, apiKeyID openapi_types.UUID)
+	// RetirePreviousAPIKeyToken Retire the previous token for an API key
+	// (DELETE /api/v1/auth/api-keys/{apiKeyId}/previous-token)
+	RetirePreviousAPIKeyToken(w http.ResponseWriter, r *http.Request, apiKeyID openapi_types.UUID, params RetirePreviousAPIKeyTokenParams)
+	// RotateAPIKey Rotate the token for an existing API key
+	// (POST /api/v1/auth/api-keys/{apiKeyId}/rotate)
+	RotateAPIKey(w http.ResponseWriter, r *http.Request, apiKeyID openapi_types.UUID)
 	// CompleteOIDCLogin Complete OIDC login
 	// (GET /api/v1/auth/callback)
 	CompleteOIDCLogin(w http.ResponseWriter, r *http.Request, params CompleteOIDCLoginParams)
@@ -33296,6 +34153,19 @@ func (siw *ServerInterfaceWrapper) ListAPIKeys(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// ------------- Optional query parameter "includeRevoked" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeRevoked", r.URL.Query(), &params.IncludeRevoked, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeRevoked"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeRevoked", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAPIKeys(w, r, params)
 	}))
@@ -33347,6 +34217,32 @@ func (siw *ServerInterfaceWrapper) RevokeAPIKey(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetAPIKey operation middleware
+func (siw *ServerInterfaceWrapper) GetAPIKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "apiKeyId" -------------
+	var apiKeyID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "apiKeyId", r.PathValue("apiKeyId"), &apiKeyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "apiKeyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAPIKey(w, r, apiKeyID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UpdateAPIKeyScopes operation middleware
 func (siw *ServerInterfaceWrapper) UpdateAPIKeyScopes(w http.ResponseWriter, r *http.Request) {
 
@@ -33364,6 +34260,74 @@ func (siw *ServerInterfaceWrapper) UpdateAPIKeyScopes(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAPIKeyScopes(w, r, apiKeyID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetirePreviousAPIKeyToken operation middleware
+func (siw *ServerInterfaceWrapper) RetirePreviousAPIKeyToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "apiKeyId" -------------
+	var apiKeyID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "apiKeyId", r.PathValue("apiKeyId"), &apiKeyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "apiKeyId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RetirePreviousAPIKeyTokenParams
+
+	// ------------- Required query parameter "tokenPrefix" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "tokenPrefix", r.URL.Query(), &params.TokenPrefix, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tokenPrefix"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenPrefix", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetirePreviousAPIKeyToken(w, r, apiKeyID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RotateAPIKey operation middleware
+func (siw *ServerInterfaceWrapper) RotateAPIKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "apiKeyId" -------------
+	var apiKeyID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "apiKeyId", r.PathValue("apiKeyId"), &apiKeyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "apiKeyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateAPIKey(w, r, apiKeyID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34567,6 +35531,19 @@ func (siw *ServerInterfaceWrapper) ListPrincipalAPIKeys(w http.ResponseWriter, r
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "includeRevoked" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeRevoked", r.URL.Query(), &params.IncludeRevoked, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeRevoked"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeRevoked", Err: err})
 		}
 		return
 	}
@@ -37293,7 +38270,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/auth/api-keys", wrapper.ListAPIKeys)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/api-keys", wrapper.CreateAPIKey)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/auth/api-keys/{apiKeyId}", wrapper.RevokeAPIKey)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/auth/api-keys/{apiKeyId}", wrapper.GetAPIKey)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/auth/api-keys/{apiKeyId}", wrapper.UpdateAPIKeyScopes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/api-keys/{apiKeyId}/rotate", wrapper.RotateAPIKey)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/auth/api-keys/{apiKeyId}/previous-token", wrapper.RetirePreviousAPIKeyToken)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/principals", wrapper.ListPrincipals)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/principals/{principalId}", wrapper.GetPrincipal)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/principals/{principalId}", wrapper.UpdatePrincipal)
@@ -37966,6 +38946,98 @@ func (response RevokeAPIKey500ApplicationProblemPlusJSONResponse) VisitRevokeAPI
 	return err
 }
 
+type GetAPIKeyRequestObject struct {
+	APIKeyID openapi_types.UUID `json:"apiKeyId"`
+}
+
+type GetAPIKeyResponseObject interface {
+	VisitGetAPIKeyResponse(w http.ResponseWriter) error
+}
+
+type GetAPIKey200JSONResponse APIKey
+
+func (response GetAPIKey200JSONResponse) VisitGetAPIKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPIKey400ApplicationProblemPlusJSONResponse Problem
+
+func (response GetAPIKey400ApplicationProblemPlusJSONResponse) VisitGetAPIKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPIKey401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetAPIKey401ApplicationProblemPlusJSONResponse) VisitGetAPIKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPIKey403ApplicationProblemPlusJSONResponse Problem
+
+func (response GetAPIKey403ApplicationProblemPlusJSONResponse) VisitGetAPIKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPIKey404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetAPIKey404ApplicationProblemPlusJSONResponse) VisitGetAPIKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPIKey500ApplicationProblemPlusJSONResponse Problem
+
+func (response GetAPIKey500ApplicationProblemPlusJSONResponse) VisitGetAPIKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UpdateAPIKeyScopesRequestObject struct {
 	APIKeyID openapi_types.UUID `json:"apiKeyId"`
 	Body     *UpdateAPIKeyScopesJSONRequestBody
@@ -38064,6 +39136,230 @@ func (response UpdateAPIKeyScopes413ApplicationProblemPlusJSONResponse) VisitUpd
 type UpdateAPIKeyScopes500ApplicationProblemPlusJSONResponse Problem
 
 func (response UpdateAPIKeyScopes500ApplicationProblemPlusJSONResponse) VisitUpdateAPIKeyScopesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetirePreviousAPIKeyTokenRequestObject struct {
+	APIKeyID openapi_types.UUID `json:"apiKeyId"`
+	Params   RetirePreviousAPIKeyTokenParams
+}
+
+type RetirePreviousAPIKeyTokenResponseObject interface {
+	VisitRetirePreviousAPIKeyTokenResponse(w http.ResponseWriter) error
+}
+
+type RetirePreviousAPIKeyToken204Response struct {
+}
+
+func (response RetirePreviousAPIKeyToken204Response) VisitRetirePreviousAPIKeyTokenResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RetirePreviousAPIKeyToken400ApplicationProblemPlusJSONResponse Problem
+
+func (response RetirePreviousAPIKeyToken400ApplicationProblemPlusJSONResponse) VisitRetirePreviousAPIKeyTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetirePreviousAPIKeyToken401ApplicationProblemPlusJSONResponse Problem
+
+func (response RetirePreviousAPIKeyToken401ApplicationProblemPlusJSONResponse) VisitRetirePreviousAPIKeyTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetirePreviousAPIKeyToken403ApplicationProblemPlusJSONResponse Problem
+
+func (response RetirePreviousAPIKeyToken403ApplicationProblemPlusJSONResponse) VisitRetirePreviousAPIKeyTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetirePreviousAPIKeyToken404ApplicationProblemPlusJSONResponse Problem
+
+func (response RetirePreviousAPIKeyToken404ApplicationProblemPlusJSONResponse) VisitRetirePreviousAPIKeyTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetirePreviousAPIKeyToken409ApplicationProblemPlusJSONResponse Problem
+
+func (response RetirePreviousAPIKeyToken409ApplicationProblemPlusJSONResponse) VisitRetirePreviousAPIKeyTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetirePreviousAPIKeyToken500ApplicationProblemPlusJSONResponse Problem
+
+func (response RetirePreviousAPIKeyToken500ApplicationProblemPlusJSONResponse) VisitRetirePreviousAPIKeyTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAPIKeyRequestObject struct {
+	APIKeyID openapi_types.UUID `json:"apiKeyId"`
+	Body     *RotateAPIKeyJSONRequestBody
+}
+
+type RotateAPIKeyResponseObject interface {
+	VisitRotateAPIKeyResponse(w http.ResponseWriter) error
+}
+
+type RotateAPIKey200JSONResponse APIKeyCredential
+
+func (response RotateAPIKey200JSONResponse) VisitRotateAPIKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAPIKey400ApplicationProblemPlusJSONResponse Problem
+
+func (response RotateAPIKey400ApplicationProblemPlusJSONResponse) VisitRotateAPIKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAPIKey401ApplicationProblemPlusJSONResponse Problem
+
+func (response RotateAPIKey401ApplicationProblemPlusJSONResponse) VisitRotateAPIKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAPIKey403ApplicationProblemPlusJSONResponse Problem
+
+func (response RotateAPIKey403ApplicationProblemPlusJSONResponse) VisitRotateAPIKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAPIKey404ApplicationProblemPlusJSONResponse Problem
+
+func (response RotateAPIKey404ApplicationProblemPlusJSONResponse) VisitRotateAPIKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAPIKey409ApplicationProblemPlusJSONResponse Problem
+
+func (response RotateAPIKey409ApplicationProblemPlusJSONResponse) VisitRotateAPIKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAPIKey413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeResponseApplicationProblemPlusJSONResponse
+}
+
+func (response RotateAPIKey413ApplicationProblemPlusJSONResponse) VisitRotateAPIKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateAPIKey500ApplicationProblemPlusJSONResponse Problem
+
+func (response RotateAPIKey500ApplicationProblemPlusJSONResponse) VisitRotateAPIKeyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -47599,9 +48895,18 @@ type StrictServerInterface interface {
 	// RevokeAPIKey Revoke an API key
 	// (DELETE /api/v1/auth/api-keys/{apiKeyId})
 	RevokeAPIKey(ctx context.Context, request RevokeAPIKeyRequestObject) (RevokeAPIKeyResponseObject, error)
+	// GetAPIKey Get API key and token metadata
+	// (GET /api/v1/auth/api-keys/{apiKeyId})
+	GetAPIKey(ctx context.Context, request GetAPIKeyRequestObject) (GetAPIKeyResponseObject, error)
 	// UpdateAPIKeyScopes Replace an API key's scopes
 	// (PATCH /api/v1/auth/api-keys/{apiKeyId})
 	UpdateAPIKeyScopes(ctx context.Context, request UpdateAPIKeyScopesRequestObject) (UpdateAPIKeyScopesResponseObject, error)
+	// RetirePreviousAPIKeyToken Retire the previous token for an API key
+	// (DELETE /api/v1/auth/api-keys/{apiKeyId}/previous-token)
+	RetirePreviousAPIKeyToken(ctx context.Context, request RetirePreviousAPIKeyTokenRequestObject) (RetirePreviousAPIKeyTokenResponseObject, error)
+	// RotateAPIKey Rotate the token for an existing API key
+	// (POST /api/v1/auth/api-keys/{apiKeyId}/rotate)
+	RotateAPIKey(ctx context.Context, request RotateAPIKeyRequestObject) (RotateAPIKeyResponseObject, error)
 	// CompleteOIDCLogin Complete OIDC login
 	// (GET /api/v1/auth/callback)
 	CompleteOIDCLogin(ctx context.Context, request CompleteOIDCLoginRequestObject) (CompleteOIDCLoginResponseObject, error)
@@ -48084,6 +49389,32 @@ func (sh *strictHandler) RevokeAPIKey(w http.ResponseWriter, r *http.Request, ap
 	}
 }
 
+// GetAPIKey operation middleware
+func (sh *strictHandler) GetAPIKey(w http.ResponseWriter, r *http.Request, apiKeyID openapi_types.UUID) {
+	var request GetAPIKeyRequestObject
+
+	request.APIKeyID = apiKeyID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAPIKey(ctx, request.(GetAPIKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAPIKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAPIKeyResponseObject); ok {
+		if err := validResponse.VisitGetAPIKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // UpdateAPIKeyScopes operation middleware
 func (sh *strictHandler) UpdateAPIKeyScopes(w http.ResponseWriter, r *http.Request, apiKeyID openapi_types.UUID) {
 	var request UpdateAPIKeyScopesRequestObject
@@ -48110,6 +49441,66 @@ func (sh *strictHandler) UpdateAPIKeyScopes(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateAPIKeyScopesResponseObject); ok {
 		if err := validResponse.VisitUpdateAPIKeyScopesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RetirePreviousAPIKeyToken operation middleware
+func (sh *strictHandler) RetirePreviousAPIKeyToken(w http.ResponseWriter, r *http.Request, apiKeyID openapi_types.UUID, params RetirePreviousAPIKeyTokenParams) {
+	var request RetirePreviousAPIKeyTokenRequestObject
+
+	request.APIKeyID = apiKeyID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RetirePreviousAPIKeyToken(ctx, request.(RetirePreviousAPIKeyTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RetirePreviousAPIKeyToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RetirePreviousAPIKeyTokenResponseObject); ok {
+		if err := validResponse.VisitRetirePreviousAPIKeyTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RotateAPIKey operation middleware
+func (sh *strictHandler) RotateAPIKey(w http.ResponseWriter, r *http.Request, apiKeyID openapi_types.UUID) {
+	var request RotateAPIKeyRequestObject
+
+	request.APIKeyID = apiKeyID
+
+	var body RotateAPIKeyJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RotateAPIKey(ctx, request.(RotateAPIKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RotateAPIKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RotateAPIKeyResponseObject); ok {
+		if err := validResponse.VisitRotateAPIKeyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

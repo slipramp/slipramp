@@ -113,9 +113,31 @@ APIKey:
     lastUsedAt:
       type: string
       format: date-time
+      description: Most recent use of the current token. Reset on rotation.
+    previousToken:
+      $ref: "#/APIKeyPreviousToken"
     revokedAt:
       type: string
       format: date-time
+
+APIKeyPreviousToken:
+  type: object
+  additionalProperties: false
+  required:
+    - retiresAt
+  properties:
+    tokenPrefix:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: Non-secret prefix of the previous token, when available.
+    lastUsedAt:
+      type: string
+      format: date-time
+    retiresAt:
+      type: string
+      format: date-time
+      description: Deadline for the previous token during the rotation grace period.
 
 APIKeyList:
   type: object
@@ -174,6 +196,26 @@ APIKeyScopeUpdate:
       items:
         $ref: "#/APIKeyScope"
 
+APIKeyRotation:
+  type: object
+  additionalProperties: false
+  required:
+    - tokenPrefix
+  properties:
+    tokenPrefix:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: Prefix of the current token observed by the caller.
+    immediate:
+      type: boolean
+      default: false
+      description: Invalidate all existing tokens when issuing the replacement.
+    expiresAt:
+      type: string
+      format: date-time
+      description: Optional new expiry. Required to rotate an expired key.
+
 APIKeyCredential:
   allOf:
     - $ref: "#/APIKey"
@@ -184,7 +226,7 @@ APIKeyCredential:
         token:
           type: string
           minLength: 1
-          description: Complete secret returned only when the API key is created.
+          description: Complete secret returned once on key creation or token rotation.
   unevaluatedProperties: false
 
 Principal:

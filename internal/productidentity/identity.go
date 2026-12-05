@@ -50,6 +50,7 @@ var (
 	ErrCredentialNotFound = errors.New("product credential not found")
 	ErrIdentityConflict   = errors.New("OIDC identity already exists")
 	ErrCredentialConflict = errors.New("product credential already exists")
+	ErrCredentialChanged  = errors.New("product credential changed")
 )
 
 type Kind string
@@ -90,17 +91,20 @@ type OIDCIdentity struct {
 }
 
 type APIKey struct {
-	ID                   uuid.UUID
-	PrincipalID          uuid.UUID
-	CreatedByPrincipalID uuid.UUID
-	Name                 string
-	TokenPrefix          string
-	TokenDigest          CredentialDigest
-	Scopes               []Scope
-	CreatedAt            time.Time
-	ExpiresAt            *time.Time
-	LastUsedAt           *time.Time
-	RevokedAt            *time.Time
+	ID                      uuid.UUID
+	PrincipalID             uuid.UUID
+	CreatedByPrincipalID    uuid.UUID
+	Name                    string
+	TokenPrefix             string
+	TokenDigest             CredentialDigest
+	Scopes                  []Scope
+	CreatedAt               time.Time
+	ExpiresAt               *time.Time
+	LastUsedAt              *time.Time
+	RevokedAt               *time.Time
+	PreviousTokenPrefix     *string
+	PreviousTokenLastUsedAt *time.Time
+	PreviousTokenValidUntil *time.Time
 }
 
 type WebSession struct {

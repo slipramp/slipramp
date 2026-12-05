@@ -340,12 +340,15 @@ func TestAPIKeyAndServiceAccountManagementHTTP(t *testing.T) {
 		Principal: principal, Method: productidentity.AuthenticationMethodWebSession,
 		CredentialID: uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1601"),
 	}
+	previousPrefix := "slipramp_key_previous"
+	previousDeadline := now.Add(time.Hour)
 	key := productidentity.APIKey{
 		ID:          uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1602"),
 		PrincipalID: principal.ID, CreatedByPrincipalID: principal.ID,
 		Name: "automation", TokenPrefix: "slipramp_key_AQEBAQEBAQEB",
 		TokenDigest: productidentity.CredentialDigest{1},
 		Scopes:      []productidentity.Scope{productidentity.ScopeRead}, CreatedAt: now,
+		PreviousTokenPrefix: &previousPrefix, PreviousTokenValidUntil: &previousDeadline,
 	}
 	serviceAccount := productidentity.Principal{
 		ID:   uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1603"),
@@ -391,6 +394,15 @@ func TestAPIKeyAndServiceAccountManagementHTTP(t *testing.T) {
 	}
 
 	keyPath := fmt.Sprintf("/api/v1/auth/api-keys/%s", key.ID)
+	detailResponse := httptest.NewRecorder()
+	httpHandler.ServeHTTP(detailResponse, authenticatedProductRequest(http.MethodGet, keyPath, ""))
+	if detailResponse.Code != http.StatusOK ||
+		!strings.Contains(detailResponse.Body.String(), `"previousToken":`) ||
+		!strings.Contains(detailResponse.Body.String(), `"tokenPrefix":"slipramp_key_previous"`) ||
+		strings.Contains(detailResponse.Body.String(), `"token":`) {
+		t.Fatalf("detail status=%d body=%s", detailResponse.Code, detailResponse.Body.String())
+	}
+
 	updateRequest := authenticatedProductRequest(http.MethodPatch, keyPath, `{"scopes":["slipramp:runs:write"]}`)
 	updateRequest.Header.Set("Content-Type", "application/json")
 	updateResponse := httptest.NewRecorder()
@@ -399,6 +411,29 @@ func TestAPIKeyAndServiceAccountManagementHTTP(t *testing.T) {
 		!strings.Contains(updateResponse.Body.String(), `"scopes":["slipramp:runs:write"]`) ||
 		strings.Contains(updateResponse.Body.String(), `"token":`) {
 		t.Fatalf("update status=%d key=%s body=%s", updateResponse.Code, service.updatedAPIKeyID, updateResponse.Body.String())
+	}
+
+	rotateRequest := authenticatedProductRequest(
+		http.MethodPost,
+		keyPath+"/rotate",
+		fmt.Sprintf(`{"tokenPrefix":%q,"immediate":true}`, key.TokenPrefix),
+	)
+	rotateRequest.Header.Set("Content-Type", "application/json")
+	rotateResponse := httptest.NewRecorder()
+	httpHandler.ServeHTTP(rotateResponse, rotateRequest)
+	if rotateResponse.Code != http.StatusOK || service.rotatedAPIKeyID != key.ID || !service.apiKeyRotation.Immediate ||
+		service.apiKeyRotation.TokenPrefix != key.TokenPrefix ||
+		!strings.Contains(rotateResponse.Body.String(), `"token":"slipramp_key_complete-secret"`) ||
+		!strings.Contains(rotateResponse.Header().Get("Cache-Control"), "no-store") {
+		t.Fatalf("rotate status=%d headers=%v body=%s", rotateResponse.Code, rotateResponse.Header(), rotateResponse.Body.String())
+	}
+
+	retireRequest := authenticatedProductRequest(http.MethodDelete, keyPath+"/previous-token?tokenPrefix="+key.TokenPrefix, "")
+	retireResponse := httptest.NewRecorder()
+	httpHandler.ServeHTTP(retireResponse, retireRequest)
+	if retireResponse.Code != http.StatusNoContent || service.retiredAPIKeyID != key.ID ||
+		service.retiredTokenPrefix != key.TokenPrefix {
+		t.Fatalf("retire status=%d key=%s prefix=%q", retireResponse.Code, service.retiredAPIKeyID, service.retiredTokenPrefix)
 	}
 
 	accountsRequest := authenticatedProductRequest(http.MethodGet, "/api/v1/principals", "")
@@ -557,6 +592,10 @@ type recordingProductAuthenticationService struct {
 	createAPIKeyName             string
 	createAPIKeyScopes           []productidentity.Scope
 	updatedAPIKeyID              uuid.UUID
+	rotatedAPIKeyID              uuid.UUID
+	apiKeyRotation               productauth.APIKeyRotation
+	retiredAPIKeyID              uuid.UUID
+	retiredTokenPrefix           string
 	revokedAPIKeyID              uuid.UUID
 	principals                   []productidentity.Principal
 	createdServiceAccount        productidentity.Principal
@@ -632,8 +671,23 @@ func (s *recordingProductAuthenticationService) AuthenticateAPIKey(
 func (s *recordingProductAuthenticationService) ListOwnAPIKeys(
 	context.Context,
 	productidentity.Authentication,
+	bool,
 ) ([]productidentity.APIKey, error) {
 	return s.apiKeys, nil
+}
+
+func (s *recordingProductAuthenticationService) GetAPIKey(
+	_ context.Context,
+	_ productidentity.Authentication,
+	keyID uuid.UUID,
+) (productidentity.APIKey, error) {
+	for _, key := range s.apiKeys {
+		if key.ID == keyID {
+			return key, nil
+		}
+	}
+
+	return productidentity.APIKey{}, productidentity.ErrCredentialNotFound
 }
 
 func (s *recordingProductAuthenticationService) CreateUserAPIKey(
@@ -661,6 +715,30 @@ func (s *recordingProductAuthenticationService) UpdateAPIKeyScopes(
 	key.Scopes = scopes
 
 	return key, nil
+}
+
+func (s *recordingProductAuthenticationService) RotateAPIKey(
+	_ context.Context,
+	_ productidentity.Authentication,
+	keyID uuid.UUID,
+	rotation productauth.APIKeyRotation,
+) (productauth.APIKeyCredential, error) {
+	s.rotatedAPIKeyID = keyID
+	s.apiKeyRotation = rotation
+
+	return s.createdAPIKey, nil
+}
+
+func (s *recordingProductAuthenticationService) RetirePreviousAPIKeyToken(
+	_ context.Context,
+	_ productidentity.Authentication,
+	keyID uuid.UUID,
+	tokenPrefix string,
+) error {
+	s.retiredAPIKeyID = keyID
+	s.retiredTokenPrefix = tokenPrefix
+
+	return nil
 }
 
 func (s *recordingProductAuthenticationService) RevokeAPIKey(
@@ -717,6 +795,7 @@ func (s *recordingProductAuthenticationService) CreateServiceAccount(
 func (s *recordingProductAuthenticationService) ListPrincipalAPIKeys(
 	context.Context,
 	uuid.UUID,
+	bool,
 ) ([]productidentity.APIKey, error) {
 	return s.apiKeys, nil
 }

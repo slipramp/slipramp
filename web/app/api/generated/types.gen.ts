@@ -221,7 +221,11 @@ export type ApiKey = {
   scopes: Array<ApiKeyScope>;
   createdAt: string;
   expiresAt?: string;
+  /**
+   * Most recent use of the current token. Reset on rotation.
+   */
   lastUsedAt?: string;
+  previousToken?: ApiKeyPreviousToken;
   revokedAt?: string;
 };
 
@@ -244,7 +248,7 @@ export type ApiKeyScopeUpdate = {
 
 export type ApiKeyCredential = ApiKey & {
   /**
-   * Complete secret returned only when the API key is created.
+   * Complete secret returned once on key creation or token rotation.
    */
   token: string;
 };
@@ -2688,6 +2692,33 @@ export type ApiKeyScope =
   | "slipramp:promotions:submit"
   | "slipramp:promotions:write"
   | "slipramp:admin";
+
+export type ApiKeyPreviousToken = {
+  /**
+   * Non-secret prefix of the previous token, when available.
+   */
+  tokenPrefix?: string;
+  lastUsedAt?: string;
+  /**
+   * Deadline for the previous token during the rotation grace period.
+   */
+  retiresAt: string;
+};
+
+export type ApiKeyRotation = {
+  /**
+   * Prefix of the current token observed by the caller.
+   */
+  tokenPrefix: string;
+  /**
+   * Invalidate all existing tokens when issuing the replacement.
+   */
+  immediate?: boolean;
+  /**
+   * Optional new expiry. Required to rotate an expired key.
+   */
+  expiresAt?: string;
+};
 
 export type GitRevision = string;
 
@@ -6570,6 +6601,10 @@ export type ListApiKeysData = {
   query?: {
     limit?: number;
     offset?: number;
+    /**
+     * Include revoked keys in the list.
+     */
+    includeRevoked?: boolean;
   };
   url: "/api/v1/auth/api-keys";
 };
@@ -6700,6 +6735,49 @@ export type RevokeApiKeyResponses = {
 
 export type RevokeApiKeyResponse = RevokeApiKeyResponses[keyof RevokeApiKeyResponses];
 
+export type GetApiKeyData = {
+  body?: never;
+  path: {
+    apiKeyId: string;
+  };
+  query?: never;
+  url: "/api/v1/auth/api-keys/{apiKeyId}";
+};
+
+export type GetApiKeyErrors = {
+  /**
+   * The API key identity is invalid.
+   */
+  400: Problem;
+  /**
+   * A valid product session or bearer credential is required.
+   */
+  401: Problem;
+  /**
+   * The caller cannot view this API key.
+   */
+  403: Problem;
+  /**
+   * The API key does not exist.
+   */
+  404: Problem;
+  /**
+   * API key metadata could not be loaded.
+   */
+  500: Problem;
+};
+
+export type GetApiKeyError = GetApiKeyErrors[keyof GetApiKeyErrors];
+
+export type GetApiKeyResponses = {
+  /**
+   * API key metadata, including its previous token during a rotation.
+   */
+  200: ApiKey;
+};
+
+export type GetApiKeyResponse = GetApiKeyResponses[keyof GetApiKeyResponses];
+
 export type UpdateApiKeyScopesData = {
   body: ApiKeyScopeUpdate;
   path: {
@@ -6747,6 +6825,111 @@ export type UpdateApiKeyScopesResponses = {
 
 export type UpdateApiKeyScopesResponse =
   UpdateApiKeyScopesResponses[keyof UpdateApiKeyScopesResponses];
+
+export type RotateApiKeyData = {
+  body: ApiKeyRotation;
+  path: {
+    apiKeyId: string;
+  };
+  query?: never;
+  url: "/api/v1/auth/api-keys/{apiKeyId}/rotate";
+};
+
+export type RotateApiKeyErrors = {
+  /**
+   * The rotation configuration is invalid.
+   */
+  400: Problem;
+  /**
+   * A valid product session is required.
+   */
+  401: Problem;
+  /**
+   * The caller cannot manage tokens for this API key.
+   */
+  403: Problem;
+  /**
+   * The API key is missing or revoked.
+   */
+  404: Problem;
+  /**
+   * The key changed or a planned rotation is already in progress.
+   */
+  409: Problem;
+  /**
+   * The request body exceeds the accepted size limit.
+   */
+  413: Problem;
+  /**
+   * The API key token could not be rotated.
+   */
+  500: Problem;
+};
+
+export type RotateApiKeyError = RotateApiKeyErrors[keyof RotateApiKeyErrors];
+
+export type RotateApiKeyResponses = {
+  /**
+   * The replacement token and API key metadata.
+   */
+  200: ApiKeyCredential;
+};
+
+export type RotateApiKeyResponse = RotateApiKeyResponses[keyof RotateApiKeyResponses];
+
+export type RetirePreviousApiKeyTokenData = {
+  body?: never;
+  path: {
+    apiKeyId: string;
+  };
+  query: {
+    /**
+     * Prefix of the current token observed by the caller.
+     */
+    tokenPrefix: string;
+  };
+  url: "/api/v1/auth/api-keys/{apiKeyId}/previous-token";
+};
+
+export type RetirePreviousApiKeyTokenErrors = {
+  /**
+   * The API key identity or token prefix is invalid.
+   */
+  400: Problem;
+  /**
+   * A valid product session is required.
+   */
+  401: Problem;
+  /**
+   * The caller cannot manage tokens for this API key.
+   */
+  403: Problem;
+  /**
+   * The API key is missing or revoked.
+   */
+  404: Problem;
+  /**
+   * The API key token changed.
+   */
+  409: Problem;
+  /**
+   * The previous API key token could not be retired.
+   */
+  500: Problem;
+};
+
+export type RetirePreviousApiKeyTokenError =
+  RetirePreviousApiKeyTokenErrors[keyof RetirePreviousApiKeyTokenErrors];
+
+export type RetirePreviousApiKeyTokenResponses = {
+  /**
+   * The previous token can no longer authenticate.
+   */
+  204: void;
+};
+
+export type RetirePreviousApiKeyTokenResponse =
+  RetirePreviousApiKeyTokenResponses[keyof RetirePreviousApiKeyTokenResponses];
 
 export type ListPrincipalsData = {
   body?: never;
@@ -6935,6 +7118,10 @@ export type ListPrincipalApiKeysData = {
   query?: {
     limit?: number;
     offset?: number;
+    /**
+     * Include revoked keys in the list.
+     */
+    includeRevoked?: boolean;
   };
   url: "/api/v1/principals/{principalId}/api-keys";
 };

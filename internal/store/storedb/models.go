@@ -9,17 +9,21 @@ import (
 )
 
 type ApiKey struct {
-	ID                   pgtype.UUID
-	PrincipalID          pgtype.UUID
-	CreatedByPrincipalID pgtype.UUID
-	Name                 string
-	TokenPrefix          string
-	TokenDigest          []byte
-	Scopes               []string
-	CreatedAt            pgtype.Timestamptz
-	ExpiresAt            pgtype.Timestamptz
-	LastUsedAt           pgtype.Timestamptz
-	RevokedAt            pgtype.Timestamptz
+	ID                      pgtype.UUID
+	PrincipalID             pgtype.UUID
+	CreatedByPrincipalID    pgtype.UUID
+	Name                    string
+	TokenPrefix             string
+	TokenDigest             []byte
+	Scopes                  []string
+	CreatedAt               pgtype.Timestamptz
+	ExpiresAt               pgtype.Timestamptz
+	LastUsedAt              pgtype.Timestamptz
+	RevokedAt               pgtype.Timestamptz
+	PreviousTokenDigest     []byte
+	PreviousTokenValidUntil pgtype.Timestamptz
+	PreviousTokenPrefix     *string
+	PreviousTokenLastUsedAt pgtype.Timestamptz
 }
 
 type Artifact struct {

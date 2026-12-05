@@ -16,7 +16,8 @@ import (
 
 type AccessService interface {
 	AuthenticateAPIKey(context.Context, string) (productidentity.Authentication, error)
-	ListOwnAPIKeys(context.Context, productidentity.Authentication) ([]productidentity.APIKey, error)
+	ListOwnAPIKeys(context.Context, productidentity.Authentication, bool) ([]productidentity.APIKey, error)
+	GetAPIKey(context.Context, productidentity.Authentication, uuid.UUID) (productidentity.APIKey, error)
 	CreateUserAPIKey(
 		context.Context,
 		productidentity.Authentication,
@@ -30,12 +31,19 @@ type AccessService interface {
 		uuid.UUID,
 		[]productidentity.Scope,
 	) (productidentity.APIKey, error)
+	RotateAPIKey(
+		context.Context,
+		productidentity.Authentication,
+		uuid.UUID,
+		productauth.APIKeyRotation,
+	) (productauth.APIKeyCredential, error)
+	RetirePreviousAPIKeyToken(context.Context, productidentity.Authentication, uuid.UUID, string) error
 	RevokeAPIKey(context.Context, productidentity.Authentication, uuid.UUID) error
 	ListPrincipals(context.Context) ([]productidentity.Principal, error)
 	GetPrincipal(context.Context, uuid.UUID) (productidentity.Principal, error)
 	UpdatePrincipalDisabled(context.Context, uuid.UUID, bool) (productidentity.Principal, error)
 	CreateServiceAccount(context.Context, string, productidentity.Role) (productidentity.Principal, error)
-	ListPrincipalAPIKeys(context.Context, uuid.UUID) ([]productidentity.APIKey, error)
+	ListPrincipalAPIKeys(context.Context, uuid.UUID, bool) ([]productidentity.APIKey, error)
 	CreatePrincipalAPIKey(
 		context.Context,
 		uuid.UUID,
@@ -63,7 +71,8 @@ func (h *Handler) ListAPIKeys(
 		return nil, err
 	}
 
-	keys, err := h.productAuth.ListOwnAPIKeys(ctx, authentication)
+	includeRevoked := request.Params.IncludeRevoked != nil && *request.Params.IncludeRevoked
+	keys, err := h.productAuth.ListOwnAPIKeys(ctx, authentication, includeRevoked)
 	if err != nil {
 		return nil, err
 	}
@@ -121,6 +130,34 @@ func (h *Handler) CreateAPIKey(
 			Location: fmt.Sprintf("/api/v1/auth/api-keys/%s", credential.Key.ID),
 		},
 	}, nil
+}
+
+func (h *Handler) GetAPIKey(
+	ctx context.Context,
+	request api.GetAPIKeyRequestObject,
+) (api.GetAPIKeyResponseObject, error) {
+	authentication, err := currentProductAuthentication(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	key, err := h.productAuth.GetAPIKey(ctx, authentication, request.APIKeyID)
+	switch {
+	case errors.Is(err, productidentity.ErrInvalid):
+		return api.GetAPIKey400ApplicationProblemPlusJSONResponse(NewProblem(http.StatusBadRequest, err.Error())), nil
+	case errors.Is(err, productauth.ErrForbidden):
+		problem := NewProblem(http.StatusForbidden, "The caller cannot view this API key.")
+
+		return api.GetAPIKey403ApplicationProblemPlusJSONResponse(problem), nil
+	case errors.Is(err, productidentity.ErrCredentialNotFound):
+		problem := NewProblem(http.StatusNotFound, "The API key does not exist.")
+
+		return api.GetAPIKey404ApplicationProblemPlusJSONResponse(problem), nil
+	case err != nil:
+		return nil, err
+	}
+
+	return api.GetAPIKey200JSONResponse(apiKeyResponse(key)), nil
 }
 
 func (h *Handler) UpdateAPIKeyScopes(
@@ -304,7 +341,8 @@ func (h *Handler) ListPrincipalAPIKeys(
 			NewProblem(http.StatusBadRequest, windowErr.Error()),
 		), nil
 	}
-	keys, err := h.productAuth.ListPrincipalAPIKeys(ctx, request.PrincipalID)
+	includeRevoked := request.Params.IncludeRevoked != nil && *request.Params.IncludeRevoked
+	keys, err := h.productAuth.ListPrincipalAPIKeys(ctx, request.PrincipalID, includeRevoked)
 	if errors.Is(err, productidentity.ErrPrincipalNotFound) {
 		problem := NewProblem(http.StatusNotFound, "The principal does not exist.")
 
@@ -430,16 +468,26 @@ func apiKeyResponses(keys []productidentity.APIKey) []api.APIKey {
 }
 
 func apiKeyResponse(key productidentity.APIKey) api.APIKey {
+	var previousToken *api.APIKeyPreviousToken
+	if key.PreviousTokenValidUntil != nil {
+		previousToken = &api.APIKeyPreviousToken{
+			TokenPrefix: key.PreviousTokenPrefix,
+			LastUsedAt:  cloneResponseTime(key.PreviousTokenLastUsedAt),
+			RetiresAt:   key.PreviousTokenValidUntil.UTC(),
+		}
+	}
+
 	return api.APIKey{
-		ID:          key.ID,
-		PrincipalID: key.PrincipalID,
-		Name:        key.Name,
-		TokenPrefix: key.TokenPrefix,
-		Scopes:      apiScopes(key.Scopes),
-		CreatedAt:   key.CreatedAt,
-		ExpiresAt:   cloneResponseTime(key.ExpiresAt),
-		LastUsedAt:  cloneResponseTime(key.LastUsedAt),
-		RevokedAt:   cloneResponseTime(key.RevokedAt),
+		ID:            key.ID,
+		PrincipalID:   key.PrincipalID,
+		Name:          key.Name,
+		TokenPrefix:   key.TokenPrefix,
+		Scopes:        apiScopes(key.Scopes),
+		CreatedAt:     key.CreatedAt,
+		ExpiresAt:     cloneResponseTime(key.ExpiresAt),
+		LastUsedAt:    cloneResponseTime(key.LastUsedAt),
+		RevokedAt:     cloneResponseTime(key.RevokedAt),
+		PreviousToken: previousToken,
 	}
 }
 
@@ -447,16 +495,17 @@ func apiKeyCredentialResponse(credential productauth.APIKeyCredential) api.APIKe
 	key := apiKeyResponse(credential.Key)
 
 	return api.APIKeyCredential{
-		ID:          key.ID,
-		PrincipalID: key.PrincipalID,
-		Name:        key.Name,
-		TokenPrefix: key.TokenPrefix,
-		Token:       credential.Token,
-		Scopes:      key.Scopes,
-		CreatedAt:   key.CreatedAt,
-		ExpiresAt:   key.ExpiresAt,
-		LastUsedAt:  key.LastUsedAt,
-		RevokedAt:   key.RevokedAt,
+		ID:            key.ID,
+		PrincipalID:   key.PrincipalID,
+		Name:          key.Name,
+		TokenPrefix:   key.TokenPrefix,
+		Token:         credential.Token,
+		Scopes:        key.Scopes,
+		CreatedAt:     key.CreatedAt,
+		ExpiresAt:     key.ExpiresAt,
+		LastUsedAt:    key.LastUsedAt,
+		RevokedAt:     key.RevokedAt,
+		PreviousToken: key.PreviousToken,
 	}
 }
 

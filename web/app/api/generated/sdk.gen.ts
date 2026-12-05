@@ -73,6 +73,9 @@ import type {
   FailRunLogData,
   FailRunLogErrors,
   FailRunLogResponses,
+  GetApiKeyData,
+  GetApiKeyErrors,
+  GetApiKeyResponses,
   GetArtifactReportData,
   GetArtifactReportErrors,
   GetArtifactReportResponses,
@@ -253,6 +256,9 @@ import type {
   RerunRunData,
   RerunRunErrors,
   RerunRunResponses,
+  RetirePreviousApiKeyTokenData,
+  RetirePreviousApiKeyTokenErrors,
+  RetirePreviousApiKeyTokenResponses,
   RevokeApiKeyData,
   RevokeApiKeyErrors,
   RevokeApiKeyResponses,
@@ -262,6 +268,9 @@ import type {
   RevokePrincipalSessionsData,
   RevokePrincipalSessionsErrors,
   RevokePrincipalSessionsResponses,
+  RotateApiKeyData,
+  RotateApiKeyErrors,
+  RotateApiKeyResponses,
   SealRunLogData,
   SealRunLogErrors,
   SealRunLogResponses,
@@ -2320,6 +2329,31 @@ export const revokeApiKey = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Get API key and token metadata
+ *
+ * The owner can view the key. An administrator with administrator scope can view any key. The response contains no token secrets.
+ */
+export const getApiKey = <ThrowOnError extends boolean = false>(
+  options: Options<GetApiKeyData, ThrowOnError>,
+): RequestResult<GetApiKeyResponses, GetApiKeyErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetApiKeyResponses, GetApiKeyErrors, ThrowOnError>({
+    security: [
+      {
+        in: "cookie",
+        name: "slipramp_session",
+        type: "apiKey",
+      },
+      {
+        key: "ProductBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/api/v1/auth/api-keys/{apiKeyId}",
+    ...options,
+  });
+
+/**
  * Replace an API key's scopes
  *
  * A signed-in user can update their own active keys. A signed-in administrator can also update active service-account keys. The existing token uses the new scopes on subsequent requests.
@@ -2345,6 +2379,58 @@ export const updateApiKeyScopes = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * Rotate the token for an existing API key
+ *
+ * A signed-in user can rotate their own keys. A signed-in administrator can also rotate service-account keys. Rotation returns the replacement secret once. By default the previous token stays valid for up to 24 hours, bounded by the token expiries. Immediate rotation invalidates all existing tokens. Rotation preserves the key ID, owner, name, and scopes.
+ */
+export const rotateApiKey = <ThrowOnError extends boolean = false>(
+  options: Options<RotateApiKeyData, ThrowOnError>,
+): RequestResult<RotateApiKeyResponses, RotateApiKeyErrors, ThrowOnError> =>
+  (options.client ?? client).post<RotateApiKeyResponses, RotateApiKeyErrors, ThrowOnError>({
+    security: [
+      {
+        in: "cookie",
+        name: "slipramp_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/auth/api-keys/{apiKeyId}/rotate",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Retire the previous token for an API key
+ *
+ * Ends the rotation grace period early. Repeating retirement for the same current token succeeds.
+ */
+export const retirePreviousApiKeyToken = <ThrowOnError extends boolean = false>(
+  options: Options<RetirePreviousApiKeyTokenData, ThrowOnError>,
+): RequestResult<
+  RetirePreviousApiKeyTokenResponses,
+  RetirePreviousApiKeyTokenErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    RetirePreviousApiKeyTokenResponses,
+    RetirePreviousApiKeyTokenErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: "cookie",
+        name: "slipramp_session",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/auth/api-keys/{apiKeyId}/previous-token",
+    ...options,
   });
 
 /**

@@ -2,7 +2,8 @@ import type { ShouldRevalidateFunctionArgs } from "react-router";
 
 import type { ApiKey, ApiKeyCreate, ApiKeyScope } from "~/api/generated";
 
-export const editScopesParam = "editScopes";
+export const rotateParam = "rotate";
+const showRevokedParam = "showRevoked";
 
 export const apiKeyScopeOptions = [
   { label: "Read product state", value: "slipramp:read" },
@@ -40,38 +41,68 @@ export function apiKeyIsActive(apiKey: ApiKey, loadedAt: number) {
   return !apiKey.revokedAt && (!apiKey.expiresAt || Date.parse(apiKey.expiresAt) > loadedAt);
 }
 
-export function apiKeyForScopeEditing(
-  params: URLSearchParams,
-  apiKeys: ApiKey[],
-  loadedAt: number,
-) {
-  const selection = params.getAll(editScopesParam);
-  if (selection.length !== 1) return undefined;
-
-  return apiKeys.find((apiKey) => apiKey.id === selection[0] && apiKeyIsActive(apiKey, loadedAt));
+export function retiringAPIKeyToken(apiKey: ApiKey, loadedAt: number) {
+  const previous = apiKey.previousToken;
+  return previous && !apiKey.revokedAt && Date.parse(previous.retiresAt) > loadedAt
+    ? previous
+    : undefined;
 }
 
-export function updateScopeEditSearchParams(params: URLSearchParams, apiKeyId?: string) {
+export function apiKeyRotationIsOpen(params: URLSearchParams) {
+  const values = params.getAll(rotateParam);
+  return values.length === 1 && values[0] === "1";
+}
+
+export function updateAPIKeyRotation(params: URLSearchParams, open: boolean) {
   const next = new URLSearchParams(params);
-  if (apiKeyId) next.set(editScopesParam, apiKeyId);
-  else next.delete(editScopesParam);
+  if (open) next.set(rotateParam, "1");
+  else next.delete(rotateParam);
   return next;
 }
 
-export function shouldRevalidateAPIKeys({
+export function shouldRevalidateAPIKeyRotation({
   currentUrl,
   defaultShouldRevalidate,
   formMethod,
   nextUrl,
 }: ShouldRevalidateFunctionArgs) {
-  const dialogNavigation =
-    formMethod === undefined &&
-    currentUrl.pathname === nextUrl.pathname &&
-    currentUrl.search !== nextUrl.search &&
-    updateScopeEditSearchParams(currentUrl.searchParams).toString() ===
-      updateScopeEditSearchParams(nextUrl.searchParams).toString();
+  if (
+    formMethod ||
+    currentUrl.pathname !== nextUrl.pathname ||
+    !nextUrl.pathname.startsWith("/access/")
+  ) {
+    return defaultShouldRevalidate;
+  }
 
-  return dialogNavigation ? false : defaultShouldRevalidate;
+  const nextParams = nextUrl.searchParams;
+  if (nextParams.has(rotateParam) && !apiKeyRotationIsOpen(nextParams)) return true;
+
+  const rotationChanged =
+    currentUrl.search !== nextUrl.search &&
+    updateAPIKeyRotation(currentUrl.searchParams, false).toString() ===
+      updateAPIKeyRotation(nextParams, false).toString();
+
+  return rotationChanged ? false : defaultShouldRevalidate;
+}
+
+export function showRevokedAPIKeys(params: URLSearchParams) {
+  const values = params.getAll(showRevokedParam);
+  return values.length === 1 && values[0] === "1";
+}
+
+export function normalizeRevokedAPIKeyFilter(params: URLSearchParams) {
+  if (showRevokedAPIKeys(params) || !params.has(showRevokedParam)) return false;
+
+  params.delete(showRevokedParam);
+  return true;
+}
+
+export function updateRevokedAPIKeyFilter(params: URLSearchParams, checked: boolean) {
+  const next = new URLSearchParams(params);
+  next.delete("page");
+  if (checked) next.set(showRevokedParam, "1");
+  else next.delete(showRevokedParam);
+  return next;
 }
 
 function formValue(formData: FormData, name: string) {

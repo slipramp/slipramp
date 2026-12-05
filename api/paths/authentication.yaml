@@ -373,6 +373,12 @@ apiKeys:
           format: int32
           minimum: 0
           default: 0
+      - name: includeRevoked
+        in: query
+        description: Include revoked keys in the list.
+        schema:
+          type: boolean
+          default: false
     responses:
       "200":
         description: API key metadata ordered from newest to oldest.
@@ -479,6 +485,54 @@ apiKey:
       schema:
         type: string
         format: uuid
+  get:
+    operationId: getAPIKey
+    summary: Get API key and token metadata
+    description: >-
+      The owner can view the key. An administrator with administrator scope
+      can view any key. The response contains no token secrets.
+    security:
+      - ProductSession: []
+      - ProductBearer: []
+    tags:
+      - Authentication
+    responses:
+      "200":
+        description: API key metadata, including its previous token during a rotation.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/authentication.yaml#/APIKey
+      "400":
+        description: The API key identity is invalid.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "401":
+        description: A valid product session or bearer credential is required.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "403":
+        description: The caller cannot view this API key.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "404":
+        description: The API key does not exist.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "500":
+        description: API key metadata could not be loaded.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
   patch:
     operationId: updateAPIKeyScopes
     summary: Replace an API key's scopes
@@ -581,6 +635,146 @@ apiKey:
               $ref: ../components/common.yaml#/Problem
       "500":
         description: The API key could not be revoked.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+
+apiKeyRotate:
+  parameters:
+    - name: apiKeyId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: rotateAPIKey
+    summary: Rotate the token for an existing API key
+    description: >-
+      A signed-in user can rotate their own keys. A signed-in administrator
+      can also rotate service-account keys. Rotation returns the replacement
+      secret once. By default the previous token stays valid for up to 24 hours,
+      bounded by the token expiries. Immediate rotation invalidates all existing
+      tokens. Rotation preserves the key ID, owner, name, and scopes.
+    security:
+      - ProductSession: []
+    tags:
+      - Authentication
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/authentication.yaml#/APIKeyRotation
+    responses:
+      "200":
+        description: The replacement token and API key metadata.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/authentication.yaml#/APIKeyCredential
+      "400":
+        description: The rotation configuration is invalid.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "401":
+        description: A valid product session is required.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "403":
+        description: The caller cannot manage tokens for this API key.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "404":
+        description: The API key is missing or revoked.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "409":
+        description: The key changed or a planned rotation is already in progress.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "413":
+        $ref: ../components/common.yaml#/RequestTooLargeResponse
+      "500":
+        description: The API key token could not be rotated.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+
+apiKeyPreviousToken:
+  parameters:
+    - name: apiKeyId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  delete:
+    operationId: retirePreviousAPIKeyToken
+    summary: Retire the previous token for an API key
+    description: >-
+      Ends the rotation grace period early. Repeating retirement for the
+      same current token succeeds.
+    security:
+      - ProductSession: []
+    tags:
+      - Authentication
+    parameters:
+      - name: tokenPrefix
+        in: query
+        required: true
+        description: Prefix of the current token observed by the caller.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+    responses:
+      "204":
+        description: The previous token can no longer authenticate.
+      "400":
+        description: The API key identity or token prefix is invalid.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "401":
+        description: A valid product session is required.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "403":
+        description: The caller cannot manage tokens for this API key.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "404":
+        description: The API key is missing or revoked.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "409":
+        description: The API key token changed.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "500":
+        description: The previous API key token could not be retired.
         content:
           application/problem+json:
             schema:
@@ -784,6 +978,12 @@ principalAPIKeys:
           format: int32
           minimum: 0
           default: 0
+      - name: includeRevoked
+        in: query
+        description: Include revoked keys in the list.
+        schema:
+          type: boolean
+          default: false
     responses:
       "200":
         description: API key metadata ordered from newest to oldest.

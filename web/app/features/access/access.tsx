@@ -1,49 +1,60 @@
 import {
-  Alert,
+  Anchor,
   Badge,
   Button,
   Checkbox,
   Code,
+  CopyButton,
   Group,
-  Modal,
   NativeSelect,
   Paper,
   SimpleGrid,
   Stack,
+  Switch,
   Table,
   Text,
   TextInput,
 } from "@mantine/core";
-import { useEffect, useState, type CSSProperties } from "react";
-import { Form, useFetcher, useNavigation, useSearchParams } from "react-router";
+import type { CSSProperties } from "react";
+import { Form, Link, useNavigation, useSearchParams } from "react-router";
 
 import {
-  apiKeyForScopeEditing,
   apiKeyIsActive,
   apiKeyScopeOptions,
-  editScopesParam,
-  updateScopeEditSearchParams,
+  showRevokedAPIKeys,
+  updateRevokedAPIKeyFilter,
 } from "~/features/access/api-key-form";
 import type { ApiKey, ApiKeyScope } from "~/api/generated";
-import { useActionSuccessToast } from "~/shared/action-notifications";
 import { RelativeTime } from "~/shared/display-values";
 
 export function CreatedToken({ token }: Readonly<{ token: string }>) {
   return (
     <Paper p="md" withBorder>
-      <Stack gap="xs">
-        <Group gap="xs">
-          <Badge color="green">Created</Badge>
-          <Text fw={600}>Copy this API key now</Text>
-        </Group>
-        <Text c="dimmed" size="sm">
-          This is the only time Slipramp will display the complete token.
-        </Text>
-        <Code block style={{ overflowWrap: "anywhere" }}>
-          {token}
-        </Code>
-      </Stack>
+      <APIKeyToken token={token} />
     </Paper>
+  );
+}
+
+export function APIKeyToken({ token }: Readonly<{ token: string }>) {
+  return (
+    <Stack gap="xs">
+      <Text fw={600}>Copy this API key now</Text>
+      <Text c="dimmed" size="sm">
+        This is the only time Slipramp will display the complete token.
+      </Text>
+      <Code block style={{ overflowWrap: "anywhere" }}>
+        {token}
+      </Code>
+      <Group justify="flex-end">
+        <CopyButton value={token}>
+          {({ copied, copy }) => (
+            <Button onClick={copy} size="compact-sm" variant="light">
+              {copied ? "Copied" : "Copy token"}
+            </Button>
+          )}
+        </CopyButton>
+      </Group>
+    </Stack>
   );
 }
 
@@ -84,62 +95,60 @@ export function APIKeyForm({
   );
 }
 
+export function APIKeyRevokedFilter() {
+  const [params, setParams] = useSearchParams();
+
+  return (
+    <Switch
+      checked={showRevokedAPIKeys(params)}
+      label="Show revoked"
+      onChange={(event) => {
+        setParams(updateRevokedAPIKeyFilter(params, event.currentTarget.checked), {
+          preventScrollReset: true,
+          replace: true,
+        });
+      }}
+    />
+  );
+}
+
 export function APIKeyTable({
   apiKeys,
   available = true,
-  canEditScopes = true,
   loadedAt,
 }: Readonly<{
   apiKeys: ApiKey[];
   available?: boolean;
-  canEditScopes?: boolean;
   loadedAt: number;
 }>) {
-  const [params, setParams] = useSearchParams();
-  const editingKey = canEditScopes ? apiKeyForScopeEditing(params, apiKeys, loadedAt) : undefined;
-
-  useEffect(() => {
-    if (available && params.has(editScopesParam) && !editingKey) {
-      setParams(updateScopeEditSearchParams(params), { preventScrollReset: true, replace: true });
-    }
-  }, [available, editingKey, params, setParams]);
-
   if (!available) {
     return <Text c="dimmed">API keys are unavailable while the API is disconnected.</Text>;
   }
   if (apiKeys.length === 0) {
-    return <Text c="dimmed">No API keys have been created.</Text>;
+    return <Text c="dimmed">No API keys to show.</Text>;
   }
 
   return (
-    <Table.ScrollContainer minWidth={760} type="native">
+    <Table.ScrollContainer minWidth={620} type="native">
       <Table verticalSpacing="sm">
         <Table.Thead>
           <Table.Tr>
-            <Table.Th>Name / prefix</Table.Th>
+            <Table.Th>Name</Table.Th>
             <Table.Th>Scopes</Table.Th>
-            <Table.Th>Last used</Table.Th>
+            <Table.Th>Current token last used</Table.Th>
             <Table.Th>Status</Table.Th>
-            <Table.Th />
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
           {apiKeys.map((apiKey) => (
             <Table.Tr key={apiKey.id}>
               <Table.Td>
-                <Stack gap={0}>
-                  <Text>{apiKey.name}</Text>
-                  <Code style={{ alignSelf: "flex-start" }}>{apiKey.tokenPrefix}</Code>
-                </Stack>
+                <Anchor component={Link} fw={600} to={`/access/${apiKey.id}`}>
+                  {apiKey.name}
+                </Anchor>
               </Table.Td>
               <Table.Td>
-                <Group gap={4}>
-                  {apiKey.scopes.map((scope) => (
-                    <Badge key={scope} size="sm" variant="light">
-                      {scopeLabel(scope)}
-                    </Badge>
-                  ))}
-                </Group>
+                <APIKeyScopeBadges scopes={apiKey.scopes} />
               </Table.Td>
               <Table.Td>
                 {apiKey.lastUsedAt ? (
@@ -153,69 +162,48 @@ export function APIKeyTable({
               <Table.Td>
                 <CredentialStatus apiKey={apiKey} loadedAt={loadedAt} />
               </Table.Td>
-              <Table.Td>
-                <Group gap="xs" justify="flex-end" wrap="nowrap">
-                  {canEditScopes && apiKeyIsActive(apiKey, loadedAt) ? (
-                    <Button
-                      onClick={() =>
-                        setParams(updateScopeEditSearchParams(params, apiKey.id), {
-                          preventScrollReset: true,
-                        })
-                      }
-                      size="compact-xs"
-                      variant="subtle"
-                    >
-                      Edit scopes
-                    </Button>
-                  ) : null}
-                  {apiKey.revokedAt ? null : (
-                    <Form method="post">
-                      <input name="intent" type="hidden" value="revoke-api-key" />
-                      <input name="apiKeyId" type="hidden" value={apiKey.id} />
-                      <RevokeAPIKeyButton apiKeyId={apiKey.id} />
-                    </Form>
-                  )}
-                </Group>
-              </Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>
       </Table>
-      {editingKey ? (
-        <APIKeyScopeEditor
-          apiKey={editingKey}
-          key={editingKey.id}
-          onClose={() =>
-            setParams(updateScopeEditSearchParams(params), {
-              preventScrollReset: true,
-              replace: true,
-            })
-          }
-        />
-      ) : null}
     </Table.ScrollContainer>
   );
 }
 
-function APIKeyScopeFields({
+export function APIKeyScopeBadges({ scopes }: Readonly<{ scopes: ApiKeyScope[] }>) {
+  return (
+    <Group gap={4}>
+      {scopes.map((scope) => (
+        <Badge key={scope} size="sm" variant="light">
+          {apiKeyScopeOptions.find((option) => option.value === scope)?.label ?? scope}
+        </Badge>
+      ))}
+    </Group>
+  );
+}
+
+export function APIKeyScopeFields({
   disabled,
   onChange,
+  showLabel = true,
   style,
   value,
 }: Readonly<{
   disabled?: boolean;
   onChange?: (scopes: string[]) => void;
+  showLabel?: boolean;
   style?: CSSProperties;
   value?: string[];
 }>) {
   return (
     <Checkbox.Group
+      aria-label={showLabel ? undefined : "Scopes"}
       disabled={disabled}
-      label="Scopes"
+      label={showLabel ? "Scopes" : undefined}
       onChange={onChange}
       style={style}
       value={value}
-      withAsterisk
+      withAsterisk={showLabel}
     >
       <Group mt="xs">
         {apiKeyScopeOptions.map((scope) => (
@@ -223,52 +211,6 @@ function APIKeyScopeFields({
         ))}
       </Group>
     </Checkbox.Group>
-  );
-}
-
-function APIKeyScopeEditor({ apiKey, onClose }: Readonly<{ apiKey: ApiKey; onClose: () => void }>) {
-  const fetcher = useFetcher<{ message?: string; error?: string }>();
-  const [scopes, setScopes] = useState<string[]>(apiKey.scopes);
-  const busy = fetcher.state !== "idle";
-  const message = busy ? undefined : fetcher.data?.message;
-  useActionSuccessToast(busy ? undefined : fetcher.data, "Access updated", message);
-
-  useEffect(() => {
-    if (message) onClose();
-  }, [message, onClose]);
-
-  return (
-    <Modal
-      centered
-      closeOnClickOutside={!busy}
-      closeOnEscape={!busy}
-      onClose={onClose}
-      opened
-      size="lg"
-      title={`Edit scopes for ${apiKey.name}`}
-      withCloseButton={!busy}
-    >
-      <fetcher.Form method="post">
-        <Stack gap="lg">
-          <input name="intent" type="hidden" value="update-api-key-scopes" />
-          <input name="apiKeyId" type="hidden" value={apiKey.id} />
-          {!busy && fetcher.data?.error ? (
-            <Alert color="red" title="Could not save scopes">
-              {fetcher.data.error}
-            </Alert>
-          ) : null}
-          <APIKeyScopeFields disabled={busy} onChange={setScopes} value={scopes} />
-          <Group justify="flex-end">
-            <Button disabled={busy} onClick={onClose} type="button" variant="default">
-              Cancel
-            </Button>
-            <Button disabled={scopes.length === 0} loading={busy} type="submit">
-              Save scopes
-            </Button>
-          </Group>
-        </Stack>
-      </fetcher.Form>
-    </Modal>
   );
 }
 
@@ -305,21 +247,10 @@ export function ServiceAccountForm() {
   );
 }
 
-function RevokeAPIKeyButton({ apiKeyId }: Readonly<{ apiKeyId: string }>) {
-  const navigation = useNavigation();
-  const isSubmitting =
-    navigation.state === "submitting" &&
-    navigation.formData?.get("intent") === "revoke-api-key" &&
-    navigation.formData.get("apiKeyId") === apiKeyId;
-
-  return (
-    <Button color="red" loading={isSubmitting} size="compact-xs" type="submit" variant="subtle">
-      Revoke
-    </Button>
-  );
-}
-
-function CredentialStatus({ apiKey, loadedAt }: Readonly<{ apiKey: ApiKey; loadedAt: number }>) {
+export function CredentialStatus({
+  apiKey,
+  loadedAt,
+}: Readonly<{ apiKey: ApiKey; loadedAt: number }>) {
   if (apiKey.revokedAt) {
     return (
       <Badge color="red" variant="light">
@@ -340,8 +271,4 @@ function CredentialStatus({ apiKey, loadedAt }: Readonly<{ apiKey: ApiKey; loade
       Active
     </Badge>
   );
-}
-
-function scopeLabel(scope: ApiKeyScope) {
-  return apiKeyScopeOptions.find((option) => option.value === scope)?.label ?? scope;
 }

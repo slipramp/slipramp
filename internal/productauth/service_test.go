@@ -683,23 +683,33 @@ func (s *productAuthStore) GetAPIKey(_ context.Context, keyID uuid.UUID) (produc
 	return productidentity.APIKey{}, productidentity.ErrCredentialNotFound
 }
 
-func (s *productAuthStore) GetAPIKeyPrincipal(
+func (s *productAuthStore) AuthenticateAPIKey(
 	_ context.Context,
 	digest productidentity.CredentialDigest,
+	asOf time.Time,
 ) (productidentity.APIKey, productidentity.Principal, error) {
 	key, found := s.apiKeys[digest]
-	if !found {
+	principal := s.principals[key.PrincipalID]
+	if !found || key.RevokedAt != nil || principal.DisabledAt != nil ||
+		(key.ExpiresAt != nil && !asOf.Before(*key.ExpiresAt)) {
 		return productidentity.APIKey{}, productidentity.Principal{},
 			productidentity.ErrCredentialNotFound
 	}
+	key.LastUsedAt = &asOf
+	s.apiKeys[digest] = key
+	s.keyTouches++
 
-	return key, s.principals[key.PrincipalID], nil
+	return key, principal, nil
 }
 
-func (s *productAuthStore) ListAPIKeys(_ context.Context, principalID uuid.UUID) ([]productidentity.APIKey, error) {
+func (s *productAuthStore) ListAPIKeys(
+	_ context.Context,
+	principalID uuid.UUID,
+	includeRevoked bool,
+) ([]productidentity.APIKey, error) {
 	keys := make([]productidentity.APIKey, 0)
 	for _, key := range s.apiKeys {
-		if key.PrincipalID == principalID {
+		if key.PrincipalID == principalID && (includeRevoked || key.RevokedAt == nil) {
 			keys = append(keys, key)
 		}
 	}
@@ -723,20 +733,39 @@ func (s *productAuthStore) UpdateAPIKeyScopes(
 	return key, nil
 }
 
-func (s *productAuthStore) TouchAPIKey(_ context.Context, keyID uuid.UUID, lastUsedAt time.Time) error {
-	for digest, key := range s.apiKeys {
-		if key.ID != keyID || key.RevokedAt != nil ||
-			(key.ExpiresAt != nil && !lastUsedAt.Before(*key.ExpiresAt)) {
-			continue
-		}
-		key.LastUsedAt = &lastUsedAt
-		s.apiKeys[digest] = key
-		s.keyTouches++
-
-		return nil
+func (s *productAuthStore) RotateAPIKey(
+	ctx context.Context,
+	keyID uuid.UUID,
+	expectedTokenPrefix string,
+	replacement productidentity.APIKey,
+	_ time.Time,
+) (productidentity.APIKey, error) {
+	key, err := s.GetAPIKey(ctx, keyID)
+	if err != nil || key.RevokedAt != nil || key.TokenPrefix != expectedTokenPrefix {
+		return productidentity.APIKey{}, productidentity.ErrCredentialChanged
 	}
+	delete(s.apiKeys, key.TokenDigest)
+	key.TokenDigest = replacement.TokenDigest
+	key.TokenPrefix = replacement.TokenPrefix
+	key.LastUsedAt = nil
+	key.PreviousTokenValidUntil = replacement.PreviousTokenValidUntil
+	if replacement.ExpiresAt != nil {
+		key.ExpiresAt = replacement.ExpiresAt
+	}
+	s.apiKeys[key.TokenDigest] = key
 
-	return productidentity.ErrCredentialNotFound
+	return key, nil
+}
+
+func (s *productAuthStore) RetirePreviousAPIKeyToken(ctx context.Context, keyID uuid.UUID, tokenPrefix string) error {
+	key, err := s.GetAPIKey(ctx, keyID)
+	if err != nil || key.RevokedAt != nil || key.TokenPrefix != tokenPrefix {
+		return productidentity.ErrCredentialChanged
+	}
+	key.PreviousTokenValidUntil = nil
+	s.apiKeys[key.TokenDigest] = key
+
+	return nil
 }
 
 func (s *productAuthStore) RevokeAPIKey(_ context.Context, keyID uuid.UUID, revokedAt time.Time) error {

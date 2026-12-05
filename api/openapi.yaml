@@ -132,6 +132,10 @@ paths:
     $ref: ./paths/authentication.yaml#/apiKeys
   /api/v1/auth/api-keys/{apiKeyId}:
     $ref: ./paths/authentication.yaml#/apiKey
+  /api/v1/auth/api-keys/{apiKeyId}/rotate:
+    $ref: ./paths/authentication.yaml#/apiKeyRotate
+  /api/v1/auth/api-keys/{apiKeyId}/previous-token:
+    $ref: ./paths/authentication.yaml#/apiKeyPreviousToken
   /api/v1/principals:
     $ref: ./paths/authentication.yaml#/principals
   /api/v1/principals/{principalId}:

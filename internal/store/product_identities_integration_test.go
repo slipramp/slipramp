@@ -97,9 +97,9 @@ func TestProductIdentityPersistenceIntegration(t *testing.T) {
 		key.Scopes[0] != productidentity.ScopeRead {
 		t.Errorf("created API key = %#v", key)
 	}
-	loadedKey, keyPrincipal, err := database.GetAPIKeyPrincipal(ctx, apiKeyDigest)
+	loadedKey, keyPrincipal, err := database.AuthenticateAPIKey(ctx, apiKeyDigest, now)
 	if err != nil {
-		t.Fatalf("GetAPIKeyPrincipal() error = %v", err)
+		t.Fatalf("AuthenticateAPIKey() error = %v", err)
 	}
 	if loadedKey.ID != key.ID || keyPrincipal.ID != serviceAccount.ID {
 		t.Errorf("loaded API key = %#v, principal = %#v", loadedKey, keyPrincipal)
@@ -108,7 +108,7 @@ func TestProductIdentityPersistenceIntegration(t *testing.T) {
 	if err != nil || loadedKey.TokenDigest != key.TokenDigest {
 		t.Errorf("GetAPIKey() key = %#v, error = %v", loadedKey, err)
 	}
-	keys, err := database.ListAPIKeys(ctx, serviceAccount.ID)
+	keys, err := database.ListAPIKeys(ctx, serviceAccount.ID, false)
 	if err != nil || len(keys) != 1 || keys[0].ID != key.ID {
 		t.Errorf("ListAPIKeys() keys = %#v, error = %v", keys, err)
 	}
@@ -138,12 +138,9 @@ func TestProductIdentityPersistenceIntegration(t *testing.T) {
 		t.Errorf("UpdatePrincipalDisabled(false) principal = %#v, error = %v", enabledUser, err)
 	}
 	keyUsedAt := key.CreatedAt.Add(time.Minute)
-	if err := database.TouchAPIKey(ctx, key.ID, keyUsedAt); err != nil {
-		t.Fatalf("TouchAPIKey() error = %v", err)
-	}
-	loadedKey, _, err = database.GetAPIKeyPrincipal(ctx, apiKeyDigest)
+	loadedKey, _, err = database.AuthenticateAPIKey(ctx, apiKeyDigest, keyUsedAt)
 	if err != nil {
-		t.Fatalf("GetAPIKeyPrincipal() after touch error = %v", err)
+		t.Fatalf("AuthenticateAPIKey() error = %v", err)
 	}
 	if loadedKey.LastUsedAt == nil || !loadedKey.LastUsedAt.Equal(keyUsedAt) {
 		t.Errorf("LastUsedAt = %v, want %s", loadedKey.LastUsedAt, keyUsedAt)
@@ -154,11 +151,11 @@ func TestProductIdentityPersistenceIntegration(t *testing.T) {
 	if err != nil || !slices.Equal(updatedKey.Scopes, scopes) {
 		t.Fatalf("UpdateAPIKeyScopes() = %#v, error = %v", updatedKey, err)
 	}
-	loadedKey, _, err = database.GetAPIKeyPrincipal(ctx, apiKeyDigest)
+	loadedKey, _, err = database.AuthenticateAPIKey(ctx, apiKeyDigest, keyUsedAt)
 	if err != nil || !slices.Equal(loadedKey.Scopes, scopes) || loadedKey.ID != key.ID ||
 		loadedKey.LastUsedAt == nil || !loadedKey.LastUsedAt.Equal(keyUsedAt) ||
 		loadedKey.ExpiresAt == nil || !loadedKey.ExpiresAt.Equal(*key.ExpiresAt) {
-		t.Fatalf("GetAPIKeyPrincipal() after scope update = %#v, error = %v", loadedKey, err)
+		t.Fatalf("AuthenticateAPIKey() after scope update = %#v, error = %v", loadedKey, err)
 	}
 	if _, err := database.UpdateAPIKeyScopes(ctx, key.ID, scopes, *key.ExpiresAt); !errors.Is(err, productidentity.ErrCredentialNotFound) {
 		t.Errorf("UpdateAPIKeyScopes() at expiry error = %v, want not found", err)
@@ -171,9 +168,9 @@ func TestProductIdentityPersistenceIntegration(t *testing.T) {
 	if err := database.RevokeAPIKey(ctx, key.ID, revokedAt.Add(time.Minute)); err != nil {
 		t.Fatalf("second RevokeAPIKey() error = %v", err)
 	}
-	loadedKey, _, err = database.GetAPIKeyPrincipal(ctx, apiKeyDigest)
+	loadedKey, err = database.GetAPIKey(ctx, key.ID)
 	if err != nil {
-		t.Fatalf("GetAPIKeyPrincipal() after revocation error = %v", err)
+		t.Fatalf("GetAPIKey() after revocation error = %v", err)
 	}
 	if loadedKey.RevokedAt == nil || !loadedKey.RevokedAt.Equal(revokedAt) {
 		t.Errorf("RevokedAt = %v, want %s", loadedKey.RevokedAt, revokedAt)
@@ -181,8 +178,8 @@ func TestProductIdentityPersistenceIntegration(t *testing.T) {
 	if _, err := database.UpdateAPIKeyScopes(ctx, key.ID, scopes, revokedAt); !errors.Is(err, productidentity.ErrCredentialNotFound) {
 		t.Errorf("UpdateAPIKeyScopes() after revocation error = %v, want not found", err)
 	}
-	if err := database.TouchAPIKey(ctx, key.ID, revokedAt.Add(time.Minute)); !errors.Is(err, productidentity.ErrCredentialNotFound) {
-		t.Errorf("TouchAPIKey() after revocation error = %v, want not found", err)
+	if _, _, err := database.AuthenticateAPIKey(ctx, apiKeyDigest, revokedAt.Add(time.Minute)); !errors.Is(err, productidentity.ErrCredentialNotFound) {
+		t.Errorf("AuthenticateAPIKey() after revocation error = %v, want not found", err)
 	}
 
 	sessionDigest := productidentity.CredentialDigest(sha256.Sum256([]byte("web session secret")))

@@ -3,9 +3,14 @@ import test from "node:test";
 
 import {
   apiKeyCreateBody,
-  apiKeyForScopeEditing,
-  shouldRevalidateAPIKeys,
-  updateScopeEditSearchParams,
+  apiKeyIsActive,
+  apiKeyRotationIsOpen,
+  normalizeRevokedAPIKeyFilter,
+  retiringAPIKeyToken,
+  shouldRevalidateAPIKeyRotation,
+  showRevokedAPIKeys,
+  updateAPIKeyRotation,
+  updateRevokedAPIKeyFilter,
 } from "./api-key-form.ts";
 
 test("parses the comma-separated scopes submitted by a Mantine checkbox group", () => {
@@ -70,40 +75,55 @@ test("accepts the Run review scope", () => {
   });
 });
 
-test("only a single active key on the current page can be selected for editing", () => {
-  const expiresAt = "2027-01-01T00:00:00Z";
-  const loadedAt = Date.parse(expiresAt);
-  const active = { id: "active" };
-  const keys = [active, { id: "revoked", revokedAt: expiresAt }, { id: "expired", expiresAt }];
+test("token status reflects key expiry, revocation, and the previous token deadline", () => {
+  const retiresAt = "2027-01-01T00:00:00Z";
+  const deadline = Date.parse(retiresAt);
+  const previous = { retiresAt };
+  const key = { previousToken: previous };
 
-  assert.equal(
-    apiKeyForScopeEditing(new URLSearchParams("editScopes=active"), keys, loadedAt),
-    active,
-  );
-  for (const query of [
-    "",
-    "editScopes=revoked",
-    "editScopes=expired",
-    "editScopes=missing",
-    "editScopes=active&editScopes=active",
-  ]) {
-    assert.equal(apiKeyForScopeEditing(new URLSearchParams(query), keys, loadedAt), undefined);
-  }
+  assert.equal(apiKeyIsActive(key, deadline), true);
+  assert.equal(apiKeyIsActive({ expiresAt: retiresAt }, deadline), false);
+  assert.equal(apiKeyIsActive({ revokedAt: retiresAt }, deadline), false);
+  assert.equal(retiringAPIKeyToken(key, deadline - 1), previous);
+  assert.equal(retiringAPIKeyToken(key, deadline), undefined);
+  assert.equal(retiringAPIKeyToken({ ...key, revokedAt: retiresAt }, deadline - 1), undefined);
 });
 
-test("changing the scope editor selection preserves pagination and skips presentation-only reloads", () => {
-  const params = new URLSearchParams("page=2&other=value");
-  const selected = updateScopeEditSearchParams(params, "active");
-  assert.equal(selected.toString(), "page=2&other=value&editScopes=active");
-  assert.equal(updateScopeEditSearchParams(selected).toString(), params.toString());
+test("the rotation form preserves unrelated URL state and skips presentation-only loads", () => {
+  const params = new URLSearchParams("other=value");
+  const next = updateAPIKeyRotation(params, true);
+
+  assert.equal(next.toString(), "other=value&rotate=1");
+  assert.equal(apiKeyRotationIsOpen(next), true);
+  assert.equal(updateAPIKeyRotation(next, false).toString(), params.toString());
+
+  for (const query of ["", "rotate=0", "rotate=1&rotate=1"]) {
+    assert.equal(apiKeyRotationIsOpen(new URLSearchParams(query)), false);
+  }
 
   const args = {
-    currentUrl: new URL(`https://slipramp.test/access?${params}`),
+    currentUrl: new URL(`https://slipramp.test/access/key?${params}`),
     defaultShouldRevalidate: true,
-    nextUrl: new URL(`https://slipramp.test/access?${selected}`),
+    nextUrl: new URL(`https://slipramp.test/access/key?${next}`),
   };
-  assert.equal(shouldRevalidateAPIKeys(args), false);
-  assert.equal(shouldRevalidateAPIKeys({ ...args, formMethod: "POST" }), true);
-  args.nextUrl.searchParams.set("page", "3");
-  assert.equal(shouldRevalidateAPIKeys(args), true);
+  assert.equal(shouldRevalidateAPIKeyRotation(args), false);
+  assert.equal(shouldRevalidateAPIKeyRotation({ ...args, formMethod: "POST" }), true);
+  args.nextUrl.searchParams.append("rotate", "1");
+  assert.equal(shouldRevalidateAPIKeyRotation(args), true);
+});
+
+test("the revoked filter resets pagination while preserving unrelated parameters", () => {
+  const params = new URLSearchParams("page=2&other=value");
+  const next = updateRevokedAPIKeyFilter(params, true);
+
+  assert.equal(next.toString(), "other=value&showRevoked=1");
+  assert.equal(showRevokedAPIKeys(next), true);
+  assert.equal(normalizeRevokedAPIKeyFilter(next), false);
+  assert.equal(updateRevokedAPIKeyFilter(next, false).toString(), "other=value");
+
+  for (const filter of ["showRevoked=0", "showRevoked=1&showRevoked=1"]) {
+    const invalid = new URLSearchParams(`${filter}&other=value`);
+    assert.equal(normalizeRevokedAPIKeyFilter(invalid), true);
+    assert.equal(invalid.toString(), "other=value");
+  }
 });

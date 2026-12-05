@@ -33,7 +33,7 @@ import { csrfProtectionMiddleware } from "~/api/csrf.server";
 import { createServerAPIClient } from "~/api/client.server";
 import { getClientCompatibility } from "~/api/generated";
 import { shouldAutomaticallyBeginOIDCLogin } from "~/api/request-auth.server";
-import { shouldRevalidateAPIKeys } from "~/features/access/api-key-form";
+import { shouldRevalidateAPIKeyRotation } from "~/features/access/api-key-form";
 import {
   getProductAuthentication,
   productAuthenticationMiddleware,
@@ -60,7 +60,7 @@ export const middleware: Route.MiddlewareFunction[] = [
   productAuthenticationMiddleware,
 ];
 
-export const shouldRevalidate = shouldRevalidateAPIKeys;
+export const shouldRevalidate = shouldRevalidateAPIKeyRotation;
 
 export function meta() {
   return [{ title: pageTitle() }];

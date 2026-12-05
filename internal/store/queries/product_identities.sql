@@ -115,11 +115,6 @@ INSERT INTO api_keys (
 )
 RETURNING *;
 
--- name: GetAPIKeyByDigest :one
-SELECT *
-FROM api_keys
-WHERE token_digest = sqlc.arg(token_digest);
-
 -- name: GetAPIKey :one
 SELECT *
 FROM api_keys
@@ -129,6 +124,7 @@ WHERE id = sqlc.arg(id);
 SELECT *
 FROM api_keys
 WHERE principal_id = sqlc.arg(principal_id)
+  AND (sqlc.arg(include_revoked)::boolean OR revoked_at IS NULL)
 ORDER BY created_at DESC, id DESC;
 
 -- name: UpdateAPIKeyScopes :one
@@ -139,24 +135,87 @@ WHERE id = sqlc.arg(id)
   AND (expires_at IS NULL OR expires_at > sqlc.arg(as_of))
 RETURNING *;
 
--- name: TouchAPIKey :execrows
+-- name: AuthenticateAPIKey :one
+UPDATE api_keys AS key
+SET last_used_at = CASE
+    WHEN key.token_digest = sqlc.arg(token_digest)::bytea
+        THEN GREATEST(key.last_used_at, key.created_at, sqlc.arg(as_of)::timestamptz)
+    ELSE key.last_used_at
+END,
+previous_token_last_used_at = CASE
+    WHEN key.previous_token_digest = sqlc.arg(token_digest)::bytea
+        THEN GREATEST(key.previous_token_last_used_at, key.created_at, sqlc.arg(as_of)::timestamptz)
+    ELSE key.previous_token_last_used_at
+END
+FROM principals AS principal
+WHERE key.principal_id = principal.id
+  AND principal.disabled_at IS NULL
+  AND key.revoked_at IS NULL
+  AND (
+      (key.token_digest = sqlc.arg(token_digest) AND (key.expires_at IS NULL OR key.expires_at > sqlc.arg(as_of)))
+      OR (key.previous_token_digest = sqlc.arg(token_digest) AND key.previous_token_valid_until > sqlc.arg(as_of))
+  )
+RETURNING sqlc.embed(key), sqlc.embed(principal);
+
+-- name: RotateAPIKey :one
 UPDATE api_keys
-SET last_used_at = GREATEST(
-    COALESCE(last_used_at, created_at),
-    sqlc.arg(last_used_at)
-)
+SET token_prefix = sqlc.arg(token_prefix),
+    token_digest = sqlc.arg(token_digest),
+    expires_at = COALESCE(sqlc.narg(expires_at)::timestamptz, expires_at),
+    last_used_at = NULL,
+    previous_token_digest = CASE
+        WHEN sqlc.narg(previous_token_valid_until)::timestamptz IS NOT NULL
+            AND (expires_at IS NULL OR expires_at > sqlc.arg(as_of)::timestamptz)
+            THEN token_digest
+    END,
+    previous_token_prefix = CASE
+        WHEN sqlc.narg(previous_token_valid_until)::timestamptz IS NOT NULL
+            AND (expires_at IS NULL OR expires_at > sqlc.arg(as_of)::timestamptz)
+            THEN token_prefix
+    END,
+    previous_token_last_used_at = CASE
+        WHEN sqlc.narg(previous_token_valid_until)::timestamptz IS NOT NULL
+            AND (expires_at IS NULL OR expires_at > sqlc.arg(as_of)::timestamptz)
+            THEN last_used_at
+    END,
+    previous_token_valid_until = CASE
+        WHEN sqlc.narg(previous_token_valid_until)::timestamptz IS NOT NULL
+            AND (expires_at IS NULL OR expires_at > sqlc.arg(as_of)::timestamptz)
+            THEN LEAST(sqlc.narg(previous_token_valid_until)::timestamptz, expires_at, sqlc.narg(expires_at)::timestamptz)
+    END
 WHERE id = sqlc.arg(id)
   AND revoked_at IS NULL
-  AND (expires_at IS NULL OR expires_at > sqlc.arg(last_used_at));
+  AND token_prefix = sqlc.arg(expected_token_prefix)::text
+  AND (sqlc.narg(previous_token_valid_until)::timestamptz IS NULL OR previous_token_valid_until IS NULL
+      OR previous_token_valid_until <= sqlc.arg(as_of)::timestamptz)
+RETURNING *;
+
+-- name: RetirePreviousAPIKeyToken :execrows
+UPDATE api_keys
+SET previous_token_digest = NULL,
+    previous_token_prefix = NULL,
+    previous_token_last_used_at = NULL,
+    previous_token_valid_until = NULL
+WHERE id = sqlc.arg(id)
+  AND revoked_at IS NULL
+  AND token_prefix = sqlc.arg(expected_token_prefix)::text;
 
 -- name: RevokeAPIKey :execrows
 UPDATE api_keys
-SET revoked_at = COALESCE(revoked_at, sqlc.arg(revoked_at))
+SET revoked_at = COALESCE(revoked_at, sqlc.arg(revoked_at)),
+    previous_token_digest = NULL,
+    previous_token_prefix = NULL,
+    previous_token_last_used_at = NULL,
+    previous_token_valid_until = NULL
 WHERE id = sqlc.arg(id);
 
 -- name: RevokeAPIKeysByPrincipal :execrows
 UPDATE api_keys
-SET revoked_at = sqlc.arg(revoked_at)
+SET revoked_at = sqlc.arg(revoked_at),
+    previous_token_digest = NULL,
+    previous_token_prefix = NULL,
+    previous_token_last_used_at = NULL,
+    previous_token_valid_until = NULL
 WHERE principal_id = sqlc.arg(principal_id)
   AND revoked_at IS NULL;
 

@@ -27,11 +27,11 @@ global role, and disabled state. OIDC identities use `(issuer, subject)`; email
 and profile names never link identities. Credentials authenticate a Principal
 and may narrow its permissions, but they do not own grants.
 
-Disabling a Principal immediately prevents all of its sessions and API keys from
-authenticating. Enabling it restores credentials that remain unexpired and
-unrevoked. Separate operations permanently revoke all API keys or remove all
-local sessions. These emergency controls preserve credential metadata and do
-not imply a general administrative audit log.
+Disabling a Principal preserves its record and immediately prevents all of its
+sessions and API keys from authenticating. Enabling it restores credentials
+that remain unexpired and unrevoked. Separate operations permanently revoke all
+API keys or remove all local sessions. Revoked keys retain their metadata and
+can be included explicitly in key lists.
 
 ## OIDC and sessions
 
@@ -63,16 +63,31 @@ Bearer requests do not use the browser CSRF header.
 
 ## API keys and permissions
 
-API keys contain 32 random bytes, are displayed once, and are stored only as a
-SHA-256 digest with display prefix, scopes, expiry, last use, and revocation.
-Users create their own keys through a local session. Administrators create
-service accounts and their keys through authenticated product operations. There
-is no bootstrap API key or anonymous product bypass.
+An API key is a named record with a stable ID, owner, and scopes. Each token
+contains 32 random bytes and is displayed once. PostgreSQL stores its SHA-256
+digest and the current token's display prefix, expiry, and last use. Users
+create their own keys through a local session. Administrators create service
+accounts and their keys through authenticated product operations. There is no
+bootstrap API key or anonymous product bypass.
 
 Users can replace the scopes on their own active keys through a local session.
 Administrators can also edit active service-account keys through a local
 session. An active key is unexpired and unrevoked. Scope changes apply to
-subsequent requests using the existing token.
+subsequent requests using either valid token for that key.
+
+The same local sessions can rotate tokens and retire previous tokens. Planned
+rotation issues a replacement and allows the previous token to authenticate for
+up to 24 hours, capped by both token expiries. Users can retire the previous
+token as soon as clients have switched. A second planned rotation requires the
+previous token to have expired or been retired. Immediate rotation invalidates
+every existing token for that key while issuing the replacement. Rotation keeps
+the existing expiry unless the caller specifies a new one. Expired keys require
+a future expiry, and revoked keys cannot be rotated. Rotation and retirement
+require the observed current token prefix to reject stale requests. Each token
+has its own last-use timestamp. The API key detail page shows the current
+token and any retiring token, with their prefixes, expiry or retirement
+deadlines, and last use. Revoking a key invalidates all its tokens and
+preserves the key's metadata.
 
 | Operation | Minimum role | API-key scope |
 | --- | --- | --- |
@@ -96,9 +111,6 @@ role in addition to read scope.
 The Run and Promotion override permissions cover an applicable global or local
 lock or window on that one subject. Changing the policy for everyone requires
 the scope's Gate-management permission.
-
-Historical Principals and keys are disabled or revoked rather than deleted.
-API-key rotation is create, update clients, then revoke.
 
 ## MCP OAuth
 
