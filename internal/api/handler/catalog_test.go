@@ -150,7 +150,7 @@ func TestGetRepositoryCatalogReturnsActiveRevision(t *testing.T) {
 	if len(body.Targets) != 1 ||
 		body.Targets[0].Metadata.Name != "network" ||
 		body.Targets[0].Status.DesiredCommit.Sha != desiredCommitSHA ||
-		len(body.Targets[0].Spec.Actions["preview"].Command) != 2 ||
+		len(*body.Targets[0].Spec.Actions["preview"].Command) != 2 ||
 		body.Targets[0].Spec.Actions["preview"].Artifacts == nil {
 		t.Errorf("catalog targets = %#v", body.Targets)
 	}

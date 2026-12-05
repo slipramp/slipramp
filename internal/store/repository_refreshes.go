@@ -45,6 +45,15 @@ func (d *Database) RecordRepositoryRefresh(
 
 		return fmt.Errorf("lock repository for refresh: %w", err)
 	}
+	if result.CheckBase {
+		expected := ""
+		if result.BaseSHA != nil {
+			expected = *result.BaseSHA
+		}
+		if lockedRepository.BaseSha != expected {
+			return errors.New("repository baseline changed during refresh")
+		}
+	}
 	if result.Commit != nil &&
 		repository.CommitIndexingMode(lockedRepository.CommitIndexingMode) != repository.CommitIndexingDisabled {
 		commit := *result.Commit
@@ -72,6 +81,9 @@ func (d *Database) RecordRepositoryRefresh(
 	}
 
 	if result.Revision != nil {
+		if err := admitOrderedCommits(ctx, queries, identifier, result); err != nil {
+			return err
+		}
 		if err := recordCatalogRevision(
 			ctx,
 			queries,
@@ -86,7 +98,7 @@ func (d *Database) RecordRepositoryRefresh(
 			return err
 		}
 	}
-	if err := recordRepositoryRefreshAttempt(ctx, queries, identifier, result); err != nil {
+	if err := recordRepositoryRefreshAttempt(ctx, queries, identifier, result, 0); err != nil {
 		return err
 	}
 
@@ -105,18 +117,10 @@ func recordCatalogRevision(
 	result repository.RefreshResult,
 ) error {
 	revision := *result.Revision
-	revisionID, err := findCatalogRevisionID(ctx, queries, repositoryID, revision.CommitSHA)
+	revisionID, err := ensureCatalogRevision(ctx, queries, repositoryID, revision)
 	if err != nil {
 		return err
 	}
-
-	if !revisionID.Valid {
-		revisionID = pgtype.UUID{Bytes: revision.ID, Valid: true}
-		if err := createCatalogRevision(ctx, queries, repositoryID, revisionID, revision); err != nil {
-			return err
-		}
-	}
-
 	changedTargetIDs, err := updateTargetStates(ctx, queries, repositoryID, revisionID, result)
 	if err != nil {
 		return err
@@ -124,8 +128,8 @@ func recordCatalogRevision(
 	if err := coalesceSupersededGitWork(ctx, queries, changedTargetIDs, result.AttemptedAt); err != nil {
 		return err
 	}
-	if previousRevisionID.Valid && previousRevisionID.Bytes != revisionID.Bytes {
-		if err := createGitTriggerDeliveries(ctx, queries, repositoryID, revisionID, result); err != nil {
+	if !result.Rebaseline && previousRevisionID.Valid && previousRevisionID.Bytes != revisionID.Bytes {
+		if err := createGitTriggerDeliveries(ctx, queries, repositoryID, revisionID, result, catalog.DeliveryLatestWins); err != nil {
 			return err
 		}
 	}
@@ -133,7 +137,8 @@ func recordCatalogRevision(
 	err = queries.ActivateCatalogRevision(
 		ctx,
 		storedb.ActivateCatalogRevisionParams{
-			CommitSha: &result.Commit.SHA,
+			CommitSha:    &result.Commit.SHA,
+			PerCommitGit: revision.Catalog.HasPerCommitDelivery(),
 			AttemptedAt: pgtype.Timestamptz{
 				Time:  result.AttemptedAt,
 				Valid: true,
@@ -146,6 +151,53 @@ func recordCatalogRevision(
 		return fmt.Errorf("activate catalog revision: %w", err)
 	}
 
+	return nil
+}
+
+func ensureCatalogRevision(
+	ctx context.Context,
+	queries *storedb.Queries,
+	repositoryID pgtype.UUID,
+	revision catalog.Revision,
+) (pgtype.UUID, error) {
+	revisionID, err := findCatalogRevisionID(ctx, queries, repositoryID, revision.CommitSHA)
+	if err != nil {
+		return pgtype.UUID{}, err
+	}
+
+	if !revisionID.Valid {
+		revisionID = pgtype.UUID{Bytes: revision.ID, Valid: true}
+		if err := createCatalogRevision(ctx, queries, repositoryID, revisionID, revision); err != nil {
+			return pgtype.UUID{}, err
+		}
+	}
+
+	return revisionID, nil
+}
+
+func admitOrderedCommits(ctx context.Context, q *storedb.Queries, repo pgtype.UUID, result repository.RefreshResult) error {
+	for index, entry := range result.Ordered {
+		atCommit := repository.RefreshResult{
+			Commit: &entry.Commit, Revision: entry.Revision, ChangedPaths: entry.ChangedPaths,
+			AttemptedAt: result.AttemptedAt, Source: result.Source,
+		}
+		if entry.Revision == nil {
+			position := int64(index - len(result.Ordered))
+			atCommit.AttemptID = uuid.New()
+			atCommit.FailureReason = &entry.Diagnostic
+			if err := recordRepositoryRefreshAttempt(ctx, q, repo, atCommit, position); err != nil {
+				return err
+			}
+			continue
+		}
+		revisionID, err := ensureCatalogRevision(ctx, q, repo, *entry.Revision)
+		if err != nil {
+			return err
+		}
+		if err := createGitTriggerDeliveries(ctx, q, repo, revisionID, atCommit, catalog.DeliveryPerCommit); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -208,6 +260,18 @@ func updateTargetStates(
 		return nil, fmt.Errorf("archive missing targets: %w", err)
 	}
 
+	orderedHeads := make(map[string]string)
+	for _, entry := range result.Ordered {
+		if entry.Revision == nil {
+			continue
+		}
+		for _, target := range entry.Revision.Catalog.Targets {
+			if target.Spec.HasGitDelivery(catalog.DeliveryPerCommit) && catalog.TargetAffected(target, entry.ChangedPaths) {
+				orderedHeads[target.Metadata.Name] = entry.Commit.SHA
+			}
+		}
+	}
+
 	for _, target := range revision.Catalog.Targets {
 		name := target.Metadata.Name
 		state, found := existing[name]
@@ -216,9 +280,15 @@ func updateTargetStates(
 			targetID = databaseUUID(uuid.New())
 		}
 		desiredCommitSHA := revision.CommitSHA
-		if found && !state.ArchivedAt.Valid &&
-			!catalog.TargetAffected(target, result.ChangedPaths) {
-			desiredCommitSHA = state.DesiredCommitSha
+		if !result.Rebaseline {
+			netMatch := catalog.TargetAffected(target, result.ChangedPaths)
+			latestWinsMatch := netMatch && target.Spec.HasGitDelivery(catalog.DeliveryLatestWins)
+			switch {
+			case orderedHeads[name] != "" && target.Spec.HasGitDelivery(catalog.DeliveryPerCommit) && !latestWinsMatch:
+				desiredCommitSHA = orderedHeads[name]
+			case found && !state.ArchivedAt.Valid && !netMatch:
+				desiredCommitSHA = state.DesiredCommitSha
+			}
 		}
 		if !found || state.ArchivedAt.Valid || state.DesiredCommitSha != desiredCommitSHA {
 			changedTargetIDs = append(changedTargetIDs, targetID)
@@ -233,6 +303,7 @@ func updateTargetStates(
 				CatalogRevisionID: revisionID,
 				DesiredCommitSha:  desiredCommitSHA,
 				MaximumActiveRuns: target.Spec.EffectiveMaximumActiveRuns(),
+				StrictFifo:        target.Spec.Queue == catalog.QueueStrictFIFO,
 				UpdatedAt:         updatedAt,
 			},
 		)

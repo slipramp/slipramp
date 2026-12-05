@@ -142,6 +142,7 @@ func (d *Dispatcher) ProcessNext(ctx context.Context) (bool, error) {
 		Inputs:            map[string]uuid.UUID{},
 		CatalogRevisionID: &revisionID,
 		ReviewRequired:    delivery.ReviewRequired,
+		PerCommit:         delivery.PerCommit,
 		Source: run.Source{
 			Type: run.SourceTypeGit,
 			Git: &run.GitRunSource{

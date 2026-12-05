@@ -476,13 +476,13 @@ KargoPromotionReconciliationReport:
 CancelRunCommand:
   type: object
   required:
-    - id
+    - executionId
     - jobNamespace
   properties:
-    id:
+    executionId:
       type: string
       format: uuid
-      description: Stable Run identity used to derive the Kubernetes Job name.
+      description: Execution identity used to derive the Kubernetes Job name.
     jobNamespace:
       $ref: ./runs.yaml#/CatalogName
     jobUid:
@@ -493,7 +493,8 @@ CancelRunCommand:
 RunAssignment:
   type: object
   required:
-    - id
+    - executionId
+    - runId
     - catalogRevisionId
     - commitSha
     - parameters
@@ -504,10 +505,14 @@ RunAssignment:
     - placement
     - artifactAccess
   properties:
-    id:
+    executionId:
       type: string
       format: uuid
-      description: Stable Run identity used to derive Kubernetes object names.
+      description: Stable execution identity used for the Job, observations, logs, and Artifact access.
+    runId:
+      type: string
+      format: uuid
+      description: Public Run owning this execution.
     catalogRevisionId:
       type: string
       format: uuid
@@ -532,7 +537,7 @@ RunAssignment:
     placement:
       $ref: "#/RunAssignmentPlacement"
     artifactAccess:
-      $ref: "#/RunArtifactAccess"
+      $ref: "#/ExecutionArtifactAccess"
 
 RunAssignmentRepository:
   type: object
@@ -605,7 +610,14 @@ RunAssignmentAction:
     inputs:
       type: object
       additionalProperties:
-        $ref: ./catalog.yaml#/ArtifactInput
+        $ref: "#/ExecutionInput"
+
+ExecutionInput:
+  type: object
+  required: [mountPath]
+  properties:
+    mountPath:
+      type: string
 
 RunAssignmentRuntime:
   type: object
@@ -685,7 +697,7 @@ RunAssignmentCredential:
       type: string
       minLength: 1
 
-RunArtifactAccess:
+ExecutionArtifactAccess:
   type: object
   required:
     - token
@@ -693,4 +705,4 @@ RunArtifactAccess:
     token:
       type: string
       minLength: 1
-      description: Run-scoped bearer credential for declared outputs and inputs.
+      description: Execution-scoped bearer credential for declared outputs and inputs.

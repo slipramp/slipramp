@@ -60,7 +60,7 @@ func TestClusterPlacementRunCountsIntegration(t *testing.T) {
 		}
 	}
 	checkCounts(1)
-	observation := run.Observation{ID: first.ID, ClusterName: "colo", JobUID: new("job"), ObservedAt: second.CreatedAt}
+	observation := run.Observation{ExecutionID: first.ExecutionID, ClusterName: "colo", JobUID: new("job"), ObservedAt: second.CreatedAt}
 	for _, phase := range []run.Phase{run.PhasePreparing, run.PhaseRunning, run.PhaseFinished} {
 		observation.Phase = phase
 		observation.ObservedAt = observation.ObservedAt.Add(time.Minute)
@@ -156,7 +156,12 @@ func TestSchedulingSnapshotRanksUnrequestedRunsInFIFOOrder(t *testing.T) {
 	defer database.Close()
 
 	first, second := createCapacityTestRuns(t, ctx, database)
-	_, err := database.pool.Exec(ctx, "UPDATE runs SET created_at = $1 WHERE id = $2", first.CreatedAt, second.ID)
+	_, err := database.pool.Exec(ctx, `
+		WITH tied AS (
+			UPDATE runs SET created_at = $1 WHERE id = $2 RETURNING id, created_at
+		)
+		UPDATE run_executions SET created_at = tied.created_at FROM tied WHERE run_id = tied.id`,
+		first.CreatedAt, second.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

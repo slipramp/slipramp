@@ -20,8 +20,8 @@ type ArtifactService interface {
 	GetLogCursor(context.Context, uuid.UUID, string) (artifact.LogCursor, error)
 	FailLog(context.Context, artifact.FailLogRequest) error
 	SealLog(context.Context, artifact.SealLogRequest) error
-	RunToken(uuid.UUID) string
-	AuthenticateRunToken(uuid.UUID, string) bool
+	ExecutionToken(uuid.UUID) string
+	AuthenticateExecutionToken(uuid.UUID, string) bool
 	Upload(context.Context, artifact.UploadRequest) error
 	List(context.Context, uuid.UUID) ([]artifact.Record, error)
 	GetStorageUsage(context.Context) (artifact.StorageUsage, error)
@@ -31,17 +31,17 @@ type ArtifactService interface {
 	StreamLog(context.Context, uuid.UUID, int64) (artifact.LogStream, error)
 }
 
-func (h *Handler) AppendRunLogChunk(
+func (h *Handler) AppendExecutionLogChunk(
 	ctx context.Context,
-	request api.AppendRunLogChunkRequestObject,
-) (api.AppendRunLogChunkResponseObject, error) {
+	request api.AppendExecutionLogChunkRequestObject,
+) (api.AppendExecutionLogChunkResponseObject, error) {
 	principal, err := controllerPrincipal(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if request.Body == nil {
 		problem := NewProblem(http.StatusBadRequest, "A log chunk body is required.")
-		return api.AppendRunLogChunk400ApplicationProblemPlusJSONResponse(problem), nil
+		return api.AppendExecutionLogChunk400ApplicationProblemPlusJSONResponse(problem), nil
 	}
 
 	contents, err := io.ReadAll(io.LimitReader(request.Body, artifact.MaxLogChunkSizeBytes+1))
@@ -50,11 +50,11 @@ func (h *Handler) AppendRunLogChunk(
 	}
 	if len(contents) > artifact.MaxLogChunkSizeBytes {
 		problem := NewProblem(http.StatusRequestEntityTooLarge, "The log chunk exceeds the 256 KiB limit.")
-		return api.AppendRunLogChunk413ApplicationProblemPlusJSONResponse(problem), nil
+		return api.AppendExecutionLogChunk413ApplicationProblemPlusJSONResponse(problem), nil
 	}
 
 	err = h.artifacts.AppendLogChunk(ctx, artifact.AppendLogChunkRequest{
-		RunID:       request.RunID,
+		ExecutionID: request.ExecutionID,
 		ClusterName: principal.ClusterName,
 		OffsetBytes: request.Params.OffsetBytes,
 		Contents:    contents,
@@ -66,154 +66,154 @@ func (h *Handler) AppendRunLogChunk(
 		return nil, err
 	}
 
-	return api.AppendRunLogChunk204Response{}, nil
+	return api.AppendExecutionLogChunk204Response{}, nil
 }
 
-func appendLogError(err error) (api.AppendRunLogChunkResponseObject, error) {
+func appendLogError(err error) (api.AppendExecutionLogChunkResponseObject, error) {
 	switch {
 	case errors.Is(err, artifact.ErrInvalid):
 		problem := NewProblem(http.StatusBadRequest, err.Error())
-		return api.AppendRunLogChunk400ApplicationProblemPlusJSONResponse(problem), nil
+		return api.AppendExecutionLogChunk400ApplicationProblemPlusJSONResponse(problem), nil
 	case errors.Is(err, artifact.ErrChunkTooLarge):
 		problem := NewProblem(http.StatusRequestEntityTooLarge, "The log chunk exceeds the 256 KiB limit.")
-		return api.AppendRunLogChunk413ApplicationProblemPlusJSONResponse(problem), nil
+		return api.AppendExecutionLogChunk413ApplicationProblemPlusJSONResponse(problem), nil
 	case errors.Is(err, artifact.ErrNotFound):
 		problem := NewProblem(http.StatusNotFound, "The Run does not exist for this controller.")
-		return api.AppendRunLogChunk404ApplicationProblemPlusJSONResponse(problem), nil
+		return api.AppendExecutionLogChunk404ApplicationProblemPlusJSONResponse(problem), nil
 	case errors.Is(err, artifact.ErrChunkConflict), errors.Is(err, artifact.ErrLogClosed):
 		problem := NewProblem(http.StatusConflict, "The log chunk conflicts with the durable Run log.")
-		return api.AppendRunLogChunk409ApplicationProblemPlusJSONResponse(problem), nil
+		return api.AppendExecutionLogChunk409ApplicationProblemPlusJSONResponse(problem), nil
 	default:
 		return nil, err
 	}
 }
 
-func (h *Handler) GetRunLogCursor(
+func (h *Handler) GetExecutionLogCursor(
 	ctx context.Context,
-	request api.GetRunLogCursorRequestObject,
-) (api.GetRunLogCursorResponseObject, error) {
+	request api.GetExecutionLogCursorRequestObject,
+) (api.GetExecutionLogCursorResponseObject, error) {
 	principal, err := controllerPrincipal(ctx)
 	if err != nil {
 		return nil, err
 	}
-	cursor, err := h.artifacts.GetLogCursor(ctx, request.RunID, principal.ClusterName)
+	cursor, err := h.artifacts.GetLogCursor(ctx, request.ExecutionID, principal.ClusterName)
 	if errors.Is(err, artifact.ErrNotFound) {
 		problem := NewProblem(http.StatusNotFound, "The Run does not exist for this controller.")
-		return api.GetRunLogCursor404ApplicationProblemPlusJSONResponse(problem), nil
+		return api.GetExecutionLogCursor404ApplicationProblemPlusJSONResponse(problem), nil
 	}
 	if err != nil {
 		return nil, err
 	}
 
-	return api.GetRunLogCursor200JSONResponse{
+	return api.GetExecutionLogCursor200JSONResponse{
 		NextOffsetBytes: cursor.NextOffsetBytes,
 		State:           api.LogCursorState(cursor.State),
 		Sha256:          cursor.SHA256,
 	}, nil
 }
 
-func (h *Handler) SealRunLog(
+func (h *Handler) SealExecutionLog(
 	ctx context.Context,
-	request api.SealRunLogRequestObject,
-) (api.SealRunLogResponseObject, error) {
+	request api.SealExecutionLogRequestObject,
+) (api.SealExecutionLogResponseObject, error) {
 	principal, err := controllerPrincipal(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if request.Body == nil {
 		problem := NewProblem(http.StatusBadRequest, "A log seal is required.")
-		return api.SealRunLog400ApplicationProblemPlusJSONResponse(problem), nil
+		return api.SealExecutionLog400ApplicationProblemPlusJSONResponse(problem), nil
 	}
 
 	err = h.artifacts.SealLog(ctx, artifact.SealLogRequest{
-		RunID:       request.RunID,
+		ExecutionID: request.ExecutionID,
 		ClusterName: principal.ClusterName,
 		SizeBytes:   request.Body.SizeBytes,
 		SHA256:      request.Body.Sha256,
 	})
 	switch {
 	case err == nil:
-		return api.SealRunLog204Response{}, nil
+		return api.SealExecutionLog204Response{}, nil
 	case errors.Is(err, artifact.ErrInvalid):
 		problem := NewProblem(http.StatusBadRequest, err.Error())
-		return api.SealRunLog400ApplicationProblemPlusJSONResponse(problem), nil
+		return api.SealExecutionLog400ApplicationProblemPlusJSONResponse(problem), nil
 	case errors.Is(err, artifact.ErrNotFound):
 		problem := NewProblem(http.StatusNotFound, "The Run does not exist for this controller.")
-		return api.SealRunLog404ApplicationProblemPlusJSONResponse(problem), nil
+		return api.SealExecutionLog404ApplicationProblemPlusJSONResponse(problem), nil
 	case errors.Is(err, artifact.ErrSealConflict):
 		problem := NewProblem(http.StatusConflict, "The log seal conflicts with durable bytes.")
-		return api.SealRunLog409ApplicationProblemPlusJSONResponse(problem), nil
+		return api.SealExecutionLog409ApplicationProblemPlusJSONResponse(problem), nil
 	default:
 		return nil, err
 	}
 }
 
-func (h *Handler) FailRunLog(
+func (h *Handler) FailExecutionLog(
 	ctx context.Context,
-	request api.FailRunLogRequestObject,
-) (api.FailRunLogResponseObject, error) {
+	request api.FailExecutionLogRequestObject,
+) (api.FailExecutionLogResponseObject, error) {
 	principal, err := controllerPrincipal(ctx)
 	if err != nil {
 		return nil, err
 	}
 
 	err = h.artifacts.FailLog(ctx, artifact.FailLogRequest{
-		RunID:       request.RunID,
+		ExecutionID: request.ExecutionID,
 		ClusterName: principal.ClusterName,
 	})
 	switch {
 	case err == nil:
-		return api.FailRunLog204Response{}, nil
+		return api.FailExecutionLog204Response{}, nil
 	case errors.Is(err, artifact.ErrInvalid):
 		problem := NewProblem(http.StatusBadRequest, err.Error())
-		return api.FailRunLog400ApplicationProblemPlusJSONResponse(problem), nil
+		return api.FailExecutionLog400ApplicationProblemPlusJSONResponse(problem), nil
 	case errors.Is(err, artifact.ErrNotFound):
 		problem := NewProblem(http.StatusNotFound, "The Run does not exist for this controller.")
-		return api.FailRunLog404ApplicationProblemPlusJSONResponse(problem), nil
+		return api.FailExecutionLog404ApplicationProblemPlusJSONResponse(problem), nil
 	case errors.Is(err, artifact.ErrSealConflict):
 		problem := NewProblem(http.StatusConflict, "The Run log is already sealed.")
-		return api.FailRunLog409ApplicationProblemPlusJSONResponse(problem), nil
+		return api.FailExecutionLog409ApplicationProblemPlusJSONResponse(problem), nil
 	default:
 		return nil, err
 	}
 }
 
-func (h *Handler) UploadRunArtifact(
+func (h *Handler) UploadExecutionArtifact(
 	ctx context.Context,
-	request api.UploadRunArtifactRequestObject,
-) (api.UploadRunArtifactResponseObject, error) {
+	request api.UploadExecutionArtifactRequestObject,
+) (api.UploadExecutionArtifactResponseObject, error) {
 	execution, err := currentExecutionRequest(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if !h.artifacts.AuthenticateRunToken(request.RunID, execution.BearerToken) {
+	if !h.artifacts.AuthenticateExecutionToken(request.ExecutionID, execution.BearerToken) {
 		problem := NewProblem(http.StatusUnauthorized, "The Run artifact credential is invalid.")
-		return api.UploadRunArtifact401ApplicationProblemPlusJSONResponse(problem), nil
+		return api.UploadExecutionArtifact401ApplicationProblemPlusJSONResponse(problem), nil
 	}
 	if request.Body == nil || execution.ContentLength < 0 {
 		problem := NewProblem(http.StatusBadRequest, "A body with Content-Length is required.")
-		return api.UploadRunArtifact400ApplicationProblemPlusJSONResponse(problem), nil
+		return api.UploadExecutionArtifact400ApplicationProblemPlusJSONResponse(problem), nil
 	}
 
 	err = h.artifacts.Upload(ctx, artifact.UploadRequest{
-		RunID:     request.RunID,
-		Name:      string(request.ArtifactName),
-		Body:      request.Body,
-		SizeBytes: execution.ContentLength,
-		SHA256:    request.Params.XSliprampContentSHA256,
+		ExecutionID: request.ExecutionID,
+		Name:        string(request.ArtifactName),
+		Body:        request.Body,
+		SizeBytes:   execution.ContentLength,
+		SHA256:      request.Params.XSliprampContentSHA256,
 	})
 	switch {
 	case err == nil:
-		return api.UploadRunArtifact204Response{}, nil
+		return api.UploadExecutionArtifact204Response{}, nil
 	case errors.Is(err, artifact.ErrInvalid):
 		problem := NewProblem(http.StatusBadRequest, err.Error())
-		return api.UploadRunArtifact400ApplicationProblemPlusJSONResponse(problem), nil
+		return api.UploadExecutionArtifact400ApplicationProblemPlusJSONResponse(problem), nil
 	case errors.Is(err, artifact.ErrNotFound):
 		problem := NewProblem(http.StatusNotFound, "The Run or artifact declaration does not exist.")
-		return api.UploadRunArtifact404ApplicationProblemPlusJSONResponse(problem), nil
+		return api.UploadExecutionArtifact404ApplicationProblemPlusJSONResponse(problem), nil
 	case errors.Is(err, artifact.ErrChunkConflict):
 		problem := NewProblem(http.StatusConflict, "The artifact already contains different bytes.")
-		return api.UploadRunArtifact409ApplicationProblemPlusJSONResponse(problem), nil
+		return api.UploadExecutionArtifact409ApplicationProblemPlusJSONResponse(problem), nil
 	default:
 		return nil, err
 	}
@@ -317,33 +317,33 @@ func canDownloadSensitiveArtifact(ctx context.Context) bool {
 	return authentication.Authorizes(productidentity.PermissionSensitiveArtifactsRead)
 }
 
-func (h *Handler) DownloadRunInput(
+func (h *Handler) DownloadExecutionInput(
 	ctx context.Context,
-	request api.DownloadRunInputRequestObject,
-) (api.DownloadRunInputResponseObject, error) {
+	request api.DownloadExecutionInputRequestObject,
+) (api.DownloadExecutionInputResponseObject, error) {
 	execution, err := currentExecutionRequest(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if !h.artifacts.AuthenticateRunToken(request.RunID, execution.BearerToken) {
+	if !h.artifacts.AuthenticateExecutionToken(request.ExecutionID, execution.BearerToken) {
 		problem := NewProblem(http.StatusUnauthorized, "The Run artifact credential is invalid.")
-		return api.DownloadRunInput401ApplicationProblemPlusJSONResponse(problem), nil
+		return api.DownloadExecutionInput401ApplicationProblemPlusJSONResponse(problem), nil
 	}
 
-	content, err := h.artifacts.OpenInput(ctx, request.RunID, string(request.InputName))
+	content, err := h.artifacts.OpenInput(ctx, request.ExecutionID, string(request.InputName))
 	if errors.Is(err, artifact.ErrNotFound) || errors.Is(err, artifact.ErrNotSealed) {
 		problem := NewProblem(http.StatusNotFound, "The Run input does not exist.")
-		return api.DownloadRunInput404ApplicationProblemPlusJSONResponse(problem), nil
+		return api.DownloadExecutionInput404ApplicationProblemPlusJSONResponse(problem), nil
 	}
 	if err != nil {
 		return nil, err
 	}
 
 	digest := "sha-256=" + *content.Artifact.SHA256
-	return api.DownloadRunInput200ApplicationOctetStreamResponse{
+	return api.DownloadExecutionInput200ApplicationOctetStreamResponse{
 		Body:          content.Body,
 		ContentLength: content.Artifact.SizeBytes,
-		Headers:       api.DownloadRunInput200ResponseHeaders{Digest: &digest},
+		Headers:       api.DownloadExecutionInput200ResponseHeaders{Digest: &digest},
 	}, nil
 }
 

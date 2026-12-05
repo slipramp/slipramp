@@ -12,7 +12,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/slipramp/slipramp/internal/catalog"
 	"github.com/slipramp/slipramp/internal/kubevalidate"
+	"github.com/slipramp/slipramp/internal/run"
 	"github.com/slipramp/slipramp/internal/runreport"
 )
 
@@ -52,6 +54,7 @@ type RetentionState string
 type Artifact struct {
 	ID             uuid.UUID
 	RunID          uuid.UUID
+	ExecutionKind  run.ExecutionKind
 	Name           string
 	Kind           Kind
 	State          State
@@ -88,15 +91,24 @@ type StorageUsage struct {
 	RecordedBytes int64
 }
 
-type Declaration struct {
-	Description string
-	MediaType   string
-	Sensitive   bool
+type Execution struct {
+	RunID       uuid.UUID
+	Kind        run.ExecutionKind
+	ClusterName string
+}
+
+func (e Execution) LogName() string {
+	switch e.Kind {
+	case run.ExecutionPlan, run.ExecutionApply:
+		return string(e.Kind) + "-log"
+	default:
+		return logArtifactName
+	}
 }
 
 type RunContext struct {
-	ClusterName string
-	Artifacts   map[string]Declaration
+	Execution
+	Action catalog.EffectiveAction
 }
 
 func (a Artifact) Validate() error {

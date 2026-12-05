@@ -173,6 +173,12 @@
         "spec": {
           "type": "object",
           "properties": {
+            "queue": {
+              "type": "string",
+              "enum": [
+                "strict-fifo"
+              ]
+            },
             "path": {
               "type": "string"
             },
@@ -268,6 +274,101 @@
                     "items": {
                       "type": "string"
                     }
+                  },
+                  "phases": {
+                    "type": "object",
+                    "properties": {
+                      "plan": {
+                        "type": "object",
+                        "properties": {
+                          "command": {
+                            "type": [
+                              "null",
+                              "array"
+                            ],
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "artifacts": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "description": {
+                                  "type": "string"
+                                },
+                                "path": {
+                                  "type": "string"
+                                },
+                                "mediaType": {
+                                  "type": "string"
+                                },
+                                "sensitive": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "path"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "command"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "apply": {
+                        "type": "object",
+                        "properties": {
+                          "command": {
+                            "type": [
+                              "null",
+                              "array"
+                            ],
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "review": {
+                            "type": "string",
+                            "enum": [
+                              "required"
+                            ]
+                          },
+                          "inputs": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "fromPlan": {
+                                  "type": "string"
+                                },
+                                "mountPath": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "fromPlan",
+                                "mountPath"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "command"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "plan",
+                      "apply"
+                    ],
+                    "additionalProperties": false
                   },
                   "runtime": {
                     "type": "string"
@@ -430,6 +531,14 @@
                             "null",
                             "object"
                           ],
+                          "properties": {
+                            "delivery": {
+                              "type": "string",
+                              "enum": [
+                                "per-commit"
+                              ]
+                            }
+                          },
                           "additionalProperties": false
                         },
                         "schedule": {
@@ -512,17 +621,116 @@
                   }
                 },
                 "required": [
-                  "intent",
-                  "command"
+                  "intent"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "oneOf": [
+                  {
+                    "required": [
+                      "command"
+                    ],
+                    "not": {
+                      "required": [
+                        "phases"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "intent": {
+                        "enum": [
+                          "reconcile",
+                          "operation"
+                        ]
+                      },
+                      "triggers": {
+                        "items": {
+                          "properties": {
+                            "git": {
+                              "required": [
+                                "delivery"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "git"
+                          ],
+                          "not": {
+                            "required": [
+                              "review"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "phases"
+                    ],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "command"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "artifacts"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "inputs"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
               }
             }
           },
           "required": [
             "actions"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "if": {
+            "required": [
+              "queue"
+            ]
+          },
+          "then": {
+            "properties": {
+              "maximumActiveRuns": {
+                "enum": [
+                  1
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "actions": {
+                "additionalProperties": {
+                  "properties": {
+                    "triggers": {
+                      "items": {
+                        "properties": {
+                          "git": {
+                            "not": {
+                              "required": [
+                                "delivery"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       },
       "title": "Target",

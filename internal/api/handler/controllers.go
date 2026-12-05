@@ -217,10 +217,10 @@ func (h *Handler) PollForControllerCommand(
 	}
 }
 
-func (h *Handler) ReportRunObservation(
+func (h *Handler) ReportExecutionObservation(
 	ctx context.Context,
-	request api.ReportRunObservationRequestObject,
-) (api.ReportRunObservationResponseObject, error) {
+	request api.ReportExecutionObservationRequestObject,
+) (api.ReportExecutionObservationResponseObject, error) {
 	principal, err := controllerPrincipal(ctx)
 	if err != nil {
 		return nil, err
@@ -229,13 +229,13 @@ func (h *Handler) ReportRunObservation(
 	if request.Body == nil {
 		problem := NewProblem(http.StatusBadRequest, "A Run observation is required.")
 
-		return api.ReportRunObservation400ApplicationProblemPlusJSONResponse(problem), nil
+		return api.ReportExecutionObservation400ApplicationProblemPlusJSONResponse(problem), nil
 	}
 
 	err = h.runs.ReportObservation(
 		ctx,
 		run.Observation{
-			ID:          request.RunID,
+			ExecutionID: request.ExecutionID,
 			ClusterName: principal.ClusterName,
 			Phase:       run.Phase(request.Body.Phase),
 			Outcome:     runObservationOutcome(request.Body.Outcome),
@@ -251,15 +251,15 @@ func (h *Handler) ReportRunObservation(
 		case errors.Is(err, run.ErrInvalidRequest):
 			problem := NewProblem(http.StatusBadRequest, err.Error())
 
-			return api.ReportRunObservation400ApplicationProblemPlusJSONResponse(problem), nil
+			return api.ReportExecutionObservation400ApplicationProblemPlusJSONResponse(problem), nil
 		case errors.Is(err, run.ErrRunNotFound):
 			problem := NewProblem(http.StatusNotFound, "The Run is not assigned to this controller's cluster.")
 
-			return api.ReportRunObservation404ApplicationProblemPlusJSONResponse(problem), nil
+			return api.ReportExecutionObservation404ApplicationProblemPlusJSONResponse(problem), nil
 		case errors.Is(err, run.ErrObservationConflict):
 			problem := NewProblem(http.StatusConflict, "The observation conflicts with the Run or its Kubernetes Job.")
 
-			return api.ReportRunObservation409ApplicationProblemPlusJSONResponse(problem), nil
+			return api.ReportExecutionObservation409ApplicationProblemPlusJSONResponse(problem), nil
 		default:
 			return nil, err
 		}
@@ -268,7 +268,7 @@ func (h *Handler) ReportRunObservation(
 		return nil, err
 	}
 
-	return api.ReportRunObservation204Response{}, nil
+	return api.ReportExecutionObservation204Response{}, nil
 }
 
 func (h *Handler) ReportPlacementPreflight(
@@ -472,7 +472,7 @@ func cancelRunCommand(record run.Run) api.ControllerCommand {
 	return api.ControllerCommand{
 		Type: api.ControllerCommandTypeCancelRun,
 		Cancel: &api.CancelRunCommand{
-			ID:           record.ID,
+			ExecutionID:  record.ExecutionID,
 			JobNamespace: api.CatalogName(record.Snapshot.Placement.JobNamespace),
 			JobUID:       record.JobUID,
 		},
@@ -579,7 +579,7 @@ func (h *Handler) runAssignmentResponse(record run.Run) (api.RunAssignment, erro
 	if err != nil {
 		return api.RunAssignment{}, err
 	}
-	token := h.artifacts.RunToken(record.ID)
+	token := h.artifacts.ExecutionToken(record.ExecutionID)
 
 	podTemplate, err := podTemplateResponse(record.Snapshot.Placement.PodTemplate)
 	if err != nil {
@@ -601,7 +601,8 @@ func (h *Handler) runAssignmentResponse(record run.Run) (api.RunAssignment, erro
 	}
 
 	return api.RunAssignment{
-		ID:                record.ID,
+		ExecutionID:       record.ExecutionID,
+		RunID:             record.ID,
 		CatalogRevisionID: record.CatalogRevisionID,
 		CommitSha:         record.CommitSHA,
 		Parameters:        parameters,
@@ -610,7 +611,7 @@ func (h *Handler) runAssignmentResponse(record run.Run) (api.RunAssignment, erro
 			Name: api.CatalogName(record.Snapshot.Target.Metadata.Name),
 			Path: optionalString(record.Snapshot.Target.Spec.Path),
 		},
-		Action:  assignmentActionResponse(record.Snapshot.Action),
+		Action:  assignmentActionResponse(record),
 		Runtime: assignmentRuntimeResponse(record.Snapshot.Runtime),
 		Placement: assignmentPlacementResponse(
 			record.Snapshot.Placement,
@@ -618,7 +619,7 @@ func (h *Handler) runAssignmentResponse(record run.Run) (api.RunAssignment, erro
 			actionVolumes,
 			actionVolumeMounts,
 		),
-		ArtifactAccess: api.RunArtifactAccess{
+		ArtifactAccess: api.ExecutionArtifactAccess{
 			Token: token,
 		},
 	}, nil
@@ -639,7 +640,13 @@ func assignmentRepositoryResponse(repository run.RepositorySnapshot) api.RunAssi
 	}
 }
 
-func assignmentActionResponse(action catalog.EffectiveAction) api.RunAssignmentAction {
+func assignmentActionResponse(record run.Run) api.RunAssignmentAction {
+	action := record.Snapshot.Action
+	execution := record.ExecutionSpec()
+	inputs := make(map[string]api.ExecutionInput, len(execution.InputMounts))
+	for name, mountPath := range execution.InputMounts {
+		inputs[name] = api.ExecutionInput{MountPath: mountPath}
+	}
 	credentials := make(map[string]api.CatalogName, len(action.Credentials))
 	for name, credential := range action.Credentials {
 		credentials[name] = api.CatalogName(credential)
@@ -647,16 +654,16 @@ func assignmentActionResponse(action catalog.EffectiveAction) api.RunAssignmentA
 
 	return api.RunAssignmentAction{
 		Name:                 api.CatalogName(action.Name),
-		Intent:               api.ActionIntent(action.Intent),
-		Command:              append([]string(nil), action.Command...),
+		Intent:               api.ActionIntent(execution.Intent),
+		Command:              append([]string(nil), execution.Command...),
 		Runtime:              api.CatalogName(action.Runtime),
 		Placement:            api.CatalogName(action.Placement),
 		Credentials:          optionalMap(credentials),
 		Timeout:              optionalString(action.Timeout),
 		Resources:            catalogResourceRequirementsResponse(action.Resources),
 		ParameterDefinitions: catalogParametersResponse(action.Parameters),
-		Artifacts:            catalogArtifactsResponse(action.Artifacts),
-		Inputs:               catalogInputsResponse(action.Inputs),
+		Artifacts:            catalogArtifactsResponse(execution.Artifacts),
+		Inputs:               optionalMap(inputs),
 	}
 }
 

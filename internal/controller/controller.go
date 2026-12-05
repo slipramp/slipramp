@@ -46,7 +46,7 @@ type commandPoller interface {
 }
 
 type runObservationReporter interface {
-	ReportObservation(ctx context.Context, runID uuid.UUID, observation api.RunObservation) error
+	ReportObservation(ctx context.Context, executionID uuid.UUID, observation api.RunObservation) error
 }
 
 type kargoPromotionDispatchReporter interface {
@@ -107,7 +107,7 @@ type Controller struct {
 	heartbeatEvery                 time.Duration
 	now                            func() time.Time
 	runMutex                       sync.Mutex
-	activeRuns                     map[uuid.UUID]*runWorker
+	executionWorkers               map[uuid.UUID]*runWorker
 	runWorkers                     sync.WaitGroup
 	runSlots                       chan struct{}
 	stageObservers                 []*kargoStageObserver
@@ -185,7 +185,7 @@ func New(
 		observeEvery:     jobObservationPeriod,
 		heartbeatEvery:   observationHeartbeatPeriod,
 		now:              time.Now,
-		activeRuns:       make(map[uuid.UUID]*runWorker),
+		executionWorkers: make(map[uuid.UUID]*runWorker),
 		activePreflights: make(map[uuid.UUID]struct{}),
 		preflightSlots:   make(chan struct{}, 1),
 		runSlots:         make(chan struct{}, cfg.MaximumActiveRuns),

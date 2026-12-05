@@ -49,6 +49,7 @@ const (
 	ReviewDecisionApproved ReviewDecision = "approved"
 	ReviewDecisionRejected ReviewDecision = "rejected"
 
+	ReasonPlanArtifactMissing   = "PlanArtifactMissing"
 	ReasonCancelRequested       = "CancelRequested"
 	ReasonSupersededByGitChange = "SupersededByGitChange"
 	ReasonReviewRejected        = "ReviewRejected"
@@ -139,8 +140,8 @@ type CreateRequest struct {
 	// CatalogRevisionID pins internal automated requests to an immutable
 	// accepted catalog revision. HTTP-created Runs leave it unset.
 	CatalogRevisionID *uuid.UUID
-	// ReviewRequired is an internal Git-delivery snapshot. Product Run creation
-	// requests never set it.
+	// PerCommit and ReviewRequired are frozen by Git delivery at admission.
+	PerCommit      bool
 	ReviewRequired bool
 	Source         Source
 	IdempotencyKey *string
@@ -190,7 +191,7 @@ type RunList struct {
 }
 
 type Observation struct {
-	ID          uuid.UUID
+	ExecutionID uuid.UUID
 	ClusterName string
 	Phase       Phase
 	Outcome     *Outcome
@@ -214,6 +215,8 @@ func (i ExecutionImages) Present() bool {
 
 type Run struct {
 	ID                       uuid.UUID
+	ExecutionID              uuid.UUID
+	ExecutionKind            ExecutionKind
 	Phase                    Phase
 	Outcome                  *Outcome
 	TargetID                 uuid.UUID
@@ -251,16 +254,19 @@ type Run struct {
 }
 
 type Scheduling struct {
-	State            SchedulingState
-	BlockingRunID    *uuid.UUID
-	QueueAge         time.Duration
-	EligiblePosition *int32
-	SnapshotAt       time.Time
+	State              SchedulingState
+	BlockingDeliveryID *uuid.UUID
+	BlockingRunID      *uuid.UUID
+	QueueAge           time.Duration
+	EligiblePosition   *int32
+	SnapshotAt         time.Time
 }
 
 type SchedulingSnapshot struct {
+	WaitingForHead      bool
 	RunID               uuid.UUID
 	GatesReady          bool
+	BlockingDeliveryID  *uuid.UUID
 	BlockingRunID       *uuid.UUID
 	ClusterActiveRuns   int64
 	PlacementActiveRuns int64

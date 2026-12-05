@@ -64,6 +64,7 @@ INSERT INTO repository_refresh_attempts (
     source,
     outcome,
     started_at,
+    range_position,
     duration_milliseconds,
     commit_sha,
     diagnostic
@@ -75,19 +76,20 @@ SELECT
     $4::text,
     $5::timestamptz,
     $6::bigint,
-    $7::text,
-    $8::text
+    $7::bigint,
+    $8::text,
+    $9::text
 WHERE NOT EXISTS (
     SELECT 1
     FROM (
         SELECT outcome, commit_sha, diagnostic
         FROM repository_refresh_attempts
         WHERE repository_id = $2
-        ORDER BY started_at DESC, id DESC
+        ORDER BY started_at DESC, range_position DESC, id DESC
         LIMIT 1
     ) AS latest
     WHERE (latest.outcome, latest.commit_sha, latest.diagnostic) IS NOT DISTINCT FROM (
-        $4::text, $7::text, $8::text
+        $4::text, $8::text, $9::text
     )
 )
 `
@@ -98,6 +100,7 @@ type CreateChangedRepositoryRefreshAttemptParams struct {
 	Source               string
 	Outcome              string
 	StartedAt            pgtype.Timestamptz
+	RangePosition        int64
 	DurationMilliseconds int64
 	CommitSha            *string
 	Diagnostic           *string
@@ -110,6 +113,7 @@ func (q *Queries) CreateChangedRepositoryRefreshAttempt(ctx context.Context, arg
 		arg.Source,
 		arg.Outcome,
 		arg.StartedAt,
+		arg.RangePosition,
 		arg.DurationMilliseconds,
 		arg.CommitSha,
 		arg.Diagnostic,
@@ -227,6 +231,7 @@ const getActiveRepository = `-- name: GetActiveRepository :one
 SELECT
     repositories.id,
     repositories.name,
+    repositories.per_commit_git,
     repositories.clone_url,
     repositories.branch,
     repositories.commit_indexing_mode,
@@ -260,6 +265,7 @@ WHERE repositories.id = $1
 type GetActiveRepositoryRow struct {
 	ID                           pgtype.UUID
 	Name                         string
+	PerCommitGit                 bool
 	CloneUrl                     string
 	Branch                       string
 	CommitIndexingMode           string
@@ -289,6 +295,7 @@ func (q *Queries) GetActiveRepository(ctx context.Context, id pgtype.UUID) (GetA
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
+		&i.PerCommitGit,
 		&i.CloneUrl,
 		&i.Branch,
 		&i.CommitIndexingMode,
@@ -318,6 +325,7 @@ const listRepositories = `-- name: ListRepositories :many
 SELECT
     repositories.id,
     repositories.name,
+    repositories.per_commit_git,
     repositories.clone_url,
     repositories.branch,
     repositories.commit_indexing_mode,
@@ -351,6 +359,7 @@ ORDER BY repositories.name
 type ListRepositoriesRow struct {
 	ID                           pgtype.UUID
 	Name                         string
+	PerCommitGit                 bool
 	CloneUrl                     string
 	Branch                       string
 	CommitIndexingMode           string
@@ -386,6 +395,7 @@ func (q *Queries) ListRepositories(ctx context.Context) ([]ListRepositoriesRow, 
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.PerCommitGit,
 			&i.CloneUrl,
 			&i.Branch,
 			&i.CommitIndexingMode,
@@ -430,7 +440,7 @@ SELECT
     diagnostic
 FROM repository_refresh_attempts
 WHERE repository_id = $1
-ORDER BY started_at DESC, id DESC
+ORDER BY started_at DESC, range_position DESC, id DESC
 LIMIT $3
 OFFSET $2
 `
@@ -441,15 +451,26 @@ type ListRepositoryRefreshAttemptsParams struct {
 	ResultLimit  int32
 }
 
-func (q *Queries) ListRepositoryRefreshAttempts(ctx context.Context, arg ListRepositoryRefreshAttemptsParams) ([]RepositoryRefreshAttempt, error) {
+type ListRepositoryRefreshAttemptsRow struct {
+	ID                   pgtype.UUID
+	RepositoryID         pgtype.UUID
+	Source               string
+	Outcome              string
+	StartedAt            pgtype.Timestamptz
+	DurationMilliseconds int64
+	CommitSha            *string
+	Diagnostic           *string
+}
+
+func (q *Queries) ListRepositoryRefreshAttempts(ctx context.Context, arg ListRepositoryRefreshAttemptsParams) ([]ListRepositoryRefreshAttemptsRow, error) {
 	rows, err := q.db.Query(ctx, listRepositoryRefreshAttempts, arg.RepositoryID, arg.ResultOffset, arg.ResultLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []RepositoryRefreshAttempt
+	var items []ListRepositoryRefreshAttemptsRow
 	for rows.Next() {
-		var i RepositoryRefreshAttempt
+		var i ListRepositoryRefreshAttemptsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.RepositoryID,
@@ -477,7 +498,7 @@ WHERE attempt.repository_id = $1
       SELECT retained.id
       FROM repository_refresh_attempts AS retained
       WHERE retained.repository_id = $1
-      ORDER BY retained.started_at DESC, retained.id DESC
+      ORDER BY retained.started_at DESC, retained.range_position DESC, retained.id DESC
       OFFSET $2
   )
 `

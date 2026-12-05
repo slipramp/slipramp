@@ -659,6 +659,12 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: rebaselineAt
+          in: query
+          description: Explicitly accept this exact branch head as a new baseline and skip admission for the intervening range.
+          schema:
+            type: string
+            pattern: ^(?:[0-9a-f]{40}|[0-9a-f]{64})$
       responses:
         '200':
           description: Requested refresh completed.
@@ -2596,20 +2602,20 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-  /controller/v1/runs/{runId}/observations:
+  /controller/v1/executions/{executionId}/observations:
     post:
-      operationId: reportRunObservation
+      operationId: reportExecutionObservation
       summary: Report a Run observation
-      description: Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the Run's execution cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
+      description: Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the execution's Cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
       security:
         - ControllerBearer: []
       tags:
         - Controllers
       parameters:
-        - name: runId
+        - name: executionId
           in: path
           required: true
-          description: Run observed by this controller.
+          description: Execution ID from the Controller assignment.
           schema:
             type: string
             format: uuid
@@ -2723,20 +2729,20 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-  /controller/v1/runs/{runId}/log-chunks:
+  /controller/v1/executions/{executionId}/log-chunks:
     post:
-      operationId: appendRunLogChunk
+      operationId: appendExecutionLogChunk
       summary: Append a Run log chunk
-      description: Durably stores a log chunk for a Run managed by the authenticated controller. Repeating the same bytes at the same offset is idempotent.
+      description: Durably stores a log chunk for an execution managed by the authenticated controller. Repeating the same bytes at the same offset is idempotent.
       security:
         - ControllerBearer: []
       tags:
         - Controllers
       parameters:
-        - name: runId
+        - name: executionId
           in: path
           required: true
-          description: Run whose action output produced this chunk.
+          description: Execution ID of the Job that produced this chunk.
           schema:
             type: string
             format: uuid
@@ -2802,16 +2808,16 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-  /controller/v1/runs/{runId}/log:
+  /controller/v1/executions/{executionId}/log:
     get:
-      operationId: getRunLogCursor
-      summary: Get the durable Run log cursor
+      operationId: getExecutionLogCursor
+      summary: Get the durable execution log cursor
       security:
         - ControllerBearer: []
       tags:
         - Controllers
       parameters:
-        - name: runId
+        - name: executionId
           in: path
           required: true
           schema:
@@ -2849,14 +2855,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
     post:
-      operationId: sealRunLog
-      summary: Seal the durable Run log
+      operationId: sealExecutionLog
+      summary: Seal the durable execution log
       security:
         - ControllerBearer: []
       tags:
         - Controllers
       parameters:
-        - name: runId
+        - name: executionId
           in: path
           required: true
           schema:
@@ -2909,17 +2915,17 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-  /controller/v1/runs/{runId}/log/failure:
+  /controller/v1/executions/{executionId}/log/failure:
     post:
-      operationId: failRunLog
-      summary: Mark the durable Run log as failed
-      description: Closes an incomplete log for a Run managed by the authenticated controller when its Kubernetes source has disappeared. Durable chunks remain available for partial viewing. Repeating the failure is idempotent.
+      operationId: failExecutionLog
+      summary: Mark the durable execution log as failed
+      description: Closes an incomplete log for an execution managed by the authenticated controller when its Kubernetes source has disappeared. Durable chunks remain available for partial viewing. Repeating the failure is idempotent.
       security:
         - ControllerBearer: []
       tags:
         - Controllers
       parameters:
-        - name: runId
+        - name: executionId
           in: path
           required: true
           schema:
@@ -2964,16 +2970,16 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-  /execution/v1/runs/{runId}/artifacts/{artifactName}:
+  /execution/v1/executions/{executionId}/artifacts/{artifactName}:
     put:
-      operationId: uploadRunArtifact
+      operationId: uploadExecutionArtifact
       summary: Upload one declared artifact from the Run harness
       security:
-        - RunArtifactBearer: []
+        - ExecutionArtifactBearer: []
       tags:
         - Artifacts
       parameters:
-        - name: runId
+        - name: executionId
           in: path
           required: true
           schema:
@@ -3007,7 +3013,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '401':
-          description: The run-scoped credential is invalid.
+          description: The execution-scoped credential is invalid.
           content:
             application/problem+json:
               schema:
@@ -3036,16 +3042,16 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-  /execution/v1/runs/{runId}/inputs/{inputName}:
+  /execution/v1/executions/{executionId}/inputs/{inputName}:
     get:
-      operationId: downloadRunInput
+      operationId: downloadExecutionInput
       summary: Download one explicitly bound input for the Run harness
       security:
-        - RunArtifactBearer: []
+        - ExecutionArtifactBearer: []
       tags:
         - Artifacts
       parameters:
-        - name: runId
+        - name: executionId
           in: path
           required: true
           schema:
@@ -3069,7 +3075,7 @@ paths:
                 type: string
                 format: binary
         '401':
-          description: The run-scoped credential is invalid.
+          description: The execution-scoped credential is invalid.
           content:
             application/problem+json:
               schema:
@@ -3634,7 +3640,7 @@ paths:
     post:
       operationId: decideRunReview
       summary: Decide a Run review
-      description: Approves or rejects a queued Git-triggered Run awaiting review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
+      description: Approves or rejects a queued Run awaiting trigger or apply review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
       security:
         - ProductSession: []
         - ProductBearer: []
@@ -6011,7 +6017,7 @@ components:
     ControllerEnrollmentBearer:
       type: http
       scheme: bearer
-    RunArtifactBearer:
+    ExecutionArtifactBearer:
       type: http
       scheme: bearer
   schemas:
@@ -7514,7 +7520,8 @@ components:
     RunAssignment:
       type: object
       required:
-        - id
+        - executionId
+        - runId
         - catalogRevisionId
         - commitSha
         - parameters
@@ -7525,10 +7532,14 @@ components:
         - placement
         - artifactAccess
       properties:
-        id:
+        executionId:
           type: string
           format: uuid
-          description: Stable Run identity used to derive Kubernetes object names.
+          description: Stable execution identity used for the Job, observations, logs, and Artifact access.
+        runId:
+          type: string
+          format: uuid
+          description: Public Run owning this execution.
         catalogRevisionId:
           type: string
           format: uuid
@@ -7553,17 +7564,17 @@ components:
         placement:
           $ref: '#/components/schemas/RunAssignmentPlacement'
         artifactAccess:
-          $ref: '#/components/schemas/RunArtifactAccess'
+          $ref: '#/components/schemas/ExecutionArtifactAccess'
     CancelRunCommand:
       type: object
       required:
-        - id
+        - executionId
         - jobNamespace
       properties:
-        id:
+        executionId:
           type: string
           format: uuid
-          description: Stable Run identity used to derive the Kubernetes Job name.
+          description: Execution identity used to derive the Kubernetes Job name.
         jobNamespace:
           $ref: '#/components/schemas/CatalogName'
         jobUid:
@@ -7737,6 +7748,7 @@ components:
       type: object
       required:
         - id
+        - executionKind
         - phase
         - targetId
         - repositoryId
@@ -7756,6 +7768,17 @@ components:
         - cancellation
         - createdAt
       properties:
+        executionKind:
+          type: string
+          enum:
+            - command
+            - plan
+            - apply
+          x-enum-varnames:
+            - RunExecutionKindCommand
+            - RunExecutionKindPlan
+            - RunExecutionKindApply
+          description: Kind of Job currently queued, active, or finished for this Run.
         id:
           type: string
           format: uuid
@@ -7780,6 +7803,11 @@ components:
             - RunSchedulingStateClusterCapacity
             - RunSchedulingStateEligible
           description: Current reason a queued Run has not been assigned. Present only while phase is queued and derived from a point-in-time scheduling snapshot. For awaiting-gates, the first blocking, unavailable, or unevaluated requirement without a matching override is the primary Gate blocker.
+        blockingDeliveryId:
+          type: string
+          format: uuid
+          x-go-name: BlockingDeliveryID
+          description: Earlier undispatched Git delivery holding this Target queue.
         blockingRunId:
           type: string
           format: uuid
@@ -9914,6 +9942,73 @@ components:
         - reconcile
         - operation
       description: Declared purpose of the Action, frozen when a Run is created.
+    ArtifactDeclaration:
+      type: object
+      required:
+        - path
+      properties:
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        path:
+          type: string
+          minLength: 1
+        mediaType:
+          type: string
+          minLength: 1
+        sensitive:
+          type: boolean
+    PlanPhase:
+      type: object
+      required:
+        - command
+      properties:
+        command:
+          type: array
+          minItems: 1
+          items:
+            type: string
+        artifacts:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ArtifactDeclaration'
+    ApplyInput:
+      type: object
+      required:
+        - fromPlan
+        - mountPath
+      properties:
+        fromPlan:
+          type: string
+        mountPath:
+          type: string
+    ApplyPhase:
+      type: object
+      required:
+        - command
+      properties:
+        command:
+          type: array
+          minItems: 1
+          items:
+            type: string
+        review:
+          type: string
+        inputs:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ApplyInput'
+    ActionPhases:
+      type: object
+      required:
+        - plan
+        - apply
+      properties:
+        plan:
+          $ref: '#/components/schemas/PlanPhase'
+        apply:
+          $ref: '#/components/schemas/ApplyPhase'
     ParameterArgument:
       type: object
       properties:
@@ -9957,23 +10052,6 @@ components:
           minLength: 1
         argument:
           $ref: '#/components/schemas/ParameterArgument'
-    ArtifactDeclaration:
-      type: object
-      required:
-        - path
-      properties:
-        description:
-          type: string
-          minLength: 1
-          maxLength: 2000
-        path:
-          type: string
-          minLength: 1
-        mediaType:
-          type: string
-          minLength: 1
-        sensitive:
-          type: boolean
     ArtifactInputSource:
       type: object
       required:
@@ -10002,7 +10080,13 @@ components:
     GitTrigger:
       type: object
       additionalProperties: false
-      description: Runs the action when a newly accepted repository head changes a path matching the containing target's watch patterns.
+      properties:
+        delivery:
+          type: string
+          enum:
+            - per-commit
+          description: Admit every matching first-parent commit on a strict-fifo Target.
+      description: Starts the Action for changes matching the Target watch patterns. By default the trigger delivers once per accepted head.
     ScheduleTrigger:
       type: object
       additionalProperties: false
@@ -10054,7 +10138,6 @@ components:
       type: object
       required:
         - intent
-        - command
       properties:
         title:
           type: string
@@ -10078,6 +10161,8 @@ components:
           minItems: 1
           items:
             type: string
+        phases:
+          $ref: '#/components/schemas/ActionPhases'
         runtime:
           type: string
           minLength: 1
@@ -10119,6 +10204,11 @@ components:
       required:
         - actions
       properties:
+        queue:
+          type: string
+          enum:
+            - strict-fifo
+          description: Admit all Target work in FIFO order through completion. Requires a maximum of one active Run.
         path:
           type: string
           minLength: 1
@@ -10371,6 +10461,9 @@ components:
           $ref: '#/components/schemas/ExplainedStringList'
         argv:
           $ref: '#/components/schemas/ExplainedStringList'
+        apply:
+          description: Apply process with resolved command arguments and same-Run plan Artifact inputs. When present, command and argv above describe the plan.
+          $ref: '#/components/schemas/ApplyPhase'
         environment:
           type: object
           additionalProperties:
@@ -11200,6 +11293,13 @@ components:
         path:
           type: string
           minLength: 1
+    ExecutionInput:
+      type: object
+      required:
+        - mountPath
+      properties:
+        mountPath:
+          type: string
     RunAssignmentAction:
       type: object
       required:
@@ -11242,7 +11342,7 @@ components:
         inputs:
           type: object
           additionalProperties:
-            $ref: '#/components/schemas/ArtifactInput'
+            $ref: '#/components/schemas/ExecutionInput'
     RunAssignmentRuntime:
       type: object
       required:
@@ -11318,7 +11418,7 @@ components:
           items:
             type: object
             additionalProperties: true
-    RunArtifactAccess:
+    ExecutionArtifactAccess:
       type: object
       required:
         - token
@@ -11326,7 +11426,7 @@ components:
         token:
           type: string
           minLength: 1
-          description: Run-scoped bearer credential for declared outputs and inputs.
+          description: Execution-scoped bearer credential for declared outputs and inputs.
     KargoPromotionCreationCommand:
       type: object
       required:

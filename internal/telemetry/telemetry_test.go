@@ -344,7 +344,7 @@ func TestRuntimeInstrumentsHTTPClient(t *testing.T) {
 	request, err := http.NewRequestWithContext(
 		t.Context(),
 		http.MethodPost,
-		"http://slipramp.example.com:8443/controller/v1/runs/unbounded-run-id/observations",
+		"http://slipramp.example.com:8443/controller/v1/executions/unbounded-run-id/observations",
 		bytes.NewBufferString("hello"),
 	)
 	if err != nil {

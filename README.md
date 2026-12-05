@@ -12,9 +12,9 @@ commits across one or more Kubernetes Clusters.
   and Artifact contracts. Every accepted catalog revision is tied to an exact
   commit.
 - **Flexible, immutable Runs.** Operators can start Actions through the Web,
-  CLI, or API, while named Git triggers provide target-scoped latest-wins
-  automation and optional review. Safety policy and preview flows remain
-  opt-in rather than mandatory gates.
+  CLI, or API. Named Git triggers support latest-wins delivery or a strict
+  Target queue for every matching commit, including plan, review, and apply.
+  Operators choose when to require review or a preview.
 - **Multi-cluster execution.** One Controller per execution Cluster creates
   short-lived Kubernetes Jobs from Placement policy. Controllers connect
   outbound, so the Slipramp Server has no kubeconfig or direct Kubernetes API

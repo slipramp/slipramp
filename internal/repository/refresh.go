@@ -70,7 +70,19 @@ type RefreshAttemptPage struct {
 	Total int
 }
 
+// OrderedCommit retains a matching revision or a rejected intermediate catalog for refresh history.
+type OrderedCommit struct {
+	Commit       Commit
+	Revision     *catalog.Revision
+	ChangedPaths []string
+	Diagnostic   string
+}
+
 type RefreshResult struct {
+	Ordered       []OrderedCommit
+	CheckBase     bool
+	BaseSHA       *string
+	Rebaseline    bool
 	AttemptID     uuid.UUID
 	Source        RefreshSource
 	Commit        *Commit
@@ -207,23 +219,24 @@ func (r *Refresher) refreshAll(ctx context.Context) {
 			return
 		}
 
-		_, _ = r.refresh(ctx, item, RefreshSourcePeriodic)
+		_, _ = r.refresh(ctx, item, RefreshSourcePeriodic, nil)
 	}
 }
 
-func (r *Refresher) RefreshRepository(ctx context.Context, repositoryID RepositoryID) (RefreshAttempt, error) {
+func (r *Refresher) RefreshRepository(ctx context.Context, repositoryID RepositoryID, rebaselineAt *string) (RefreshAttempt, error) {
 	item, err := r.repositories.GetRepository(ctx, repositoryID)
 	if err != nil {
 		return RefreshAttempt{}, err
 	}
 
-	return r.refresh(ctx, item, RefreshSourceRequested)
+	return r.refresh(ctx, item, RefreshSourceRequested, rebaselineAt)
 }
 
 func (r *Refresher) refresh(
 	ctx context.Context,
 	item Repository,
 	source RefreshSource,
+	rebaselineAt *string,
 ) (RefreshAttempt, error) {
 	unlock, err := r.lockRepository(ctx, item.ID)
 	if err != nil {
@@ -242,8 +255,12 @@ func (r *Refresher) refresh(
 	startedAt := time.Now()
 	attemptedAt := r.now().UTC()
 	fetchContext, cancel := context.WithTimeout(ctx, r.fetchTimeout)
-	fetched, fetchErr := r.fetcher.Fetch(fetchContext, item)
-	cancel()
+	defer cancel()
+	fetchItem := item
+	if rebaselineAt != nil {
+		fetchItem.ActiveCatalogCommitSHA = nil
+	}
+	fetched, fetchErr := r.fetcher.Fetch(fetchContext, fetchItem)
 	if fetchErr == nil {
 		defer func() {
 			if err := fetched.Close(); err != nil {
@@ -261,6 +278,7 @@ func (r *Refresher) refresh(
 	}
 
 	result := RefreshResult{
+		CheckBase: true, BaseSHA: item.ActiveCatalogCommitSHA, Rebaseline: rebaselineAt != nil,
 		AttemptID:   r.newID(),
 		Source:      source,
 		AttemptedAt: attemptedAt,
@@ -296,7 +314,32 @@ func (r *Refresher) refresh(
 		}
 	} else {
 		failureReason := "Git fetch failed. Check repository access, branch, and refresh credentials."
+		if item.PerCommitGit && errors.Is(fetchErr, errPreviousCommitUnavailable) {
+			failureReason = "Cannot fetch the accepted commit. Restore access to it or explicitly rebaseline at the new head SHA."
+		}
 		result.FailureReason = &failureReason
+	}
+	if result.Revision != nil {
+		switch {
+		case rebaselineAt != nil:
+			if *rebaselineAt != fetched.Commit.SHA {
+				message := "Requested rebaseline SHA does not match the fetched branch head."
+				result.Revision = nil
+				result.FailureReason = &message
+			}
+		case item.ActiveCatalogCommitSHA != nil && *item.ActiveCatalogCommitSHA != fetched.Commit.SHA:
+			walkErr := r.collectOrderedCommits(fetchContext, item, fetched, &result)
+			if walkErr != nil {
+				result.Ordered = nil
+				result.Revision = nil
+				message := "Could not read the first-parent commit range. Retry repository refresh."
+				if errors.Is(walkErr, errDivergentRange) {
+					message = "The accepted commit is outside the new first-parent history. Restore branch ancestry or explicitly rebaseline at the new head SHA."
+				}
+				result.FailureReason = &message
+				r.logger.Warn("read ordered Git range", "repository", item.Name, "error", walkErr)
+			}
+		}
 	}
 	result.Duration = time.Since(startedAt)
 

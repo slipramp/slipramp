@@ -32,8 +32,8 @@ type ObservationTransitionState struct {
 }
 
 func (s *Service) ReportObservation(ctx context.Context, observation Observation) error {
-	if observation.ID == uuid.Nil {
-		return fmt.Errorf("%w: Run ID is required", ErrInvalidRequest)
+	if observation.ExecutionID == uuid.Nil {
+		return fmt.Errorf("%w: execution ID is required", ErrInvalidRequest)
 	}
 	if strings.TrimSpace(observation.ClusterName) == "" {
 		return fmt.Errorf("%w: cluster name is required", ErrInvalidRequest)

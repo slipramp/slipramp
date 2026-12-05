@@ -439,9 +439,20 @@ function ActionCard({
               ) : null}
             </Text>
           ) : null}
-          <Text c="dimmed" ff="monospace" lineClamp={1} size="sm">
-            {actionDefinition.command.join(" ")}
-          </Text>
+          {actionDefinition.phases ? (
+            <>
+              <Text c="dimmed" ff="monospace" size="sm">
+                Plan · {actionDefinition.phases.plan.command.join(" ")}
+              </Text>
+              <Text c="dimmed" ff="monospace" size="sm">
+                Apply · {actionDefinition.phases.apply.command.join(" ")}
+              </Text>
+            </>
+          ) : (
+            <Text c="dimmed" ff="monospace" lineClamp={1} size="sm">
+              {actionDefinition.command?.join(" ")}
+            </Text>
+          )}
         </Stack>
         {!archived ? (
           <Group className="target-action-buttons" gap="xs" wrap="nowrap">

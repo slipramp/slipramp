@@ -21,7 +21,7 @@ import (
 
 const (
 	ServerURLEnvironment      = "SLIPRAMP_SERVER_URL"
-	RunIDEnvironment          = "SLIPRAMP_RUN_ID"
+	ExecutionIDEnvironment    = "SLIPRAMP_EXECUTION_ID"
 	ArtifactTokenEnvironment  = "SLIPRAMP_ARTIFACT_TOKEN"
 	ArtifactsEnvironment      = "SLIPRAMP_ARTIFACTS"
 	ArtifactInputsEnvironment = "SLIPRAMP_ARTIFACT_INPUTS"
@@ -35,7 +35,7 @@ const (
 
 var internalEnvironmentNames = map[string]struct{}{
 	ServerURLEnvironment:        {},
-	RunIDEnvironment:            {},
+	ExecutionIDEnvironment:      {},
 	ArtifactTokenEnvironment:    {},
 	ArtifactsEnvironment:        {},
 	ArtifactInputsEnvironment:   {},
@@ -55,12 +55,12 @@ type InputDeclaration struct {
 }
 
 type ArtifactConfig struct {
-	ServerURL string
-	RunID     string
-	Token     string
-	Artifacts map[string]ArtifactDeclaration
-	Inputs    map[string]InputDeclaration
-	Client    *http.Client
+	ServerURL   string
+	ExecutionID string
+	Token       string
+	Artifacts   map[string]ArtifactDeclaration
+	Inputs      map[string]InputDeclaration
+	Client      *http.Client
 
 	uploadRetryPolicy artifactUploadRetryPolicy
 }
@@ -74,7 +74,7 @@ type artifactUploadRetryPolicy struct {
 func LoadArtifactConfig(lookup func(string) string) (ArtifactConfig, error) {
 	values := []string{
 		lookup(ServerURLEnvironment),
-		lookup(RunIDEnvironment),
+		lookup(ExecutionIDEnvironment),
 		lookup(ArtifactTokenEnvironment),
 		lookup(ArtifactsEnvironment),
 		lookup(ArtifactInputsEnvironment),
@@ -95,12 +95,12 @@ func LoadArtifactConfig(lookup func(string) string) (ArtifactConfig, error) {
 	}
 
 	config := ArtifactConfig{
-		ServerURL: strings.TrimRight(values[0], "/"),
-		RunID:     values[1],
-		Token:     values[2],
-		Artifacts: map[string]ArtifactDeclaration{},
-		Inputs:    map[string]InputDeclaration{},
-		Client:    &http.Client{Timeout: 2 * time.Minute},
+		ServerURL:   strings.TrimRight(values[0], "/"),
+		ExecutionID: values[1],
+		Token:       values[2],
+		Artifacts:   map[string]ArtifactDeclaration{},
+		Inputs:      map[string]InputDeclaration{},
+		Client:      &http.Client{Timeout: 2 * time.Minute},
 	}
 	if values[3] != "" && values[3] != "null" {
 		if err := json.Unmarshal([]byte(values[3]), &config.Artifacts); err != nil {
@@ -171,7 +171,7 @@ func (c ArtifactConfig) downloadInput(ctx context.Context, name string, destinat
 	request, err := http.NewRequestWithContext(
 		ctx,
 		http.MethodGet,
-		c.ServerURL+"/execution/v1/runs/"+url.PathEscape(c.RunID)+"/inputs/"+url.PathEscape(name),
+		c.ServerURL+"/execution/v1/executions/"+url.PathEscape(c.ExecutionID)+"/inputs/"+url.PathEscape(name),
 		nil,
 	)
 	if err != nil {
@@ -228,7 +228,7 @@ func (c ArtifactConfig) uploadArtifact(
 	if err != nil {
 		return err
 	}
-	endpoint := c.ServerURL + "/execution/v1/runs/" + url.PathEscape(c.RunID) +
+	endpoint := c.ServerURL + "/execution/v1/executions/" + url.PathEscape(c.ExecutionID) +
 		"/artifacts/" + url.PathEscape(name)
 
 	var lastErr error

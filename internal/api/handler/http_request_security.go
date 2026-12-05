@@ -21,22 +21,22 @@ const (
 )
 
 const (
-	appendRunLogChunkPattern = "POST /controller/v1/runs/{runId}/logs"
-	uploadRunArtifactPattern = "PUT /execution/v1/runs/{runId}/artifacts/{artifactName}"
+	appendExecutionLogChunkPattern = "POST /controller/v1/executions/{executionId}/log-chunks"
+	uploadExecutionArtifactPattern = "PUT /execution/v1/executions/{executionId}/artifacts/{artifactName}"
 )
 
 type requestAuthenticationErrorHandler func(http.ResponseWriter, *http.Request, error)
 
 func limitRequestBodies(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if !requestHasBody(request) || request.Pattern == uploadRunArtifactPattern {
+		if !requestHasBody(request) || request.Pattern == uploadExecutionArtifactPattern {
 			next.ServeHTTP(writer, request)
 			return
 		}
 
 		limit := int64(authenticatedRequestBodyLimit)
 		switch {
-		case request.Pattern == appendRunLogChunkPattern:
+		case request.Pattern == appendExecutionLogChunkPattern:
 			limit = artifact.MaxLogChunkSizeBytes + 1
 		case isPublicRequestPath(request.URL.Path):
 			limit = publicRequestBodyLimit
@@ -119,7 +119,7 @@ func authenticateBeforeDecoding(
 				}
 
 				ctx = authenticatedContext
-				if request.Pattern == uploadRunArtifactPattern && request.ContentLength >= 0 {
+				if request.Pattern == uploadExecutionArtifactPattern && request.ContentLength >= 0 {
 					clearRequestReadDeadline(writer, request)
 				} else {
 					extendRequestReadDeadline(writer, request, authenticatedReadTimeout)
@@ -175,11 +175,11 @@ func establishExecutionAuthentication(
 		return ctx, false, nil
 	}
 
-	runID, err := uuid.Parse(request.PathValue("runId"))
+	executionID, err := uuid.Parse(request.PathValue("executionId"))
 	if err != nil {
 		return ctx, false, err
 	}
-	if artifacts == nil || !artifacts.AuthenticateRunToken(runID, token) {
+	if artifacts == nil || !artifacts.AuthenticateExecutionToken(executionID, token) {
 		writeExecutionUnauthorized(writer)
 		return ctx, false, nil
 	}

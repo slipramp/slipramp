@@ -21,10 +21,10 @@ func (d *Database) ApplyRunObservation(ctx context.Context, observation run.Obse
 	}()
 
 	queries := d.queries.WithTx(transaction)
-	current, err := queries.GetRunObservationStateForUpdate(
+	current, err := queries.GetExecutionObservationStateForUpdate(
 		ctx,
-		storedb.GetRunObservationStateForUpdateParams{
-			ID:          databaseUUID(observation.ID),
+		storedb.GetExecutionObservationStateForUpdateParams{
+			ExecutionID: databaseUUID(observation.ExecutionID),
 			ClusterName: observation.ClusterName,
 		},
 	)
@@ -50,13 +50,19 @@ func (d *Database) ApplyRunObservation(ctx context.Context, observation run.Obse
 			Harness:  current.HarnessImageID,
 		},
 	}
+	// An apply cancellation belongs to the later Job. A redelivered plan
+	// completion is validated against the already finished plan.
+	if current.Kind != current.CurrentExecutionKind {
+		state.CancellationRequestedAt = nil
+		state.CanceledByPresent = false
+	}
 	if err := run.ValidateObservationTransition(state, observation); err != nil {
 		return err
 	}
 
-	if err := queries.UpdateRunObservation(
+	if err := queries.UpdateExecutionObservation(
 		ctx,
-		storedb.UpdateRunObservationParams{
+		storedb.UpdateExecutionObservationParams{
 			Phase:           string(observation.Phase),
 			Outcome:         outcomeString(observation.Outcome),
 			JobUid:          observation.JobUID,
@@ -67,19 +73,30 @@ func (d *Database) ApplyRunObservation(ctx context.Context, observation run.Obse
 			Reason:          observation.Reason,
 			Message:         observation.Message,
 			ExitCode:        observation.ExitCode,
-			ID:              databaseUUID(observation.ID),
+			ExecutionID:     current.ExecutionID,
 		},
 	); err != nil {
 		return fmt.Errorf("update Run observation: %w", err)
 	}
 
 	phaseChanged := state.Phase != observation.Phase
-	if current.ActionName == "sync" && phaseChanged && observation.Phase == run.PhaseFinished &&
-		observation.Outcome != nil && *observation.Outcome == run.OutcomeSucceeded {
+	isPlan := run.ExecutionKind(current.Kind) == run.ExecutionPlan
+	succeeded := observation.Outcome != nil && *observation.Outcome == run.OutcomeSucceeded
+	if isPlan && succeeded {
+		if phaseChanged {
+			if err := handOffPlan(ctx, queries, current, observation.ObservedAt); err != nil {
+				return fmt.Errorf("hand off plan: %w", err)
+			}
+		}
+	} else if err := queries.UpdateRunFromExecution(ctx, current.ExecutionID); err != nil {
+		return fmt.Errorf("update Run result from execution: %w", err)
+	}
+
+	if !isPlan && succeeded && phaseChanged && current.ActionName == "sync" {
 		updated, err := queries.RecordTargetSyncSuccess(
 			ctx,
 			storedb.RecordTargetSyncSuccessParams{
-				RunID:    databaseUUID(observation.ID),
+				RunID:    current.RunID,
 				TargetID: current.TargetID,
 			},
 		)

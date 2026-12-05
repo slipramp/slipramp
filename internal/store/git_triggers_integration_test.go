@@ -256,7 +256,7 @@ func TestGitTriggerLatestWinsBehindActiveRunIntegration(t *testing.T) {
 	if err := database.ApplyRunObservation(
 		ctx,
 		run.Observation{
-			ID: runB.ID, ClusterName: "colo", Phase: run.PhasePreparing,
+			ExecutionID: runB.ExecutionID, ClusterName: "colo", Phase: run.PhasePreparing,
 			JobUID: &jobUID, ObservedAt: baseTime.Add(4 * time.Minute),
 		},
 	); err != nil {
@@ -265,7 +265,7 @@ func TestGitTriggerLatestWinsBehindActiveRunIntegration(t *testing.T) {
 	if err := database.ApplyRunObservation(
 		ctx,
 		run.Observation{
-			ID: runB.ID, ClusterName: "colo", Phase: run.PhaseRunning,
+			ExecutionID: runB.ExecutionID, ClusterName: "colo", Phase: run.PhaseRunning,
 			JobUID: &jobUID, ObservedAt: baseTime.Add(5 * time.Minute),
 		},
 	); err != nil {
@@ -339,7 +339,7 @@ func TestGitTriggerLatestWinsBehindActiveRunIntegration(t *testing.T) {
 	if err := database.ApplyRunObservation(
 		ctx,
 		run.Observation{
-			ID: runB.ID, ClusterName: "colo", Phase: run.PhaseFinished,
+			ExecutionID: runB.ExecutionID, ClusterName: "colo", Phase: run.PhaseFinished,
 			Outcome: &succeeded, JobUID: &jobUID, Reason: &completedReason,
 			ObservedAt: baseTime.Add(9 * time.Minute),
 		},
@@ -595,21 +595,26 @@ func TestGitRefreshPreservesNonGitRunsAndFIFOIntegration(t *testing.T) {
 		t.Fatalf("create schedule Run: %v", err)
 	}
 	if _, err := database.pool.Exec(ctx, `
-		INSERT INTO runs (
-			id, phase, target_id, repository_id, catalog_revision_id, commit_sha,
-			target_name, action_name, parameters, placement_name, cluster_name,
-			source, idempotency_key, request_digest, snapshot, review_state, created_at
+		WITH created AS (
+			INSERT INTO runs (
+				id, phase, target_id, repository_id, catalog_revision_id, commit_sha,
+				target_name, action_name, parameters, placement_name, cluster_name,
+				source, idempotency_key, request_digest, snapshot, review_state, created_at
+			)
+			SELECT
+				$1, 'queued', target_id, repository_id, catalog_revision_id, commit_sha,
+				target_name, action_name, parameters, placement_name, cluster_name,
+				jsonb_build_object(
+					'type', 'promotion',
+					'promotion', jsonb_build_object('promotionId', $2::text)
+				),
+				$2::text, $3, snapshot, 'not-required', $4
+			FROM runs
+			WHERE id = $5
+			RETURNING id, phase, created_at
 		)
-		SELECT
-			$1, 'queued', target_id, repository_id, catalog_revision_id, commit_sha,
-			target_name, action_name, parameters, placement_name, cluster_name,
-			jsonb_build_object(
-				'type', 'promotion',
-				'promotion', jsonb_build_object('promotionId', $2::text)
-			),
-			$2::text, $3, snapshot, 'not-required', $4
-		FROM runs
-		WHERE id = $5`,
+		INSERT INTO run_executions (id, run_id, kind, phase, created_at)
+		SELECT id, id, 'command', phase, created_at FROM created`,
 		promotionRunID,
 		promotionID,
 		strings.Repeat("e", 64),
@@ -653,7 +658,7 @@ func TestGitRefreshPreservesNonGitRunsAndFIFOIntegration(t *testing.T) {
 	if err := database.ApplyRunObservation(
 		ctx,
 		run.Observation{
-			ID: manual.ID, ClusterName: "colo", Phase: run.PhaseFinished,
+			ExecutionID: claimedManual.ExecutionID, ClusterName: "colo", Phase: run.PhaseFinished,
 			Outcome: &succeeded, ObservedAt: baseTime.Add(6 * time.Minute),
 		},
 	); err != nil {

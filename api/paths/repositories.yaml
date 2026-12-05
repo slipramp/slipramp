@@ -427,6 +427,12 @@ repositoryRefreshAttempts:
         schema:
           type: string
           format: uuid
+      - name: rebaselineAt
+        in: query
+        description: Explicitly accept this exact branch head as a new baseline and skip admission for the intervening range.
+        schema:
+          type: string
+          pattern: "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
     responses:
       "200":
         description: Requested refresh completed.

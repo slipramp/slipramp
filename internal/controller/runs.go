@@ -22,8 +22,8 @@ type runJobs interface {
 
 func (c *Controller) handleAssignment(ctx context.Context, assignment api.RunAssignment) error {
 	handle := runjob.Handle{
-		RunID:     assignment.ID,
-		Namespace: string(assignment.Placement.JobNamespace),
+		ExecutionID: assignment.ExecutionID,
+		Namespace:   string(assignment.Placement.JobNamespace),
 	}
 	c.startRunWorker(ctx, handle, &assignment, nil)
 
@@ -34,21 +34,22 @@ func (c *Controller) materializeRun(ctx context.Context, assignment api.RunAssig
 	ensured, err := c.jobs.Ensure(ctx, assignment)
 	if err != nil {
 		if errors.Is(err, runjob.ErrRunJobIdentityMismatch) {
-			c.runWorkerError(assignment.ID, "stop materialization after Job identity mismatch", err)
+			c.runWorkerError(assignment.ExecutionID, "stop materialization after Job identity mismatch", err)
 
 			return runjob.Ensured{}, false
 		}
 		c.logger.Warn(
 			"materialize Run",
-			"run_id", assignment.ID,
+			"run_id", assignment.RunID,
+			"execution_id", assignment.ExecutionID,
 			"error", err,
 		)
 		if !runjob.IsPermanentMaterializationError(err) {
 			return runjob.Ensured{}, false
 		}
 
-		if sealErr := c.sealLog(ctx, assignment.ID, emptyLogSummary()); sealErr != nil {
-			c.runWorkerError(assignment.ID, "seal materialization failure log", sealErr)
+		if sealErr := c.sealLog(ctx, assignment.ExecutionID, emptyLogSummary()); sealErr != nil {
+			c.runWorkerError(assignment.ExecutionID, "seal materialization failure log", sealErr)
 
 			return runjob.Ensured{}, false
 		}
@@ -56,7 +57,7 @@ func (c *Controller) materializeRun(ctx context.Context, assignment api.RunAssig
 		reason := "MaterializationFailed"
 		message := err.Error()
 		outcome := api.RunObservationOutcomeFailed
-		c.reportTerminalObservation(ctx, assignment.ID, runjob.Observation{
+		c.reportTerminalObservation(ctx, assignment.ExecutionID, runjob.Observation{
 			Phase:   api.RunObservationPhaseFinished,
 			Outcome: &outcome,
 			Reason:  &reason,
@@ -68,7 +69,8 @@ func (c *Controller) materializeRun(ctx context.Context, assignment api.RunAssig
 
 	c.logger.Info(
 		"Run materialized",
-		"run_id", assignment.ID,
+		"run_id", assignment.RunID,
+		"execution_id", assignment.ExecutionID,
 		"job_created", ensured.Created,
 	)
 	return ensured, true
@@ -76,8 +78,8 @@ func (c *Controller) materializeRun(ctx context.Context, assignment api.RunAssig
 
 func (c *Controller) handleCancellation(ctx context.Context, command api.CancelRunCommand) error {
 	handle := runjob.Handle{
-		RunID:     command.ID,
-		Namespace: string(command.JobNamespace),
+		ExecutionID: command.ExecutionID,
+		Namespace:   string(command.JobNamespace),
 	}
 	if command.JobUID != nil {
 		handle.UID = *command.JobUID
@@ -95,7 +97,7 @@ func (c *Controller) startRunWorker(
 	initialCancellation *api.CancelRunCommand,
 ) *runWorker {
 	c.runMutex.Lock()
-	if observer := c.activeRuns[handle.RunID]; observer != nil {
+	if observer := c.executionWorkers[handle.ExecutionID]; observer != nil {
 		c.runMutex.Unlock()
 		if initialCancellation != nil {
 			select {
@@ -114,7 +116,7 @@ func (c *Controller) startRunWorker(
 	if initialCancellation != nil {
 		observer.cancellations <- *initialCancellation
 	}
-	c.activeRuns[handle.RunID] = observer
+	c.executionWorkers[handle.ExecutionID] = observer
 	c.runWorkers.Add(1)
 	c.runMutex.Unlock()
 
@@ -182,21 +184,21 @@ func (c *Controller) reapRunWorkers() {
 
 	// Keep completed workers through any in-flight poll response, so a stale
 	// assignment cannot recreate a Job after terminal reporting and deletion.
-	for runID, worker := range c.activeRuns {
+	for executionID, worker := range c.executionWorkers {
 		select {
 		case <-worker.done:
 			if !worker.blocked {
-				delete(c.activeRuns, runID)
+				delete(c.executionWorkers, executionID)
 			}
 		default:
 		}
 	}
 }
 
-func (c *Controller) runWorkerError(runID uuid.UUID, operation string, err error) {
+func (c *Controller) runWorkerError(executionID uuid.UUID, operation string, err error) {
 	if permanentRunError(err) {
 		c.runMutex.Lock()
-		if worker := c.activeRuns[runID]; worker != nil {
+		if worker := c.executionWorkers[executionID]; worker != nil {
 			worker.blocked = true
 		}
 		c.runMutex.Unlock()
@@ -204,7 +206,7 @@ func (c *Controller) runWorkerError(runID uuid.UUID, operation string, err error
 	if errors.Is(err, errControllerCredentialRejected) && c.stop != nil {
 		c.stop(err)
 	}
-	c.logger.Warn(operation, "run_id", runID, "error", err)
+	c.logger.Warn(operation, "execution_id", executionID, "error", err)
 }
 
 func permanentRunError(err error) bool {
@@ -221,7 +223,7 @@ func (c *Controller) requestJobCancellation(
 			return result, nil
 		}
 		if errors.Is(err, runjob.ErrRunJobIdentityMismatch) {
-			c.runWorkerError(command.ID, "stop cancellation after Job identity mismatch", err)
+			c.runWorkerError(command.ExecutionID, "stop cancellation after Job identity mismatch", err)
 
 			return runjob.CancellationResult{}, err
 		}
@@ -231,7 +233,7 @@ func (c *Controller) requestJobCancellation(
 
 		c.logger.Warn(
 			"request execution cancellation",
-			"run_id", command.ID,
+			"execution_id", command.ExecutionID,
 			"error", err,
 		)
 		if !waitForRetry(ctx, c.observeEvery) {
@@ -241,17 +243,17 @@ func (c *Controller) requestJobCancellation(
 }
 
 func (c *Controller) finishUnstartedCancellation(ctx context.Context, handle runjob.Handle) {
-	summary, err := c.closeMissingRunLog(ctx, handle.RunID)
+	summary, err := c.closeMissingRunLog(ctx, handle.ExecutionID)
 	if err != nil {
 		if ctx.Err() == nil {
-			c.runWorkerError(handle.RunID, "finish unstarted cancellation", err)
+			c.runWorkerError(handle.ExecutionID, "finish unstarted cancellation", err)
 		}
 
 		return
 	}
-	if err := c.sealLog(ctx, handle.RunID, summary); err != nil {
+	if err := c.sealLog(ctx, handle.ExecutionID, summary); err != nil {
 		if ctx.Err() == nil {
-			c.runWorkerError(handle.RunID, "seal canceled Run log", err)
+			c.runWorkerError(handle.ExecutionID, "seal canceled Run log", err)
 		}
 
 		return
@@ -263,7 +265,7 @@ func (c *Controller) finishUnstartedCancellation(ctx context.Context, handle run
 	if handle.UID != "" {
 		jobUID = new(handle.UID)
 	}
-	c.reportTerminalObservation(ctx, handle.RunID, runjob.Observation{
+	c.reportTerminalObservation(ctx, handle.ExecutionID, runjob.Observation{
 		Phase:   api.RunObservationPhaseFinished,
 		Outcome: &outcome,
 		JobUID:  jobUID,
@@ -286,7 +288,7 @@ func (c *Controller) finishObservedRun(
 			break
 		}
 		if permanentRunError(err) {
-			c.runWorkerError(handle.RunID, "stream terminal Run log", err)
+			c.runWorkerError(handle.ExecutionID, "stream terminal Run log", err)
 
 			return
 		}
@@ -296,7 +298,7 @@ func (c *Controller) finishObservedRun(
 
 		c.logger.Warn(
 			"finish terminal Run log",
-			"run_id", handle.RunID,
+			"execution_id", handle.ExecutionID,
 			"error", err,
 		)
 		logStream = nil
@@ -305,14 +307,14 @@ func (c *Controller) finishObservedRun(
 			return
 		}
 	}
-	if err := c.sealLog(ctx, handle.RunID, summary); err != nil {
+	if err := c.sealLog(ctx, handle.ExecutionID, summary); err != nil {
 		if ctx.Err() == nil {
-			c.runWorkerError(handle.RunID, "seal terminal Run log", err)
+			c.runWorkerError(handle.ExecutionID, "seal terminal Run log", err)
 		}
 
 		return
 	}
-	if !c.reportTerminalObservation(ctx, handle.RunID, observation) {
+	if !c.reportTerminalObservation(ctx, handle.ExecutionID, observation) {
 		return
 	}
 
@@ -321,7 +323,7 @@ func (c *Controller) finishObservedRun(
 		if err == nil {
 			c.logger.Info(
 				"execution Job deleted",
-				"run_id", handle.RunID,
+				"execution_id", handle.ExecutionID,
 				"job_namespace", handle.Namespace,
 				"job_name", handle.Name,
 			)
@@ -329,7 +331,7 @@ func (c *Controller) finishObservedRun(
 			return
 		}
 		if errors.Is(err, runjob.ErrRunJobIdentityMismatch) {
-			c.runWorkerError(handle.RunID, "retain completed Job after identity mismatch", err)
+			c.runWorkerError(handle.ExecutionID, "retain completed Job after identity mismatch", err)
 
 			return
 		}
@@ -339,7 +341,7 @@ func (c *Controller) finishObservedRun(
 
 		c.logger.Warn(
 			"delete completed execution Job",
-			"run_id", handle.RunID,
+			"execution_id", handle.ExecutionID,
 			"job_namespace", handle.Namespace,
 			"job_name", handle.Name,
 			"error", err,
@@ -363,7 +365,7 @@ func (c *Controller) completeRunLog(
 		var err error
 		logStream, err = c.startLogSession(ctx, handle, false)
 		if errors.Is(err, runjob.ErrLogNotReady) {
-			return c.closeMissingRunLog(ctx, handle.RunID)
+			return c.closeMissingRunLog(ctx, handle.ExecutionID)
 		}
 		if err != nil {
 			return logSummary{}, err
@@ -373,8 +375,8 @@ func (c *Controller) completeRunLog(
 	return waitForLog(ctx, logStream)
 }
 
-func (c *Controller) closeMissingRunLog(ctx context.Context, runID uuid.UUID) (logSummary, error) {
-	cursor, err := c.getLogCursor(ctx, runID)
+func (c *Controller) closeMissingRunLog(ctx context.Context, executionID uuid.UUID) (logSummary, error) {
+	cursor, err := c.getLogCursor(ctx, executionID)
 	if err != nil {
 		return logSummary{}, err
 	}
@@ -389,12 +391,12 @@ func (c *Controller) closeMissingRunLog(ctx context.Context, runID uuid.UUID) (l
 		return logSummary{sizeBytes: cursor.nextOffsetBytes, failed: true}, nil
 	}
 	if cursor.nextOffsetBytes != 0 {
-		if err := c.failLog(ctx, runID); err != nil {
+		if err := c.failLog(ctx, executionID); err != nil {
 			return logSummary{}, err
 		}
 		c.logger.Warn(
 			"Run log source disappeared; retained durable prefix as failed",
-			"run_id", runID,
+			"execution_id", executionID,
 			"size_bytes", cursor.nextOffsetBytes,
 		)
 
@@ -413,9 +415,9 @@ func waitForLog(ctx context.Context, session *logSession) (logSummary, error) {
 	}
 }
 
-func (c *Controller) reportTerminalObservation(ctx context.Context, runID uuid.UUID, observation runjob.Observation) bool {
+func (c *Controller) reportTerminalObservation(ctx context.Context, executionID uuid.UUID, observation runjob.Observation) bool {
 	for {
-		err := c.reports.ReportObservation(ctx, runID, observationRequest(observation))
+		err := c.reports.ReportObservation(ctx, executionID, observationRequest(observation))
 		if err == nil {
 			return true
 		}
@@ -423,14 +425,14 @@ func (c *Controller) reportTerminalObservation(ctx context.Context, runID uuid.U
 			return false
 		}
 		if permanentServerError(err) {
-			c.runWorkerError(runID, "report terminal observation", err)
+			c.runWorkerError(executionID, "report terminal observation", err)
 
 			return false
 		}
 
 		c.logger.Warn(
 			"report terminal Run observation",
-			"run_id", runID,
+			"execution_id", executionID,
 			"error", err,
 		)
 		if !waitForRetry(ctx, c.observeEvery) {

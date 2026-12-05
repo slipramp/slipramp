@@ -503,6 +503,21 @@ func (e GateSummaryState) Valid() bool {
 	}
 }
 
+// Defines values for GitTriggerDelivery.
+const (
+	PerCommit GitTriggerDelivery = "per-commit"
+)
+
+// Valid indicates whether the value is a known member of the GitTriggerDelivery enum.
+func (e GitTriggerDelivery) Valid() bool {
+	switch e {
+	case PerCommit:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthResponseStatus.
 const (
 	HealthResponseStatusOk HealthResponseStatus = "ok"
@@ -1553,6 +1568,27 @@ func (e RepositoryRefreshAttemptSource) Valid() bool {
 	}
 }
 
+// Defines values for RunExecutionKind.
+const (
+	RunExecutionKindApply   RunExecutionKind = "apply"
+	RunExecutionKindCommand RunExecutionKind = "command"
+	RunExecutionKindPlan    RunExecutionKind = "plan"
+)
+
+// Valid indicates whether the value is a known member of the RunExecutionKind enum.
+func (e RunExecutionKind) Valid() bool {
+	switch e {
+	case RunExecutionKindApply:
+		return true
+	case RunExecutionKindCommand:
+		return true
+	case RunExecutionKindPlan:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RunObservationState.
 const (
 	RunObservationStateCurrent RunObservationState = "current"
@@ -2114,6 +2150,21 @@ func (e TargetReconciliationStatusComparison) Valid() bool {
 	}
 }
 
+// Defines values for TargetSpecQueue.
+const (
+	StrictFifo TargetSpecQueue = "strict-fifo"
+)
+
+// Valid indicates whether the value is a known member of the TargetSpecQueue enum.
+func (e TargetSpecQueue) Valid() bool {
+	switch e {
+	case StrictFifo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TargetSyncStatusFilter.
 const (
 	TargetSyncStatusFilterDifferent          TargetSyncStatusFilter = "different"
@@ -2385,7 +2436,7 @@ type APIKeyScopeUpdate struct {
 // Action defines model for Action.
 type Action struct {
 	Artifacts        *map[string]ArtifactDeclaration `json:"artifacts,omitempty"`
-	Command          []string                        `json:"command"`
+	Command          *[]string                       `json:"command,omitempty"`
 	Credentials      *map[string]string              `json:"credentials,omitempty"`
 	Description      *string                         `json:"description,omitempty"`
 	DocumentationURL *string                         `json:"documentationUrl,omitempty"`
@@ -2395,6 +2446,7 @@ type Action struct {
 	// Intent Declared purpose of the Action, frozen when a Run is created.
 	Intent     ActionIntent          `json:"intent"`
 	Parameters *map[string]Parameter `json:"parameters,omitempty"`
+	Phases     *ActionPhases         `json:"phases,omitempty"`
 	Placement  *string               `json:"placement,omitempty"`
 	Resources  *ResourceRequirements `json:"resources,omitempty"`
 	Runtime    *string               `json:"runtime,omitempty"`
@@ -2408,9 +2460,15 @@ type Action struct {
 // ActionIntent Declared purpose of the Action, frozen when a Run is created.
 type ActionIntent string
 
+// ActionPhases defines model for ActionPhases.
+type ActionPhases struct {
+	Apply ApplyPhase `json:"apply"`
+	Plan  PlanPhase  `json:"plan"`
+}
+
 // ActionTrigger Exactly one of git or schedule is present.
 type ActionTrigger struct {
-	// Git Runs the action when a newly accepted repository head changes a path matching the containing target's watch patterns.
+	// Git Starts the Action for changes matching the Target watch patterns. By default the trigger delivers once per accepted head.
 	Git        *GitTrigger                `json:"git,omitempty"`
 	Name       string                     `json:"name"`
 	Parameters *map[string]ParameterValue `json:"parameters,omitempty"`
@@ -2551,6 +2609,19 @@ type AnsibleTaskResult struct {
 // AnsibleTaskResultOutcome defines model for AnsibleTaskResult.Outcome.
 type AnsibleTaskResultOutcome string
 
+// ApplyInput defines model for ApplyInput.
+type ApplyInput struct {
+	FromPlan  string `json:"fromPlan"`
+	MountPath string `json:"mountPath"`
+}
+
+// ApplyPhase defines model for ApplyPhase.
+type ApplyPhase struct {
+	Command []string               `json:"command"`
+	Inputs  *map[string]ApplyInput `json:"inputs,omitempty"`
+	Review  *string                `json:"review,omitempty"`
+}
+
 // Artifact defines model for Artifact.
 type Artifact struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -2637,8 +2708,8 @@ type ArtifactStorageUsage struct {
 
 // CancelRunCommand defines model for CancelRunCommand.
 type CancelRunCommand struct {
-	// ID Stable Run identity used to derive the Kubernetes Job name.
-	ID           openapi_types.UUID `json:"id"`
+	// ExecutionID Execution identity used to derive the Kubernetes Job name.
+	ExecutionID  openapi_types.UUID `json:"executionId"`
 	JobNamespace CatalogName        `json:"jobNamespace"`
 
 	// JobUID Kubernetes UID already recorded for the execution Job, if known.
@@ -2857,6 +2928,12 @@ type CredentialSourceExplanation struct {
 // DependencyStatus defines model for DependencyStatus.
 type DependencyStatus string
 
+// ExecutionArtifactAccess defines model for ExecutionArtifactAccess.
+type ExecutionArtifactAccess struct {
+	// Token Execution-scoped bearer credential for declared outputs and inputs.
+	Token string `json:"token"`
+}
+
 // ExecutionImages Actual image identities reported by Kubernetes for the containers that participated in execution. Fields appear as each container starts and are retained as Run provenance.
 type ExecutionImages struct {
 	// Action Kubernetes status.imageID for the Action container.
@@ -2867,6 +2944,11 @@ type ExecutionImages struct {
 
 	// Harness Kubernetes status.imageID for the Harness install init container.
 	Harness *string `json:"harness,omitempty"`
+}
+
+// ExecutionInput defines model for ExecutionInput.
+type ExecutionInput struct {
+	MountPath string `json:"mountPath"`
 }
 
 // ExplainedActionIntent defines model for ExplainedActionIntent.
@@ -3157,8 +3239,14 @@ type GitRunSource struct {
 	TriggerName CatalogName        `json:"triggerName"`
 }
 
-// GitTrigger Runs the action when a newly accepted repository head changes a path matching the containing target's watch patterns.
-type GitTrigger = map[string]interface{}
+// GitTrigger Starts the Action for changes matching the Target watch patterns. By default the trigger delivers once per accepted head.
+type GitTrigger struct {
+	// Delivery Admit every matching first-parent commit on a strict-fifo Target.
+	Delivery *GitTriggerDelivery `json:"delivery,omitempty"`
+}
+
+// GitTriggerDelivery Admit every matching first-parent commit on a strict-fifo Target.
+type GitTriggerDelivery string
 
 // HealthResponse defines model for HealthResponse.
 type HealthResponse struct {
@@ -3834,6 +3922,12 @@ type PlacementSecretReference struct {
 	Name string `json:"name"`
 }
 
+// PlanPhase defines model for PlanPhase.
+type PlanPhase struct {
+	Artifacts *map[string]ArtifactDeclaration `json:"artifacts,omitempty"`
+	Command   []string                        `json:"command"`
+}
+
 // Principal defines model for Principal.
 type Principal struct {
 	CreatedAt   time.Time          `json:"createdAt"`
@@ -3878,6 +3972,8 @@ type Problem struct {
 
 // ProcessExplanation defines model for ProcessExplanation.
 type ProcessExplanation struct {
+	// Apply Apply process with resolved command arguments and same-Run plan Artifact inputs. When present, command and argv above describe the plan.
+	Apply            *ApplyPhase                `json:"apply,omitempty"`
 	Argv             ExplainedStringList        `json:"argv"`
 	Command          ExplainedStringList        `json:"command"`
 	Environment      map[string]ExplainedString `json:"environment"`
@@ -4779,6 +4875,9 @@ type Run struct {
 	ArtifactConsumers map[string][]RunArtifactConsumer `json:"artifactConsumers"`
 	AssignedAt        *time.Time                       `json:"assignedAt,omitempty"`
 
+	// BlockingDeliveryID Earlier undispatched Git delivery holding this Target queue.
+	BlockingDeliveryID *openapi_types.UUID `json:"blockingDeliveryId,omitempty"`
+
 	// BlockingRunID One active Run contributing to exhausted Target capacity. Present only when schedulingState is target-busy.
 	BlockingRunID     *openapi_types.UUID `json:"blockingRunId,omitempty"`
 	Cancellation      Cancellation        `json:"cancellation"`
@@ -4789,10 +4888,13 @@ type Run struct {
 	CreatedBy         *ActorSnapshot      `json:"createdBy,omitempty"`
 
 	// EligiblePosition One-based FIFO position among Runs eligible for this Cluster in the same scheduling snapshot. Present only when current review, Target, and capacity constraints allow assignment. This is not an ETA.
-	EligiblePosition *int32      `json:"eligiblePosition,omitempty"`
-	ExitCode         *int32      `json:"exitCode,omitempty"`
-	FinishedAt       *time.Time  `json:"finishedAt,omitempty"`
-	Gates            GateSummary `json:"gates"`
+	EligiblePosition *int32 `json:"eligiblePosition,omitempty"`
+
+	// ExecutionKind Kind of Job currently queued, active, or finished for this Run.
+	ExecutionKind RunExecutionKind `json:"executionKind"`
+	ExitCode      *int32           `json:"exitCode,omitempty"`
+	FinishedAt    *time.Time       `json:"finishedAt,omitempty"`
+	Gates         GateSummary      `json:"gates"`
 
 	// ID Stable identity of the immutable action execution.
 	ID openapi_types.UUID `json:"id"`
@@ -4852,6 +4954,9 @@ type Run struct {
 	Timeout *string `json:"timeout,omitempty"`
 }
 
+// RunExecutionKind Kind of Job currently queued, active, or finished for this Run.
+type RunExecutionKind string
+
 // RunObservationState Derived freshness of the execution observation. Present only while the Run is assigned, preparing, or running. Pending means a connected controller has not yet observed a recently assigned Run. Unknown means the controller is unreachable or its observation is stale; neither state changes the durable lifecycle phase.
 type RunObservationState string
 
@@ -4860,12 +4965,6 @@ type RunSchedulingState string
 
 // RunActivityFilter defines model for RunActivityFilter.
 type RunActivityFilter string
-
-// RunArtifactAccess defines model for RunArtifactAccess.
-type RunArtifactAccess struct {
-	// Token Run-scoped bearer credential for declared outputs and inputs.
-	Token string `json:"token"`
-}
 
 // RunArtifactConsumer defines model for RunArtifactConsumer.
 type RunArtifactConsumer struct {
@@ -4896,8 +4995,8 @@ type RunArtifactInputRetentionState string
 
 // RunAssignment defines model for RunAssignment.
 type RunAssignment struct {
-	Action         RunAssignmentAction `json:"action"`
-	ArtifactAccess RunArtifactAccess   `json:"artifactAccess"`
+	Action         RunAssignmentAction     `json:"action"`
+	ArtifactAccess ExecutionArtifactAccess `json:"artifactAccess"`
 
 	// CatalogRevisionID Immutable catalog revision against which the Run was resolved.
 	CatalogRevisionID openapi_types.UUID `json:"catalogRevisionId"`
@@ -4905,15 +5004,18 @@ type RunAssignment struct {
 	// CommitSha Exact Git commit the execution Job must check out.
 	CommitSha string `json:"commitSha"`
 
-	// ID Stable Run identity used to derive Kubernetes object names.
-	ID openapi_types.UUID `json:"id"`
+	// ExecutionID Stable execution identity used for the Job, observations, logs, and Artifact access.
+	ExecutionID openapi_types.UUID `json:"executionId"`
 
 	// Parameters Validated values for the action's declared parameters.
 	Parameters map[string]ParameterValue `json:"parameters"`
 	Placement  RunAssignmentPlacement    `json:"placement"`
 	Repository RunAssignmentRepository   `json:"repository"`
-	Runtime    RunAssignmentRuntime      `json:"runtime"`
-	Target     RunAssignmentTarget       `json:"target"`
+
+	// RunID Public Run owning this execution.
+	RunID   openapi_types.UUID   `json:"runId"`
+	Runtime RunAssignmentRuntime `json:"runtime"`
+	Target  RunAssignmentTarget  `json:"target"`
 }
 
 // RunAssignmentAction defines model for RunAssignmentAction.
@@ -4921,7 +5023,7 @@ type RunAssignmentAction struct {
 	Artifacts   *map[string]ArtifactDeclaration `json:"artifacts,omitempty"`
 	Command     []string                        `json:"command"`
 	Credentials *map[string]CatalogName         `json:"credentials,omitempty"`
-	Inputs      *map[string]ArtifactInput       `json:"inputs,omitempty"`
+	Inputs      *map[string]ExecutionInput      `json:"inputs,omitempty"`
 
 	// Intent Declared purpose of the Action, frozen when a Run is created.
 	Intent               ActionIntent          `json:"intent"`
@@ -5397,14 +5499,20 @@ type TargetSpec struct {
 	Credentials *map[string]string `json:"credentials,omitempty"`
 
 	// MaximumActiveRuns Maximum active Runs admitted for this Target. Omitted values default to one.
-	MaximumActiveRuns *int32                `json:"maximumActiveRuns,omitempty"`
-	Path              *string               `json:"path,omitempty"`
-	Placement         *string               `json:"placement,omitempty"`
-	Resources         *ResourceRequirements `json:"resources,omitempty"`
-	Runtime           *string               `json:"runtime,omitempty"`
-	Timeout           *string               `json:"timeout,omitempty"`
-	Watch             *[]string             `json:"watch,omitempty"`
+	MaximumActiveRuns *int32  `json:"maximumActiveRuns,omitempty"`
+	Path              *string `json:"path,omitempty"`
+	Placement         *string `json:"placement,omitempty"`
+
+	// Queue Admit all Target work in FIFO order through completion. Requires a maximum of one active Run.
+	Queue     *TargetSpecQueue      `json:"queue,omitempty"`
+	Resources *ResourceRequirements `json:"resources,omitempty"`
+	Runtime   *string               `json:"runtime,omitempty"`
+	Timeout   *string               `json:"timeout,omitempty"`
+	Watch     *[]string             `json:"watch,omitempty"`
 }
+
+// TargetSpecQueue Admit all Target work in FIFO order through completion. Requires a maximum of one active Run.
+type TargetSpecQueue string
 
 // TargetStatus defines model for TargetStatus.
 type TargetStatus struct {
@@ -5822,6 +5930,12 @@ type ListRepositoryRefreshAttemptsParams struct {
 	Offset *int32 `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// RefreshRepositoryParams defines parameters for RefreshRepository.
+type RefreshRepositoryParams struct {
+	// RebaselineAt Explicitly accept this exact branch head as a new baseline and skip admission for the intervening range.
+	RebaselineAt *string `form:"rebaselineAt,omitempty" json:"rebaselineAt,omitempty"`
+}
+
 // ListRunsParams defines parameters for ListRuns.
 type ListRunsParams struct {
 	// RepositoryID Limit results to one repository.
@@ -5917,20 +6031,20 @@ type ListTargetsParams struct {
 	Offset *int32 `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// AppendExecutionLogChunkParams defines parameters for AppendExecutionLogChunk.
+type AppendExecutionLogChunkParams struct {
+	// OffsetBytes Zero-based byte offset of the chunk in the complete log.
+	OffsetBytes int64 `form:"offsetBytes" json:"offsetBytes"`
+}
+
 // PollForControllerCommandParams defines parameters for PollForControllerCommand.
 type PollForControllerCommandParams struct {
 	// TimeoutSeconds Maximum time to wait for a controller command.
 	TimeoutSeconds *int `form:"timeoutSeconds,omitempty" json:"timeoutSeconds,omitempty"`
 }
 
-// AppendRunLogChunkParams defines parameters for AppendRunLogChunk.
-type AppendRunLogChunkParams struct {
-	// OffsetBytes Zero-based byte offset of the chunk in the complete log.
-	OffsetBytes int64 `form:"offsetBytes" json:"offsetBytes"`
-}
-
-// UploadRunArtifactParams defines parameters for UploadRunArtifact.
-type UploadRunArtifactParams struct {
+// UploadExecutionArtifactParams defines parameters for UploadExecutionArtifact.
+type UploadExecutionArtifactParams struct {
 	XSliprampContentSHA256 string `json:"X-Slipramp-Content-SHA256"`
 }
 
@@ -6015,6 +6129,12 @@ type CreateServiceAccountJSONRequestBody = ServiceAccountCreate
 // EnrollControllerJSONRequestBody defines body for EnrollController for application/json ContentType.
 type EnrollControllerJSONRequestBody = ControllerEnrollment
 
+// SealExecutionLogJSONRequestBody defines body for SealExecutionLog for application/json ContentType.
+type SealExecutionLogJSONRequestBody = LogSeal
+
+// ReportExecutionObservationJSONRequestBody defines body for ReportExecutionObservation for application/json ContentType.
+type ReportExecutionObservationJSONRequestBody = RunObservation
+
 // ReplaceKargoStageSnapshotJSONRequestBody defines body for ReplaceKargoStageSnapshot for application/json ContentType.
 type ReplaceKargoStageSnapshotJSONRequestBody = KargoStageSnapshot
 
@@ -6026,12 +6146,6 @@ type ReportKargoPromotionDispatchJSONRequestBody = KargoPromotionDispatchReport
 
 // ReportKargoPromotionReconciliationJSONRequestBody defines body for ReportKargoPromotionReconciliation for application/json ContentType.
 type ReportKargoPromotionReconciliationJSONRequestBody = KargoPromotionReconciliationReport
-
-// SealRunLogJSONRequestBody defines body for SealRunLog for application/json ContentType.
-type SealRunLogJSONRequestBody = LogSeal
-
-// ReportRunObservationJSONRequestBody defines body for ReportRunObservation for application/json ContentType.
-type ReportRunObservationJSONRequestBody = RunObservation
 
 // AsParameterValue0 returns the union data inside the ParameterValue as a ParameterValue0
 func (t ParameterValue) AsParameterValue0() (ParameterValue0, error) {
@@ -7296,7 +7410,7 @@ type ClientInterface interface {
 	// Starts one requested repository refresh through the same serialized fetch, validation, catalog activation, and Git-trigger delivery path used by periodic refreshes. The response describes the completed attempt. The attempt appears in history if it is the first or the result changed.
 	//
 	// Corresponds with POST /api/v1/repositories/{repositoryId}/refresh-attempts (the `RefreshRepository` operationId).
-	RefreshRepository(ctx context.Context, repositoryID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RefreshRepository(ctx context.Context, repositoryID openapi_types.UUID, params *RefreshRepositoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TestRepositoryConnectionWithBody Test a repository connection
 	//
@@ -7404,7 +7518,7 @@ type ClientInterface interface {
 
 	// DecideRunReviewWithBody Decide a Run review
 	//
-	// Approves or rejects a queued Git-triggered Run awaiting review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
+	// Approves or rejects a queued Run awaiting trigger or apply review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7413,7 +7527,7 @@ type ClientInterface interface {
 
 	// DecideRunReview Decide a Run review
 	//
-	// Approves or rejects a queued Git-triggered Run awaiting review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
+	// Approves or rejects a queued Run awaiting trigger or apply review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7479,6 +7593,59 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /controller/v1/enroll (the `EnrollController` operationId).
 	EnrollController(ctx context.Context, body EnrollControllerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetExecutionLogCursor Get the durable execution log cursor
+	//
+	// Corresponds with GET /controller/v1/executions/{executionId}/log (the `GetExecutionLogCursor` operationId).
+	GetExecutionLogCursor(ctx context.Context, executionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SealExecutionLogWithBody Seal the durable execution log
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /controller/v1/executions/{executionId}/log (the `SealExecutionLog` operationId).
+	SealExecutionLogWithBody(ctx context.Context, executionID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SealExecutionLog Seal the durable execution log
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /controller/v1/executions/{executionId}/log (the `SealExecutionLog` operationId).
+	SealExecutionLog(ctx context.Context, executionID openapi_types.UUID, body SealExecutionLogJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AppendExecutionLogChunkWithBody Append a Run log chunk
+	//
+	// Durably stores a log chunk for an execution managed by the authenticated controller. Repeating the same bytes at the same offset is idempotent.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /controller/v1/executions/{executionId}/log-chunks (the `AppendExecutionLogChunk` operationId).
+	AppendExecutionLogChunkWithBody(ctx context.Context, executionID openapi_types.UUID, params *AppendExecutionLogChunkParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FailExecutionLog Mark the durable execution log as failed
+	//
+	// Closes an incomplete log for an execution managed by the authenticated controller when its Kubernetes source has disappeared. Durable chunks remain available for partial viewing. Repeating the failure is idempotent.
+	//
+	// Corresponds with POST /controller/v1/executions/{executionId}/log/failure (the `FailExecutionLog` operationId).
+	FailExecutionLog(ctx context.Context, executionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportExecutionObservationWithBody Report a Run observation
+	//
+	// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the execution's Cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /controller/v1/executions/{executionId}/observations (the `ReportExecutionObservation` operationId).
+	ReportExecutionObservationWithBody(ctx context.Context, executionID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportExecutionObservation Report a Run observation
+	//
+	// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the execution's Cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /controller/v1/executions/{executionId}/observations (the `ReportExecutionObservation` operationId).
+	ReportExecutionObservation(ctx context.Context, executionID openapi_types.UUID, body ReportExecutionObservationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReplaceKargoStageSnapshotWithBody Submit one complete observed Kargo Stage snapshot
 	//
@@ -7555,70 +7722,17 @@ type ClientInterface interface {
 	// Corresponds with POST /controller/v1/promotions/{promotionId}/reconciliation (the `ReportKargoPromotionReconciliation` operationId).
 	ReportKargoPromotionReconciliation(ctx context.Context, promotionID openapi_types.UUID, body ReportKargoPromotionReconciliationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetRunLogCursor Get the durable Run log cursor
-	//
-	// Corresponds with GET /controller/v1/runs/{runId}/log (the `GetRunLogCursor` operationId).
-	GetRunLogCursor(ctx context.Context, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// SealRunLogWithBody Seal the durable Run log
+	// UploadExecutionArtifactWithBody Upload one declared artifact from the Run harness
 	//
 	// Takes any type of body and a specified content type.
 	//
-	// Corresponds with POST /controller/v1/runs/{runId}/log (the `SealRunLog` operationId).
-	SealRunLogWithBody(ctx context.Context, runID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with PUT /execution/v1/executions/{executionId}/artifacts/{artifactName} (the `UploadExecutionArtifact` operationId).
+	UploadExecutionArtifactWithBody(ctx context.Context, executionID openapi_types.UUID, artifactName CatalogName, params *UploadExecutionArtifactParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SealRunLog Seal the durable Run log
+	// DownloadExecutionInput Download one explicitly bound input for the Run harness
 	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /controller/v1/runs/{runId}/log (the `SealRunLog` operationId).
-	SealRunLog(ctx context.Context, runID openapi_types.UUID, body SealRunLogJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// AppendRunLogChunkWithBody Append a Run log chunk
-	//
-	// Durably stores a log chunk for a Run managed by the authenticated controller. Repeating the same bytes at the same offset is idempotent.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /controller/v1/runs/{runId}/log-chunks (the `AppendRunLogChunk` operationId).
-	AppendRunLogChunkWithBody(ctx context.Context, runID openapi_types.UUID, params *AppendRunLogChunkParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// FailRunLog Mark the durable Run log as failed
-	//
-	// Closes an incomplete log for a Run managed by the authenticated controller when its Kubernetes source has disappeared. Durable chunks remain available for partial viewing. Repeating the failure is idempotent.
-	//
-	// Corresponds with POST /controller/v1/runs/{runId}/log/failure (the `FailRunLog` operationId).
-	FailRunLog(ctx context.Context, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ReportRunObservationWithBody Report a Run observation
-	//
-	// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the Run's execution cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /controller/v1/runs/{runId}/observations (the `ReportRunObservation` operationId).
-	ReportRunObservationWithBody(ctx context.Context, runID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ReportRunObservation Report a Run observation
-	//
-	// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the Run's execution cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /controller/v1/runs/{runId}/observations (the `ReportRunObservation` operationId).
-	ReportRunObservation(ctx context.Context, runID openapi_types.UUID, body ReportRunObservationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// UploadRunArtifactWithBody Upload one declared artifact from the Run harness
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with PUT /execution/v1/runs/{runId}/artifacts/{artifactName} (the `UploadRunArtifact` operationId).
-	UploadRunArtifactWithBody(ctx context.Context, runID openapi_types.UUID, artifactName CatalogName, params *UploadRunArtifactParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DownloadRunInput Download one explicitly bound input for the Run harness
-	//
-	// Corresponds with GET /execution/v1/runs/{runId}/inputs/{inputName} (the `DownloadRunInput` operationId).
-	DownloadRunInput(ctx context.Context, runID openapi_types.UUID, inputName CatalogName, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /execution/v1/executions/{executionId}/inputs/{inputName} (the `DownloadExecutionInput` operationId).
+	DownloadExecutionInput(ctx context.Context, executionID openapi_types.UUID, inputName CatalogName, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetHealth Check server health
 	//
@@ -9238,8 +9352,8 @@ func (c *Client) ListRepositoryRefreshAttempts(ctx context.Context, repositoryID
 // Starts one requested repository refresh through the same serialized fetch, validation, catalog activation, and Git-trigger delivery path used by periodic refreshes. The response describes the completed attempt. The attempt appears in history if it is the first or the result changed.
 //
 // Corresponds with POST /api/v1/repositories/{repositoryId}/refresh-attempts (the `RefreshRepository` operationId).
-func (c *Client) RefreshRepository(ctx context.Context, repositoryID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRefreshRepositoryRequest(c.Server, repositoryID)
+func (c *Client) RefreshRepository(ctx context.Context, repositoryID openapi_types.UUID, params *RefreshRepositoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefreshRepositoryRequest(c.Server, repositoryID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -9496,7 +9610,7 @@ func (c *Client) RerunRun(ctx context.Context, runID openapi_types.UUID, params 
 
 // DecideRunReviewWithBody Decide a Run review
 //
-// Approves or rejects a queued Git-triggered Run awaiting review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
+// Approves or rejects a queued Run awaiting trigger or apply review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9515,7 +9629,7 @@ func (c *Client) DecideRunReviewWithBody(ctx context.Context, runID openapi_type
 
 // DecideRunReview Decide a Run review
 //
-// Approves or rejects a queued Git-triggered Run awaiting review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
+// Approves or rejects a queued Run awaiting trigger or apply review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9662,6 +9776,129 @@ func (c *Client) EnrollControllerWithBody(ctx context.Context, contentType strin
 // Corresponds with POST /controller/v1/enroll (the `EnrollController` operationId).
 func (c *Client) EnrollController(ctx context.Context, body EnrollControllerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEnrollControllerRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetExecutionLogCursor Get the durable execution log cursor
+//
+// Corresponds with GET /controller/v1/executions/{executionId}/log (the `GetExecutionLogCursor` operationId).
+func (c *Client) GetExecutionLogCursor(ctx context.Context, executionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetExecutionLogCursorRequest(c.Server, executionID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SealExecutionLogWithBody Seal the durable execution log
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /controller/v1/executions/{executionId}/log (the `SealExecutionLog` operationId).
+func (c *Client) SealExecutionLogWithBody(ctx context.Context, executionID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSealExecutionLogRequestWithBody(c.Server, executionID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SealExecutionLog Seal the durable execution log
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /controller/v1/executions/{executionId}/log (the `SealExecutionLog` operationId).
+func (c *Client) SealExecutionLog(ctx context.Context, executionID openapi_types.UUID, body SealExecutionLogJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSealExecutionLogRequest(c.Server, executionID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AppendExecutionLogChunkWithBody Append a Run log chunk
+//
+// Durably stores a log chunk for an execution managed by the authenticated controller. Repeating the same bytes at the same offset is idempotent.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /controller/v1/executions/{executionId}/log-chunks (the `AppendExecutionLogChunk` operationId).
+func (c *Client) AppendExecutionLogChunkWithBody(ctx context.Context, executionID openapi_types.UUID, params *AppendExecutionLogChunkParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAppendExecutionLogChunkRequestWithBody(c.Server, executionID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FailExecutionLog Mark the durable execution log as failed
+//
+// Closes an incomplete log for an execution managed by the authenticated controller when its Kubernetes source has disappeared. Durable chunks remain available for partial viewing. Repeating the failure is idempotent.
+//
+// Corresponds with POST /controller/v1/executions/{executionId}/log/failure (the `FailExecutionLog` operationId).
+func (c *Client) FailExecutionLog(ctx context.Context, executionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFailExecutionLogRequest(c.Server, executionID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportExecutionObservationWithBody Report a Run observation
+//
+// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the execution's Cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /controller/v1/executions/{executionId}/observations (the `ReportExecutionObservation` operationId).
+func (c *Client) ReportExecutionObservationWithBody(ctx context.Context, executionID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportExecutionObservationRequestWithBody(c.Server, executionID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportExecutionObservation Report a Run observation
+//
+// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the execution's Cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /controller/v1/executions/{executionId}/observations (the `ReportExecutionObservation` operationId).
+func (c *Client) ReportExecutionObservation(ctx context.Context, executionID openapi_types.UUID, body ReportExecutionObservationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportExecutionObservationRequest(c.Server, executionID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9837,28 +10074,13 @@ func (c *Client) ReportKargoPromotionReconciliation(ctx context.Context, promoti
 	return c.Client.Do(req)
 }
 
-// GetRunLogCursor Get the durable Run log cursor
-//
-// Corresponds with GET /controller/v1/runs/{runId}/log (the `GetRunLogCursor` operationId).
-func (c *Client) GetRunLogCursor(ctx context.Context, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetRunLogCursorRequest(c.Server, runID)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// SealRunLogWithBody Seal the durable Run log
+// UploadExecutionArtifactWithBody Upload one declared artifact from the Run harness
 //
 // Takes any type of body and a specified content type.
 //
-// Corresponds with POST /controller/v1/runs/{runId}/log (the `SealRunLog` operationId).
-func (c *Client) SealRunLogWithBody(ctx context.Context, runID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSealRunLogRequestWithBody(c.Server, runID, contentType, body)
+// Corresponds with PUT /execution/v1/executions/{executionId}/artifacts/{artifactName} (the `UploadExecutionArtifact` operationId).
+func (c *Client) UploadExecutionArtifactWithBody(ctx context.Context, executionID openapi_types.UUID, artifactName CatalogName, params *UploadExecutionArtifactParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUploadExecutionArtifactRequestWithBody(c.Server, executionID, artifactName, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9869,119 +10091,11 @@ func (c *Client) SealRunLogWithBody(ctx context.Context, runID openapi_types.UUI
 	return c.Client.Do(req)
 }
 
-// SealRunLog Seal the durable Run log
+// DownloadExecutionInput Download one explicitly bound input for the Run harness
 //
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /controller/v1/runs/{runId}/log (the `SealRunLog` operationId).
-func (c *Client) SealRunLog(ctx context.Context, runID openapi_types.UUID, body SealRunLogJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSealRunLogRequest(c.Server, runID, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// AppendRunLogChunkWithBody Append a Run log chunk
-//
-// Durably stores a log chunk for a Run managed by the authenticated controller. Repeating the same bytes at the same offset is idempotent.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /controller/v1/runs/{runId}/log-chunks (the `AppendRunLogChunk` operationId).
-func (c *Client) AppendRunLogChunkWithBody(ctx context.Context, runID openapi_types.UUID, params *AppendRunLogChunkParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAppendRunLogChunkRequestWithBody(c.Server, runID, params, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// FailRunLog Mark the durable Run log as failed
-//
-// Closes an incomplete log for a Run managed by the authenticated controller when its Kubernetes source has disappeared. Durable chunks remain available for partial viewing. Repeating the failure is idempotent.
-//
-// Corresponds with POST /controller/v1/runs/{runId}/log/failure (the `FailRunLog` operationId).
-func (c *Client) FailRunLog(ctx context.Context, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewFailRunLogRequest(c.Server, runID)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ReportRunObservationWithBody Report a Run observation
-//
-// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the Run's execution cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /controller/v1/runs/{runId}/observations (the `ReportRunObservation` operationId).
-func (c *Client) ReportRunObservationWithBody(ctx context.Context, runID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewReportRunObservationRequestWithBody(c.Server, runID, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ReportRunObservation Report a Run observation
-//
-// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the Run's execution cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /controller/v1/runs/{runId}/observations (the `ReportRunObservation` operationId).
-func (c *Client) ReportRunObservation(ctx context.Context, runID openapi_types.UUID, body ReportRunObservationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewReportRunObservationRequest(c.Server, runID, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// UploadRunArtifactWithBody Upload one declared artifact from the Run harness
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with PUT /execution/v1/runs/{runId}/artifacts/{artifactName} (the `UploadRunArtifact` operationId).
-func (c *Client) UploadRunArtifactWithBody(ctx context.Context, runID openapi_types.UUID, artifactName CatalogName, params *UploadRunArtifactParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUploadRunArtifactRequestWithBody(c.Server, runID, artifactName, params, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// DownloadRunInput Download one explicitly bound input for the Run harness
-//
-// Corresponds with GET /execution/v1/runs/{runId}/inputs/{inputName} (the `DownloadRunInput` operationId).
-func (c *Client) DownloadRunInput(ctx context.Context, runID openapi_types.UUID, inputName CatalogName, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDownloadRunInputRequest(c.Server, runID, inputName)
+// Corresponds with GET /execution/v1/executions/{executionId}/inputs/{inputName} (the `DownloadExecutionInput` operationId).
+func (c *Client) DownloadExecutionInput(ctx context.Context, executionID openapi_types.UUID, inputName CatalogName, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDownloadExecutionInputRequest(c.Server, executionID, inputName)
 	if err != nil {
 		return nil, err
 	}
@@ -13903,7 +14017,7 @@ func NewListRepositoryRefreshAttemptsRequest(server string, repositoryID openapi
 }
 
 // NewRefreshRepositoryRequest constructs an http.Request for the RefreshRepository method
-func NewRefreshRepositoryRequest(server string, repositoryID openapi_types.UUID) (*http.Request, error) {
+func NewRefreshRepositoryRequest(server string, repositoryID openapi_types.UUID, params *RefreshRepositoryParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -13926,6 +14040,33 @@ func NewRefreshRepositoryRequest(server string, repositoryID openapi_types.UUID)
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.RebaselineAt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "rebaselineAt", *params.RebaselineAt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
@@ -14940,6 +15081,227 @@ func NewEnrollControllerRequestWithBody(server string, contentType string, body 
 	return req, nil
 }
 
+// NewGetExecutionLogCursorRequest constructs an http.Request for the GetExecutionLogCursor method
+func NewGetExecutionLogCursorRequest(server string, executionID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "executionId", executionID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/controller/v1/executions/%s/log", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSealExecutionLogRequest calls the generic SealExecutionLog builder with application/json body
+func NewSealExecutionLogRequest(server string, executionID openapi_types.UUID, body SealExecutionLogJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSealExecutionLogRequestWithBody(server, executionID, "application/json", bodyReader)
+}
+
+// NewSealExecutionLogRequestWithBody constructs an http.Request for the SealExecutionLog method, with any body, and a specified content type
+func NewSealExecutionLogRequestWithBody(server string, executionID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "executionId", executionID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/controller/v1/executions/%s/log", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAppendExecutionLogChunkRequestWithBody constructs an http.Request for the AppendExecutionLogChunk method, with any body, and a specified content type
+func NewAppendExecutionLogChunkRequestWithBody(server string, executionID openapi_types.UUID, params *AppendExecutionLogChunkParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "executionId", executionID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/controller/v1/executions/%s/log-chunks", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offsetBytes", params.OffsetBytes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewFailExecutionLogRequest constructs an http.Request for the FailExecutionLog method
+func NewFailExecutionLogRequest(server string, executionID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "executionId", executionID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/controller/v1/executions/%s/log/failure", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReportExecutionObservationRequest calls the generic ReportExecutionObservation builder with application/json body
+func NewReportExecutionObservationRequest(server string, executionID openapi_types.UUID, body ReportExecutionObservationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportExecutionObservationRequestWithBody(server, executionID, "application/json", bodyReader)
+}
+
+// NewReportExecutionObservationRequestWithBody constructs an http.Request for the ReportExecutionObservation method, with any body, and a specified content type
+func NewReportExecutionObservationRequestWithBody(server string, executionID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "executionId", executionID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/controller/v1/executions/%s/observations", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewReplaceKargoStageSnapshotRequest calls the generic ReplaceKargoStageSnapshot builder with application/json body
 func NewReplaceKargoStageSnapshotRequest(server string, integration CatalogName, body ReplaceKargoStageSnapshotJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -15182,234 +15544,13 @@ func NewReportKargoPromotionReconciliationRequestWithBody(server string, promoti
 	return req, nil
 }
 
-// NewGetRunLogCursorRequest constructs an http.Request for the GetRunLogCursor method
-func NewGetRunLogCursorRequest(server string, runID openapi_types.UUID) (*http.Request, error) {
+// NewUploadExecutionArtifactRequestWithBody constructs an http.Request for the UploadExecutionArtifact method, with any body, and a specified content type
+func NewUploadExecutionArtifactRequestWithBody(server string, executionID openapi_types.UUID, artifactName CatalogName, params *UploadExecutionArtifactParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/controller/v1/runs/%s/log", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewSealRunLogRequest calls the generic SealRunLog builder with application/json body
-func NewSealRunLogRequest(server string, runID openapi_types.UUID, body SealRunLogJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewSealRunLogRequestWithBody(server, runID, "application/json", bodyReader)
-}
-
-// NewSealRunLogRequestWithBody constructs an http.Request for the SealRunLog method, with any body, and a specified content type
-func NewSealRunLogRequestWithBody(server string, runID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/controller/v1/runs/%s/log", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewAppendRunLogChunkRequestWithBody constructs an http.Request for the AppendRunLogChunk method, with any body, and a specified content type
-func NewAppendRunLogChunkRequestWithBody(server string, runID openapi_types.UUID, params *AppendRunLogChunkParams, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/controller/v1/runs/%s/log-chunks", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offsetBytes", params.OffsetBytes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
-			return nil, err
-		} else {
-			for _, qp := range strings.Split(queryFrag, "&") {
-				rawQueryFragments = append(rawQueryFragments, qp)
-			}
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewFailRunLogRequest constructs an http.Request for the FailRunLog method
-func NewFailRunLogRequest(server string, runID openapi_types.UUID) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/controller/v1/runs/%s/log/failure", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewReportRunObservationRequest calls the generic ReportRunObservation builder with application/json body
-func NewReportRunObservationRequest(server string, runID openapi_types.UUID, body ReportRunObservationJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewReportRunObservationRequestWithBody(server, runID, "application/json", bodyReader)
-}
-
-// NewReportRunObservationRequestWithBody constructs an http.Request for the ReportRunObservation method, with any body, and a specified content type
-func NewReportRunObservationRequestWithBody(server string, runID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/controller/v1/runs/%s/observations", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewUploadRunArtifactRequestWithBody constructs an http.Request for the UploadRunArtifact method, with any body, and a specified content type
-func NewUploadRunArtifactRequestWithBody(server string, runID openapi_types.UUID, artifactName CatalogName, params *UploadRunArtifactParams, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "executionId", executionID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
 	if err != nil {
 		return nil, err
 	}
@@ -15426,7 +15567,7 @@ func NewUploadRunArtifactRequestWithBody(server string, runID openapi_types.UUID
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/execution/v1/runs/%s/artifacts/%s", pathParam0, pathParam1)
+	operationPath := fmt.Sprintf("/execution/v1/executions/%s/artifacts/%s", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -15459,13 +15600,13 @@ func NewUploadRunArtifactRequestWithBody(server string, runID openapi_types.UUID
 	return req, nil
 }
 
-// NewDownloadRunInputRequest constructs an http.Request for the DownloadRunInput method
-func NewDownloadRunInputRequest(server string, runID openapi_types.UUID, inputName CatalogName) (*http.Request, error) {
+// NewDownloadExecutionInputRequest constructs an http.Request for the DownloadExecutionInput method
+func NewDownloadExecutionInputRequest(server string, executionID openapi_types.UUID, inputName CatalogName) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "executionId", executionID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
 	if err != nil {
 		return nil, err
 	}
@@ -15482,7 +15623,7 @@ func NewDownloadRunInputRequest(server string, runID openapi_types.UUID, inputNa
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/execution/v1/runs/%s/inputs/%s", pathParam0, pathParam1)
+	operationPath := fmt.Sprintf("/execution/v1/executions/%s/inputs/%s", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -16387,7 +16528,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/repositories/{repositoryId}/refresh-attempts (the `RefreshRepository` operationId).
-	RefreshRepositoryWithResponse(ctx context.Context, repositoryID openapi_types.UUID, reqEditors ...RequestEditorFn) (*RefreshRepositoryResponse, error)
+	RefreshRepositoryWithResponse(ctx context.Context, repositoryID openapi_types.UUID, params *RefreshRepositoryParams, reqEditors ...RequestEditorFn) (*RefreshRepositoryResponse, error)
 
 	// TestRepositoryConnectionWithBodyWithResponse Test a repository connection
 	//
@@ -16507,7 +16648,7 @@ type ClientWithResponsesInterface interface {
 
 	// DecideRunReviewWithBodyWithResponse Decide a Run review
 	//
-	// Approves or rejects a queued Git-triggered Run awaiting review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
+	// Approves or rejects a queued Run awaiting trigger or apply review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16516,7 +16657,7 @@ type ClientWithResponsesInterface interface {
 
 	// DecideRunReviewWithResponse Decide a Run review
 	//
-	// Approves or rejects a queued Git-triggered Run awaiting review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
+	// Approves or rejects a queued Run awaiting trigger or apply review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16590,6 +16731,63 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /controller/v1/enroll (the `EnrollController` operationId).
 	EnrollControllerWithResponse(ctx context.Context, body EnrollControllerJSONRequestBody, reqEditors ...RequestEditorFn) (*EnrollControllerResponse, error)
+
+	// GetExecutionLogCursorWithResponse Get the durable execution log cursor
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /controller/v1/executions/{executionId}/log (the `GetExecutionLogCursor` operationId).
+	GetExecutionLogCursorWithResponse(ctx context.Context, executionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetExecutionLogCursorResponse, error)
+
+	// SealExecutionLogWithBodyWithResponse Seal the durable execution log
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controller/v1/executions/{executionId}/log (the `SealExecutionLog` operationId).
+	SealExecutionLogWithBodyWithResponse(ctx context.Context, executionID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SealExecutionLogResponse, error)
+
+	// SealExecutionLogWithResponse Seal the durable execution log
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controller/v1/executions/{executionId}/log (the `SealExecutionLog` operationId).
+	SealExecutionLogWithResponse(ctx context.Context, executionID openapi_types.UUID, body SealExecutionLogJSONRequestBody, reqEditors ...RequestEditorFn) (*SealExecutionLogResponse, error)
+
+	// AppendExecutionLogChunkWithBodyWithResponse Append a Run log chunk
+	//
+	// Durably stores a log chunk for an execution managed by the authenticated controller. Repeating the same bytes at the same offset is idempotent.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controller/v1/executions/{executionId}/log-chunks (the `AppendExecutionLogChunk` operationId).
+	AppendExecutionLogChunkWithBodyWithResponse(ctx context.Context, executionID openapi_types.UUID, params *AppendExecutionLogChunkParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AppendExecutionLogChunkResponse, error)
+
+	// FailExecutionLogWithResponse Mark the durable execution log as failed
+	//
+	// Closes an incomplete log for an execution managed by the authenticated controller when its Kubernetes source has disappeared. Durable chunks remain available for partial viewing. Repeating the failure is idempotent.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controller/v1/executions/{executionId}/log/failure (the `FailExecutionLog` operationId).
+	FailExecutionLogWithResponse(ctx context.Context, executionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*FailExecutionLogResponse, error)
+
+	// ReportExecutionObservationWithBodyWithResponse Report a Run observation
+	//
+	// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the execution's Cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controller/v1/executions/{executionId}/observations (the `ReportExecutionObservation` operationId).
+	ReportExecutionObservationWithBodyWithResponse(ctx context.Context, executionID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportExecutionObservationResponse, error)
+
+	// ReportExecutionObservationWithResponse Report a Run observation
+	//
+	// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the execution's Cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /controller/v1/executions/{executionId}/observations (the `ReportExecutionObservation` operationId).
+	ReportExecutionObservationWithResponse(ctx context.Context, executionID openapi_types.UUID, body ReportExecutionObservationJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportExecutionObservationResponse, error)
 
 	// ReplaceKargoStageSnapshotWithBodyWithResponse Submit one complete observed Kargo Stage snapshot
 	//
@@ -16668,76 +16866,19 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /controller/v1/promotions/{promotionId}/reconciliation (the `ReportKargoPromotionReconciliation` operationId).
 	ReportKargoPromotionReconciliationWithResponse(ctx context.Context, promotionID openapi_types.UUID, body ReportKargoPromotionReconciliationJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportKargoPromotionReconciliationResponse, error)
 
-	// GetRunLogCursorWithResponse Get the durable Run log cursor
+	// UploadExecutionArtifactWithBodyWithResponse Upload one declared artifact from the Run harness
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /execution/v1/executions/{executionId}/artifacts/{artifactName} (the `UploadExecutionArtifact` operationId).
+	UploadExecutionArtifactWithBodyWithResponse(ctx context.Context, executionID openapi_types.UUID, artifactName CatalogName, params *UploadExecutionArtifactParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadExecutionArtifactResponse, error)
+
+	// DownloadExecutionInputWithResponse Download one explicitly bound input for the Run harness
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /controller/v1/runs/{runId}/log (the `GetRunLogCursor` operationId).
-	GetRunLogCursorWithResponse(ctx context.Context, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetRunLogCursorResponse, error)
-
-	// SealRunLogWithBodyWithResponse Seal the durable Run log
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /controller/v1/runs/{runId}/log (the `SealRunLog` operationId).
-	SealRunLogWithBodyWithResponse(ctx context.Context, runID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SealRunLogResponse, error)
-
-	// SealRunLogWithResponse Seal the durable Run log
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /controller/v1/runs/{runId}/log (the `SealRunLog` operationId).
-	SealRunLogWithResponse(ctx context.Context, runID openapi_types.UUID, body SealRunLogJSONRequestBody, reqEditors ...RequestEditorFn) (*SealRunLogResponse, error)
-
-	// AppendRunLogChunkWithBodyWithResponse Append a Run log chunk
-	//
-	// Durably stores a log chunk for a Run managed by the authenticated controller. Repeating the same bytes at the same offset is idempotent.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /controller/v1/runs/{runId}/log-chunks (the `AppendRunLogChunk` operationId).
-	AppendRunLogChunkWithBodyWithResponse(ctx context.Context, runID openapi_types.UUID, params *AppendRunLogChunkParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AppendRunLogChunkResponse, error)
-
-	// FailRunLogWithResponse Mark the durable Run log as failed
-	//
-	// Closes an incomplete log for a Run managed by the authenticated controller when its Kubernetes source has disappeared. Durable chunks remain available for partial viewing. Repeating the failure is idempotent.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /controller/v1/runs/{runId}/log/failure (the `FailRunLog` operationId).
-	FailRunLogWithResponse(ctx context.Context, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*FailRunLogResponse, error)
-
-	// ReportRunObservationWithBodyWithResponse Report a Run observation
-	//
-	// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the Run's execution cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /controller/v1/runs/{runId}/observations (the `ReportRunObservation` operationId).
-	ReportRunObservationWithBodyWithResponse(ctx context.Context, runID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportRunObservationResponse, error)
-
-	// ReportRunObservationWithResponse Report a Run observation
-	//
-	// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the Run's execution cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /controller/v1/runs/{runId}/observations (the `ReportRunObservation` operationId).
-	ReportRunObservationWithResponse(ctx context.Context, runID openapi_types.UUID, body ReportRunObservationJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportRunObservationResponse, error)
-
-	// UploadRunArtifactWithBodyWithResponse Upload one declared artifact from the Run harness
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /execution/v1/runs/{runId}/artifacts/{artifactName} (the `UploadRunArtifact` operationId).
-	UploadRunArtifactWithBodyWithResponse(ctx context.Context, runID openapi_types.UUID, artifactName CatalogName, params *UploadRunArtifactParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadRunArtifactResponse, error)
-
-	// DownloadRunInputWithResponse Download one explicitly bound input for the Run harness
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /execution/v1/runs/{runId}/inputs/{inputName} (the `DownloadRunInput` operationId).
-	DownloadRunInputWithResponse(ctx context.Context, runID openapi_types.UUID, inputName CatalogName, reqEditors ...RequestEditorFn) (*DownloadRunInputResponse, error)
+	// Corresponds with GET /execution/v1/executions/{executionId}/inputs/{inputName} (the `DownloadExecutionInput` operationId).
+	DownloadExecutionInputWithResponse(ctx context.Context, executionID openapi_types.UUID, inputName CatalogName, reqEditors ...RequestEditorFn) (*DownloadExecutionInputResponse, error)
 
 	// GetHealthWithResponse Check server health
 	//
@@ -23893,6 +24034,400 @@ func (r EnrollControllerResponse) ContentType() string {
 	return ""
 }
 
+type GetExecutionLogCursorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LogCursor
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Problem
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *Problem
+	// ApplicationProblemJSON405 the response for an HTTP 405 `application/problem+json` response
+	ApplicationProblemJSON405 *Problem
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetExecutionLogCursorResponse) GetJSON200() *LogCursor {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetExecutionLogCursorResponse) GetApplicationProblemJSON401() *Problem {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetExecutionLogCursorResponse) GetApplicationProblemJSON404() *Problem {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON405 returns the response for an HTTP 405 `application/problem+json` response
+func (r GetExecutionLogCursorResponse) GetApplicationProblemJSON405() *Problem {
+	return r.ApplicationProblemJSON405
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetExecutionLogCursorResponse) GetApplicationProblemJSON500() *Problem {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetExecutionLogCursorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetExecutionLogCursorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetExecutionLogCursorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetExecutionLogCursorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SealExecutionLogResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *Problem
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Problem
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *Problem
+	// ApplicationProblemJSON405 the response for an HTTP 405 `application/problem+json` response
+	ApplicationProblemJSON405 *Problem
+	// ApplicationProblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationProblemJSON409 *Problem
+	// ApplicationProblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationProblemJSON413 *RequestTooLargeResponse
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *Problem
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SealExecutionLogResponse) GetApplicationProblemJSON400() *Problem {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SealExecutionLogResponse) GetApplicationProblemJSON401() *Problem {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SealExecutionLogResponse) GetApplicationProblemJSON404() *Problem {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON405 returns the response for an HTTP 405 `application/problem+json` response
+func (r SealExecutionLogResponse) GetApplicationProblemJSON405() *Problem {
+	return r.ApplicationProblemJSON405
+}
+
+// GetApplicationProblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SealExecutionLogResponse) GetApplicationProblemJSON409() *Problem {
+	return r.ApplicationProblemJSON409
+}
+
+// GetApplicationProblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r SealExecutionLogResponse) GetApplicationProblemJSON413() *RequestTooLargeResponse {
+	return r.ApplicationProblemJSON413
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r SealExecutionLogResponse) GetApplicationProblemJSON500() *Problem {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r SealExecutionLogResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SealExecutionLogResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SealExecutionLogResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SealExecutionLogResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AppendExecutionLogChunkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *Problem
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Problem
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *Problem
+	// ApplicationProblemJSON405 the response for an HTTP 405 `application/problem+json` response
+	ApplicationProblemJSON405 *Problem
+	// ApplicationProblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationProblemJSON409 *Problem
+	// ApplicationProblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationProblemJSON413 *Problem
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *Problem
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AppendExecutionLogChunkResponse) GetApplicationProblemJSON400() *Problem {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r AppendExecutionLogChunkResponse) GetApplicationProblemJSON401() *Problem {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r AppendExecutionLogChunkResponse) GetApplicationProblemJSON404() *Problem {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON405 returns the response for an HTTP 405 `application/problem+json` response
+func (r AppendExecutionLogChunkResponse) GetApplicationProblemJSON405() *Problem {
+	return r.ApplicationProblemJSON405
+}
+
+// GetApplicationProblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r AppendExecutionLogChunkResponse) GetApplicationProblemJSON409() *Problem {
+	return r.ApplicationProblemJSON409
+}
+
+// GetApplicationProblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r AppendExecutionLogChunkResponse) GetApplicationProblemJSON413() *Problem {
+	return r.ApplicationProblemJSON413
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r AppendExecutionLogChunkResponse) GetApplicationProblemJSON500() *Problem {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r AppendExecutionLogChunkResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AppendExecutionLogChunkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AppendExecutionLogChunkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AppendExecutionLogChunkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FailExecutionLogResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *Problem
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Problem
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *Problem
+	// ApplicationProblemJSON405 the response for an HTTP 405 `application/problem+json` response
+	ApplicationProblemJSON405 *Problem
+	// ApplicationProblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationProblemJSON409 *Problem
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *Problem
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r FailExecutionLogResponse) GetApplicationProblemJSON400() *Problem {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r FailExecutionLogResponse) GetApplicationProblemJSON401() *Problem {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r FailExecutionLogResponse) GetApplicationProblemJSON404() *Problem {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON405 returns the response for an HTTP 405 `application/problem+json` response
+func (r FailExecutionLogResponse) GetApplicationProblemJSON405() *Problem {
+	return r.ApplicationProblemJSON405
+}
+
+// GetApplicationProblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r FailExecutionLogResponse) GetApplicationProblemJSON409() *Problem {
+	return r.ApplicationProblemJSON409
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r FailExecutionLogResponse) GetApplicationProblemJSON500() *Problem {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r FailExecutionLogResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FailExecutionLogResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FailExecutionLogResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FailExecutionLogResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReportExecutionObservationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *Problem
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Problem
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *Problem
+	// ApplicationProblemJSON405 the response for an HTTP 405 `application/problem+json` response
+	ApplicationProblemJSON405 *Problem
+	// ApplicationProblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationProblemJSON409 *Problem
+	// ApplicationProblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationProblemJSON413 *RequestTooLargeResponse
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *Problem
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ReportExecutionObservationResponse) GetApplicationProblemJSON400() *Problem {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ReportExecutionObservationResponse) GetApplicationProblemJSON401() *Problem {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ReportExecutionObservationResponse) GetApplicationProblemJSON404() *Problem {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON405 returns the response for an HTTP 405 `application/problem+json` response
+func (r ReportExecutionObservationResponse) GetApplicationProblemJSON405() *Problem {
+	return r.ApplicationProblemJSON405
+}
+
+// GetApplicationProblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ReportExecutionObservationResponse) GetApplicationProblemJSON409() *Problem {
+	return r.ApplicationProblemJSON409
+}
+
+// GetApplicationProblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r ReportExecutionObservationResponse) GetApplicationProblemJSON413() *RequestTooLargeResponse {
+	return r.ApplicationProblemJSON413
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ReportExecutionObservationResponse) GetApplicationProblemJSON500() *Problem {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ReportExecutionObservationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportExecutionObservationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportExecutionObservationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReportExecutionObservationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ReplaceKargoStageSnapshotResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -24294,242 +24829,7 @@ func (r ReportKargoPromotionReconciliationResponse) ContentType() string {
 	return ""
 }
 
-type GetRunLogCursorResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *LogCursor
-	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationProblemJSON401 *Problem
-	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationProblemJSON404 *Problem
-	// ApplicationProblemJSON405 the response for an HTTP 405 `application/problem+json` response
-	ApplicationProblemJSON405 *Problem
-	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
-	ApplicationProblemJSON500 *Problem
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetRunLogCursorResponse) GetJSON200() *LogCursor {
-	return r.JSON200
-}
-
-// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r GetRunLogCursorResponse) GetApplicationProblemJSON401() *Problem {
-	return r.ApplicationProblemJSON401
-}
-
-// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r GetRunLogCursorResponse) GetApplicationProblemJSON404() *Problem {
-	return r.ApplicationProblemJSON404
-}
-
-// GetApplicationProblemJSON405 returns the response for an HTTP 405 `application/problem+json` response
-func (r GetRunLogCursorResponse) GetApplicationProblemJSON405() *Problem {
-	return r.ApplicationProblemJSON405
-}
-
-// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r GetRunLogCursorResponse) GetApplicationProblemJSON500() *Problem {
-	return r.ApplicationProblemJSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r GetRunLogCursorResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r GetRunLogCursorResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetRunLogCursorResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetRunLogCursorResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type SealRunLogResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationProblemJSON400 *Problem
-	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationProblemJSON401 *Problem
-	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationProblemJSON404 *Problem
-	// ApplicationProblemJSON405 the response for an HTTP 405 `application/problem+json` response
-	ApplicationProblemJSON405 *Problem
-	// ApplicationProblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationProblemJSON409 *Problem
-	// ApplicationProblemJSON413 the response for an HTTP 413 `application/problem+json` response
-	ApplicationProblemJSON413 *RequestTooLargeResponse
-	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
-	ApplicationProblemJSON500 *Problem
-}
-
-// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r SealRunLogResponse) GetApplicationProblemJSON400() *Problem {
-	return r.ApplicationProblemJSON400
-}
-
-// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r SealRunLogResponse) GetApplicationProblemJSON401() *Problem {
-	return r.ApplicationProblemJSON401
-}
-
-// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r SealRunLogResponse) GetApplicationProblemJSON404() *Problem {
-	return r.ApplicationProblemJSON404
-}
-
-// GetApplicationProblemJSON405 returns the response for an HTTP 405 `application/problem+json` response
-func (r SealRunLogResponse) GetApplicationProblemJSON405() *Problem {
-	return r.ApplicationProblemJSON405
-}
-
-// GetApplicationProblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r SealRunLogResponse) GetApplicationProblemJSON409() *Problem {
-	return r.ApplicationProblemJSON409
-}
-
-// GetApplicationProblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
-func (r SealRunLogResponse) GetApplicationProblemJSON413() *RequestTooLargeResponse {
-	return r.ApplicationProblemJSON413
-}
-
-// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r SealRunLogResponse) GetApplicationProblemJSON500() *Problem {
-	return r.ApplicationProblemJSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r SealRunLogResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r SealRunLogResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r SealRunLogResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r SealRunLogResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type AppendRunLogChunkResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationProblemJSON400 *Problem
-	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationProblemJSON401 *Problem
-	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationProblemJSON404 *Problem
-	// ApplicationProblemJSON405 the response for an HTTP 405 `application/problem+json` response
-	ApplicationProblemJSON405 *Problem
-	// ApplicationProblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationProblemJSON409 *Problem
-	// ApplicationProblemJSON413 the response for an HTTP 413 `application/problem+json` response
-	ApplicationProblemJSON413 *Problem
-	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
-	ApplicationProblemJSON500 *Problem
-}
-
-// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r AppendRunLogChunkResponse) GetApplicationProblemJSON400() *Problem {
-	return r.ApplicationProblemJSON400
-}
-
-// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r AppendRunLogChunkResponse) GetApplicationProblemJSON401() *Problem {
-	return r.ApplicationProblemJSON401
-}
-
-// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r AppendRunLogChunkResponse) GetApplicationProblemJSON404() *Problem {
-	return r.ApplicationProblemJSON404
-}
-
-// GetApplicationProblemJSON405 returns the response for an HTTP 405 `application/problem+json` response
-func (r AppendRunLogChunkResponse) GetApplicationProblemJSON405() *Problem {
-	return r.ApplicationProblemJSON405
-}
-
-// GetApplicationProblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r AppendRunLogChunkResponse) GetApplicationProblemJSON409() *Problem {
-	return r.ApplicationProblemJSON409
-}
-
-// GetApplicationProblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
-func (r AppendRunLogChunkResponse) GetApplicationProblemJSON413() *Problem {
-	return r.ApplicationProblemJSON413
-}
-
-// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r AppendRunLogChunkResponse) GetApplicationProblemJSON500() *Problem {
-	return r.ApplicationProblemJSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r AppendRunLogChunkResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r AppendRunLogChunkResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r AppendRunLogChunkResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r AppendRunLogChunkResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type FailRunLogResponse struct {
+type UploadExecutionArtifactResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
@@ -24547,42 +24847,42 @@ type FailRunLogResponse struct {
 }
 
 // GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r FailRunLogResponse) GetApplicationProblemJSON400() *Problem {
+func (r UploadExecutionArtifactResponse) GetApplicationProblemJSON400() *Problem {
 	return r.ApplicationProblemJSON400
 }
 
 // GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r FailRunLogResponse) GetApplicationProblemJSON401() *Problem {
+func (r UploadExecutionArtifactResponse) GetApplicationProblemJSON401() *Problem {
 	return r.ApplicationProblemJSON401
 }
 
 // GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r FailRunLogResponse) GetApplicationProblemJSON404() *Problem {
+func (r UploadExecutionArtifactResponse) GetApplicationProblemJSON404() *Problem {
 	return r.ApplicationProblemJSON404
 }
 
 // GetApplicationProblemJSON405 returns the response for an HTTP 405 `application/problem+json` response
-func (r FailRunLogResponse) GetApplicationProblemJSON405() *Problem {
+func (r UploadExecutionArtifactResponse) GetApplicationProblemJSON405() *Problem {
 	return r.ApplicationProblemJSON405
 }
 
 // GetApplicationProblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r FailRunLogResponse) GetApplicationProblemJSON409() *Problem {
+func (r UploadExecutionArtifactResponse) GetApplicationProblemJSON409() *Problem {
 	return r.ApplicationProblemJSON409
 }
 
 // GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r FailRunLogResponse) GetApplicationProblemJSON500() *Problem {
+func (r UploadExecutionArtifactResponse) GetApplicationProblemJSON500() *Problem {
 	return r.ApplicationProblemJSON500
 }
 
 // GetBody returns the raw response body bytes
-func (r FailRunLogResponse) GetBody() []byte {
+func (r UploadExecutionArtifactResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r FailRunLogResponse) Status() string {
+func (r UploadExecutionArtifactResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -24590,7 +24890,7 @@ func (r FailRunLogResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r FailRunLogResponse) StatusCode() int {
+func (r UploadExecutionArtifactResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -24598,178 +24898,19 @@ func (r FailRunLogResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r FailRunLogResponse) ContentType() string {
+func (r UploadExecutionArtifactResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
 	return ""
 }
 
-type ReportRunObservationResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationProblemJSON400 *Problem
-	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationProblemJSON401 *Problem
-	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationProblemJSON404 *Problem
-	// ApplicationProblemJSON405 the response for an HTTP 405 `application/problem+json` response
-	ApplicationProblemJSON405 *Problem
-	// ApplicationProblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationProblemJSON409 *Problem
-	// ApplicationProblemJSON413 the response for an HTTP 413 `application/problem+json` response
-	ApplicationProblemJSON413 *RequestTooLargeResponse
-	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
-	ApplicationProblemJSON500 *Problem
-}
-
-// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r ReportRunObservationResponse) GetApplicationProblemJSON400() *Problem {
-	return r.ApplicationProblemJSON400
-}
-
-// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ReportRunObservationResponse) GetApplicationProblemJSON401() *Problem {
-	return r.ApplicationProblemJSON401
-}
-
-// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r ReportRunObservationResponse) GetApplicationProblemJSON404() *Problem {
-	return r.ApplicationProblemJSON404
-}
-
-// GetApplicationProblemJSON405 returns the response for an HTTP 405 `application/problem+json` response
-func (r ReportRunObservationResponse) GetApplicationProblemJSON405() *Problem {
-	return r.ApplicationProblemJSON405
-}
-
-// GetApplicationProblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r ReportRunObservationResponse) GetApplicationProblemJSON409() *Problem {
-	return r.ApplicationProblemJSON409
-}
-
-// GetApplicationProblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
-func (r ReportRunObservationResponse) GetApplicationProblemJSON413() *RequestTooLargeResponse {
-	return r.ApplicationProblemJSON413
-}
-
-// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r ReportRunObservationResponse) GetApplicationProblemJSON500() *Problem {
-	return r.ApplicationProblemJSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r ReportRunObservationResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ReportRunObservationResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ReportRunObservationResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ReportRunObservationResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type UploadRunArtifactResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationProblemJSON400 *Problem
-	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationProblemJSON401 *Problem
-	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationProblemJSON404 *Problem
-	// ApplicationProblemJSON405 the response for an HTTP 405 `application/problem+json` response
-	ApplicationProblemJSON405 *Problem
-	// ApplicationProblemJSON409 the response for an HTTP 409 `application/problem+json` response
-	ApplicationProblemJSON409 *Problem
-	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
-	ApplicationProblemJSON500 *Problem
-}
-
-// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r UploadRunArtifactResponse) GetApplicationProblemJSON400() *Problem {
-	return r.ApplicationProblemJSON400
-}
-
-// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r UploadRunArtifactResponse) GetApplicationProblemJSON401() *Problem {
-	return r.ApplicationProblemJSON401
-}
-
-// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r UploadRunArtifactResponse) GetApplicationProblemJSON404() *Problem {
-	return r.ApplicationProblemJSON404
-}
-
-// GetApplicationProblemJSON405 returns the response for an HTTP 405 `application/problem+json` response
-func (r UploadRunArtifactResponse) GetApplicationProblemJSON405() *Problem {
-	return r.ApplicationProblemJSON405
-}
-
-// GetApplicationProblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
-func (r UploadRunArtifactResponse) GetApplicationProblemJSON409() *Problem {
-	return r.ApplicationProblemJSON409
-}
-
-// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r UploadRunArtifactResponse) GetApplicationProblemJSON500() *Problem {
-	return r.ApplicationProblemJSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r UploadRunArtifactResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r UploadRunArtifactResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r UploadRunArtifactResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r UploadRunArtifactResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-// DownloadRunInputResponse200Headers the declared response headers of an HTTP 200 response for DownloadRunInput
-type DownloadRunInputResponse200Headers struct {
+// DownloadExecutionInputResponse200Headers the declared response headers of an HTTP 200 response for DownloadExecutionInput
+type DownloadExecutionInputResponse200Headers struct {
 	Digest *string
 }
 
-type DownloadRunInputResponse struct {
+type DownloadExecutionInputResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -24781,36 +24922,36 @@ type DownloadRunInputResponse struct {
 	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
 	ApplicationProblemJSON500 *Problem
 	// Headers200 the parsed response headers for an HTTP 200 response
-	Headers200 *DownloadRunInputResponse200Headers
+	Headers200 *DownloadExecutionInputResponse200Headers
 }
 
 // GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r DownloadRunInputResponse) GetApplicationProblemJSON401() *Problem {
+func (r DownloadExecutionInputResponse) GetApplicationProblemJSON401() *Problem {
 	return r.ApplicationProblemJSON401
 }
 
 // GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r DownloadRunInputResponse) GetApplicationProblemJSON404() *Problem {
+func (r DownloadExecutionInputResponse) GetApplicationProblemJSON404() *Problem {
 	return r.ApplicationProblemJSON404
 }
 
 // GetApplicationProblemJSON405 returns the response for an HTTP 405 `application/problem+json` response
-func (r DownloadRunInputResponse) GetApplicationProblemJSON405() *Problem {
+func (r DownloadExecutionInputResponse) GetApplicationProblemJSON405() *Problem {
 	return r.ApplicationProblemJSON405
 }
 
 // GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
-func (r DownloadRunInputResponse) GetApplicationProblemJSON500() *Problem {
+func (r DownloadExecutionInputResponse) GetApplicationProblemJSON500() *Problem {
 	return r.ApplicationProblemJSON500
 }
 
 // GetBody returns the raw response body bytes
-func (r DownloadRunInputResponse) GetBody() []byte {
+func (r DownloadExecutionInputResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r DownloadRunInputResponse) Status() string {
+func (r DownloadExecutionInputResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -24818,7 +24959,7 @@ func (r DownloadRunInputResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r DownloadRunInputResponse) StatusCode() int {
+func (r DownloadExecutionInputResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -24826,7 +24967,7 @@ func (r DownloadRunInputResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r DownloadRunInputResponse) ContentType() string {
+func (r DownloadExecutionInputResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -26277,8 +26418,8 @@ func (c *ClientWithResponses) ListRepositoryRefreshAttemptsWithResponse(ctx cont
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/v1/repositories/{repositoryId}/refresh-attempts (the `RefreshRepository` operationId).
-func (c *ClientWithResponses) RefreshRepositoryWithResponse(ctx context.Context, repositoryID openapi_types.UUID, reqEditors ...RequestEditorFn) (*RefreshRepositoryResponse, error) {
-	rsp, err := c.RefreshRepository(ctx, repositoryID, reqEditors...)
+func (c *ClientWithResponses) RefreshRepositoryWithResponse(ctx context.Context, repositoryID openapi_types.UUID, params *RefreshRepositoryParams, reqEditors ...RequestEditorFn) (*RefreshRepositoryResponse, error) {
+	rsp, err := c.RefreshRepository(ctx, repositoryID, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -26487,7 +26628,7 @@ func (c *ClientWithResponses) RerunRunWithResponse(ctx context.Context, runID op
 
 // DecideRunReviewWithBodyWithResponse Decide a Run review
 //
-// Approves or rejects a queued Git-triggered Run awaiting review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
+// Approves or rejects a queued Run awaiting trigger or apply review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26502,7 +26643,7 @@ func (c *ClientWithResponses) DecideRunReviewWithBodyWithResponse(ctx context.Co
 
 // DecideRunReviewWithResponse Decide a Run review
 //
-// Approves or rejects a queued Git-triggered Run awaiting review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
+// Approves or rejects a queued Run awaiting trigger or apply review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26629,6 +26770,105 @@ func (c *ClientWithResponses) EnrollControllerWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseEnrollControllerResponse(rsp)
+}
+
+// GetExecutionLogCursorWithResponse Get the durable execution log cursor
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /controller/v1/executions/{executionId}/log (the `GetExecutionLogCursor` operationId).
+func (c *ClientWithResponses) GetExecutionLogCursorWithResponse(ctx context.Context, executionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetExecutionLogCursorResponse, error) {
+	rsp, err := c.GetExecutionLogCursor(ctx, executionID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetExecutionLogCursorResponse(rsp)
+}
+
+// SealExecutionLogWithBodyWithResponse Seal the durable execution log
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controller/v1/executions/{executionId}/log (the `SealExecutionLog` operationId).
+func (c *ClientWithResponses) SealExecutionLogWithBodyWithResponse(ctx context.Context, executionID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SealExecutionLogResponse, error) {
+	rsp, err := c.SealExecutionLogWithBody(ctx, executionID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSealExecutionLogResponse(rsp)
+}
+
+// SealExecutionLogWithResponse Seal the durable execution log
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controller/v1/executions/{executionId}/log (the `SealExecutionLog` operationId).
+func (c *ClientWithResponses) SealExecutionLogWithResponse(ctx context.Context, executionID openapi_types.UUID, body SealExecutionLogJSONRequestBody, reqEditors ...RequestEditorFn) (*SealExecutionLogResponse, error) {
+	rsp, err := c.SealExecutionLog(ctx, executionID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSealExecutionLogResponse(rsp)
+}
+
+// AppendExecutionLogChunkWithBodyWithResponse Append a Run log chunk
+//
+// Durably stores a log chunk for an execution managed by the authenticated controller. Repeating the same bytes at the same offset is idempotent.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controller/v1/executions/{executionId}/log-chunks (the `AppendExecutionLogChunk` operationId).
+func (c *ClientWithResponses) AppendExecutionLogChunkWithBodyWithResponse(ctx context.Context, executionID openapi_types.UUID, params *AppendExecutionLogChunkParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AppendExecutionLogChunkResponse, error) {
+	rsp, err := c.AppendExecutionLogChunkWithBody(ctx, executionID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAppendExecutionLogChunkResponse(rsp)
+}
+
+// FailExecutionLogWithResponse Mark the durable execution log as failed
+//
+// Closes an incomplete log for an execution managed by the authenticated controller when its Kubernetes source has disappeared. Durable chunks remain available for partial viewing. Repeating the failure is idempotent.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controller/v1/executions/{executionId}/log/failure (the `FailExecutionLog` operationId).
+func (c *ClientWithResponses) FailExecutionLogWithResponse(ctx context.Context, executionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*FailExecutionLogResponse, error) {
+	rsp, err := c.FailExecutionLog(ctx, executionID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFailExecutionLogResponse(rsp)
+}
+
+// ReportExecutionObservationWithBodyWithResponse Report a Run observation
+//
+// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the execution's Cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controller/v1/executions/{executionId}/observations (the `ReportExecutionObservation` operationId).
+func (c *ClientWithResponses) ReportExecutionObservationWithBodyWithResponse(ctx context.Context, executionID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportExecutionObservationResponse, error) {
+	rsp, err := c.ReportExecutionObservationWithBody(ctx, executionID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportExecutionObservationResponse(rsp)
+}
+
+// ReportExecutionObservationWithResponse Report a Run observation
+//
+// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the execution's Cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /controller/v1/executions/{executionId}/observations (the `ReportExecutionObservation` operationId).
+func (c *ClientWithResponses) ReportExecutionObservationWithResponse(ctx context.Context, executionID openapi_types.UUID, body ReportExecutionObservationJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportExecutionObservationResponse, error) {
+	rsp, err := c.ReportExecutionObservation(ctx, executionID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportExecutionObservationResponse(rsp)
 }
 
 // ReplaceKargoStageSnapshotWithBodyWithResponse Submit one complete observed Kargo Stage snapshot
@@ -26762,129 +27002,30 @@ func (c *ClientWithResponses) ReportKargoPromotionReconciliationWithResponse(ctx
 	return ParseReportKargoPromotionReconciliationResponse(rsp)
 }
 
-// GetRunLogCursorWithResponse Get the durable Run log cursor
+// UploadExecutionArtifactWithBodyWithResponse Upload one declared artifact from the Run harness
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /execution/v1/executions/{executionId}/artifacts/{artifactName} (the `UploadExecutionArtifact` operationId).
+func (c *ClientWithResponses) UploadExecutionArtifactWithBodyWithResponse(ctx context.Context, executionID openapi_types.UUID, artifactName CatalogName, params *UploadExecutionArtifactParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadExecutionArtifactResponse, error) {
+	rsp, err := c.UploadExecutionArtifactWithBody(ctx, executionID, artifactName, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUploadExecutionArtifactResponse(rsp)
+}
+
+// DownloadExecutionInputWithResponse Download one explicitly bound input for the Run harness
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /controller/v1/runs/{runId}/log (the `GetRunLogCursor` operationId).
-func (c *ClientWithResponses) GetRunLogCursorWithResponse(ctx context.Context, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetRunLogCursorResponse, error) {
-	rsp, err := c.GetRunLogCursor(ctx, runID, reqEditors...)
+// Corresponds with GET /execution/v1/executions/{executionId}/inputs/{inputName} (the `DownloadExecutionInput` operationId).
+func (c *ClientWithResponses) DownloadExecutionInputWithResponse(ctx context.Context, executionID openapi_types.UUID, inputName CatalogName, reqEditors ...RequestEditorFn) (*DownloadExecutionInputResponse, error) {
+	rsp, err := c.DownloadExecutionInput(ctx, executionID, inputName, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseGetRunLogCursorResponse(rsp)
-}
-
-// SealRunLogWithBodyWithResponse Seal the durable Run log
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /controller/v1/runs/{runId}/log (the `SealRunLog` operationId).
-func (c *ClientWithResponses) SealRunLogWithBodyWithResponse(ctx context.Context, runID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SealRunLogResponse, error) {
-	rsp, err := c.SealRunLogWithBody(ctx, runID, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSealRunLogResponse(rsp)
-}
-
-// SealRunLogWithResponse Seal the durable Run log
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /controller/v1/runs/{runId}/log (the `SealRunLog` operationId).
-func (c *ClientWithResponses) SealRunLogWithResponse(ctx context.Context, runID openapi_types.UUID, body SealRunLogJSONRequestBody, reqEditors ...RequestEditorFn) (*SealRunLogResponse, error) {
-	rsp, err := c.SealRunLog(ctx, runID, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSealRunLogResponse(rsp)
-}
-
-// AppendRunLogChunkWithBodyWithResponse Append a Run log chunk
-//
-// Durably stores a log chunk for a Run managed by the authenticated controller. Repeating the same bytes at the same offset is idempotent.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /controller/v1/runs/{runId}/log-chunks (the `AppendRunLogChunk` operationId).
-func (c *ClientWithResponses) AppendRunLogChunkWithBodyWithResponse(ctx context.Context, runID openapi_types.UUID, params *AppendRunLogChunkParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AppendRunLogChunkResponse, error) {
-	rsp, err := c.AppendRunLogChunkWithBody(ctx, runID, params, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseAppendRunLogChunkResponse(rsp)
-}
-
-// FailRunLogWithResponse Mark the durable Run log as failed
-//
-// Closes an incomplete log for a Run managed by the authenticated controller when its Kubernetes source has disappeared. Durable chunks remain available for partial viewing. Repeating the failure is idempotent.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /controller/v1/runs/{runId}/log/failure (the `FailRunLog` operationId).
-func (c *ClientWithResponses) FailRunLogWithResponse(ctx context.Context, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*FailRunLogResponse, error) {
-	rsp, err := c.FailRunLog(ctx, runID, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseFailRunLogResponse(rsp)
-}
-
-// ReportRunObservationWithBodyWithResponse Report a Run observation
-//
-// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the Run's execution cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /controller/v1/runs/{runId}/observations (the `ReportRunObservation` operationId).
-func (c *ClientWithResponses) ReportRunObservationWithBodyWithResponse(ctx context.Context, runID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportRunObservationResponse, error) {
-	rsp, err := c.ReportRunObservationWithBody(ctx, runID, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseReportRunObservationResponse(rsp)
-}
-
-// ReportRunObservationWithResponse Report a Run observation
-//
-// Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the Run's execution cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /controller/v1/runs/{runId}/observations (the `ReportRunObservation` operationId).
-func (c *ClientWithResponses) ReportRunObservationWithResponse(ctx context.Context, runID openapi_types.UUID, body ReportRunObservationJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportRunObservationResponse, error) {
-	rsp, err := c.ReportRunObservation(ctx, runID, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseReportRunObservationResponse(rsp)
-}
-
-// UploadRunArtifactWithBodyWithResponse Upload one declared artifact from the Run harness
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /execution/v1/runs/{runId}/artifacts/{artifactName} (the `UploadRunArtifact` operationId).
-func (c *ClientWithResponses) UploadRunArtifactWithBodyWithResponse(ctx context.Context, runID openapi_types.UUID, artifactName CatalogName, params *UploadRunArtifactParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadRunArtifactResponse, error) {
-	rsp, err := c.UploadRunArtifactWithBody(ctx, runID, artifactName, params, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUploadRunArtifactResponse(rsp)
-}
-
-// DownloadRunInputWithResponse Download one explicitly bound input for the Run harness
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /execution/v1/runs/{runId}/inputs/{inputName} (the `DownloadRunInput` operationId).
-func (c *ClientWithResponses) DownloadRunInputWithResponse(ctx context.Context, runID openapi_types.UUID, inputName CatalogName, reqEditors ...RequestEditorFn) (*DownloadRunInputResponse, error) {
-	rsp, err := c.DownloadRunInput(ctx, runID, inputName, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDownloadRunInputResponse(rsp)
+	return ParseDownloadExecutionInputResponse(rsp)
 }
 
 // GetHealthWithResponse Check server health
@@ -32858,6 +32999,337 @@ func ParseEnrollControllerResponse(rsp *http.Response) (*EnrollControllerRespons
 	return response, nil
 }
 
+// ParseGetExecutionLogCursorResponse parses an HTTP response from a GetExecutionLogCursorWithResponse call
+func ParseGetExecutionLogCursorResponse(rsp *http.Response) (*GetExecutionLogCursorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetExecutionLogCursorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LogCursor
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSealExecutionLogResponse parses an HTTP response from a SealExecutionLogWithResponse call
+func ParseSealExecutionLogResponse(rsp *http.Response) (*SealExecutionLogResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SealExecutionLogResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLargeResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAppendExecutionLogChunkResponse parses an HTTP response from a AppendExecutionLogChunkWithResponse call
+func ParseAppendExecutionLogChunkResponse(rsp *http.Response) (*AppendExecutionLogChunkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AppendExecutionLogChunkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFailExecutionLogResponse parses an HTTP response from a FailExecutionLogWithResponse call
+func ParseFailExecutionLogResponse(rsp *http.Response) (*FailExecutionLogResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FailExecutionLogResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReportExecutionObservationResponse parses an HTTP response from a ReportExecutionObservationWithResponse call
+func ParseReportExecutionObservationResponse(rsp *http.Response) (*ReportExecutionObservationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportExecutionObservationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest RequestTooLargeResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseReplaceKargoStageSnapshotResponse parses an HTTP response from a ReplaceKargoStageSnapshotWithResponse call
 func ParseReplaceKargoStageSnapshotResponse(rsp *http.Response) (*ReplaceKargoStageSnapshotResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -33199,211 +33671,15 @@ func ParseReportKargoPromotionReconciliationResponse(rsp *http.Response) (*Repor
 	return response, nil
 }
 
-// ParseGetRunLogCursorResponse parses an HTTP response from a GetRunLogCursorWithResponse call
-func ParseGetRunLogCursorResponse(rsp *http.Response) (*GetRunLogCursorResponse, error) {
+// ParseUploadExecutionArtifactResponse parses an HTTP response from a UploadExecutionArtifactWithResponse call
+func ParseUploadExecutionArtifactResponse(rsp *http.Response) (*UploadExecutionArtifactResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &GetRunLogCursorResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest LogCursor
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON405 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseSealRunLogResponse parses an HTTP response from a SealRunLogWithResponse call
-func ParseSealRunLogResponse(rsp *http.Response) (*SealRunLogResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &SealRunLogResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON405 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
-		var dest RequestTooLargeResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON413 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseAppendRunLogChunkResponse parses an HTTP response from a AppendRunLogChunkWithResponse call
-func ParseAppendRunLogChunkResponse(rsp *http.Response) (*AppendRunLogChunkResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &AppendRunLogChunkResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON405 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON413 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseFailRunLogResponse parses an HTTP response from a FailRunLogWithResponse call
-func ParseFailRunLogResponse(rsp *http.Response) (*FailRunLogResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &FailRunLogResponse{
+	response := &UploadExecutionArtifactResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -33459,150 +33735,15 @@ func ParseFailRunLogResponse(rsp *http.Response) (*FailRunLogResponse, error) {
 	return response, nil
 }
 
-// ParseReportRunObservationResponse parses an HTTP response from a ReportRunObservationWithResponse call
-func ParseReportRunObservationResponse(rsp *http.Response) (*ReportRunObservationResponse, error) {
+// ParseDownloadExecutionInputResponse parses an HTTP response from a DownloadExecutionInputWithResponse call
+func ParseDownloadExecutionInputResponse(rsp *http.Response) (*DownloadExecutionInputResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &ReportRunObservationResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON405 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
-		var dest RequestTooLargeResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON413 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseUploadRunArtifactResponse parses an HTTP response from a UploadRunArtifactWithResponse call
-func ParseUploadRunArtifactResponse(rsp *http.Response) (*UploadRunArtifactResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &UploadRunArtifactResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON405 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationProblemJSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseDownloadRunInputResponse parses an HTTP response from a DownloadRunInputWithResponse call
-func ParseDownloadRunInputResponse(rsp *http.Response) (*DownloadRunInputResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DownloadRunInputResponse{
+	response := &DownloadExecutionInputResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -33640,7 +33781,7 @@ func ParseDownloadRunInputResponse(rsp *http.Response) (*DownloadRunInputRespons
 
 	switch {
 	case rsp.StatusCode == 200:
-		var headers DownloadRunInputResponse200Headers
+		var headers DownloadExecutionInputResponse200Headers
 		if values := rsp.Header.Values("Digest"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Digest", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -33947,7 +34088,7 @@ type ServerInterface interface {
 	ListRepositoryRefreshAttempts(w http.ResponseWriter, r *http.Request, repositoryID openapi_types.UUID, params ListRepositoryRefreshAttemptsParams)
 	// RefreshRepository Refresh a repository now
 	// (POST /api/v1/repositories/{repositoryId}/refresh-attempts)
-	RefreshRepository(w http.ResponseWriter, r *http.Request, repositoryID openapi_types.UUID)
+	RefreshRepository(w http.ResponseWriter, r *http.Request, repositoryID openapi_types.UUID, params RefreshRepositoryParams)
 	// TestRepositoryConnection Test a repository connection
 	// (POST /api/v1/repository-connection-tests)
 	TestRepositoryConnection(w http.ResponseWriter, r *http.Request)
@@ -33999,6 +34140,21 @@ type ServerInterface interface {
 	// EnrollController Enroll a cluster controller
 	// (POST /controller/v1/enroll)
 	EnrollController(w http.ResponseWriter, r *http.Request)
+	// GetExecutionLogCursor Get the durable execution log cursor
+	// (GET /controller/v1/executions/{executionId}/log)
+	GetExecutionLogCursor(w http.ResponseWriter, r *http.Request, executionID openapi_types.UUID)
+	// SealExecutionLog Seal the durable execution log
+	// (POST /controller/v1/executions/{executionId}/log)
+	SealExecutionLog(w http.ResponseWriter, r *http.Request, executionID openapi_types.UUID)
+	// AppendExecutionLogChunk Append a Run log chunk
+	// (POST /controller/v1/executions/{executionId}/log-chunks)
+	AppendExecutionLogChunk(w http.ResponseWriter, r *http.Request, executionID openapi_types.UUID, params AppendExecutionLogChunkParams)
+	// FailExecutionLog Mark the durable execution log as failed
+	// (POST /controller/v1/executions/{executionId}/log/failure)
+	FailExecutionLog(w http.ResponseWriter, r *http.Request, executionID openapi_types.UUID)
+	// ReportExecutionObservation Report a Run observation
+	// (POST /controller/v1/executions/{executionId}/observations)
+	ReportExecutionObservation(w http.ResponseWriter, r *http.Request, executionID openapi_types.UUID)
 	// ReplaceKargoStageSnapshot Submit one complete observed Kargo Stage snapshot
 	// (PUT /controller/v1/kargo/{integration}/stages)
 	ReplaceKargoStageSnapshot(w http.ResponseWriter, r *http.Request, integration CatalogName)
@@ -34014,27 +34170,12 @@ type ServerInterface interface {
 	// ReportKargoPromotionReconciliation Report Kargo Promotion identity or terminal outcome
 	// (POST /controller/v1/promotions/{promotionId}/reconciliation)
 	ReportKargoPromotionReconciliation(w http.ResponseWriter, r *http.Request, promotionID openapi_types.UUID)
-	// GetRunLogCursor Get the durable Run log cursor
-	// (GET /controller/v1/runs/{runId}/log)
-	GetRunLogCursor(w http.ResponseWriter, r *http.Request, runID openapi_types.UUID)
-	// SealRunLog Seal the durable Run log
-	// (POST /controller/v1/runs/{runId}/log)
-	SealRunLog(w http.ResponseWriter, r *http.Request, runID openapi_types.UUID)
-	// AppendRunLogChunk Append a Run log chunk
-	// (POST /controller/v1/runs/{runId}/log-chunks)
-	AppendRunLogChunk(w http.ResponseWriter, r *http.Request, runID openapi_types.UUID, params AppendRunLogChunkParams)
-	// FailRunLog Mark the durable Run log as failed
-	// (POST /controller/v1/runs/{runId}/log/failure)
-	FailRunLog(w http.ResponseWriter, r *http.Request, runID openapi_types.UUID)
-	// ReportRunObservation Report a Run observation
-	// (POST /controller/v1/runs/{runId}/observations)
-	ReportRunObservation(w http.ResponseWriter, r *http.Request, runID openapi_types.UUID)
-	// UploadRunArtifact Upload one declared artifact from the Run harness
-	// (PUT /execution/v1/runs/{runId}/artifacts/{artifactName})
-	UploadRunArtifact(w http.ResponseWriter, r *http.Request, runID openapi_types.UUID, artifactName CatalogName, params UploadRunArtifactParams)
-	// DownloadRunInput Download one explicitly bound input for the Run harness
-	// (GET /execution/v1/runs/{runId}/inputs/{inputName})
-	DownloadRunInput(w http.ResponseWriter, r *http.Request, runID openapi_types.UUID, inputName CatalogName)
+	// UploadExecutionArtifact Upload one declared artifact from the Run harness
+	// (PUT /execution/v1/executions/{executionId}/artifacts/{artifactName})
+	UploadExecutionArtifact(w http.ResponseWriter, r *http.Request, executionID openapi_types.UUID, artifactName CatalogName, params UploadExecutionArtifactParams)
+	// DownloadExecutionInput Download one explicitly bound input for the Run harness
+	// (GET /execution/v1/executions/{executionId}/inputs/{inputName})
+	DownloadExecutionInput(w http.ResponseWriter, r *http.Request, executionID openapi_types.UUID, inputName CatalogName)
 	// GetHealth Check server health
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -36895,8 +37036,24 @@ func (siw *ServerInterfaceWrapper) RefreshRepository(w http.ResponseWriter, r *h
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RefreshRepositoryParams
+
+	// ------------- Optional query parameter "rebaselineAt" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "rebaselineAt", r.URL.Query(), &params.RebaselineAt, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "rebaselineAt"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rebaselineAt", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RefreshRepository(w, r, repositoryID)
+		siw.Handler.RefreshRepository(w, r, repositoryID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37665,6 +37822,152 @@ func (siw *ServerInterfaceWrapper) EnrollController(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetExecutionLogCursor operation middleware
+func (siw *ServerInterfaceWrapper) GetExecutionLogCursor(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "executionId" -------------
+	var executionID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "executionId", r.PathValue("executionId"), &executionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "executionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetExecutionLogCursor(w, r, executionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SealExecutionLog operation middleware
+func (siw *ServerInterfaceWrapper) SealExecutionLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "executionId" -------------
+	var executionID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "executionId", r.PathValue("executionId"), &executionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "executionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SealExecutionLog(w, r, executionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AppendExecutionLogChunk operation middleware
+func (siw *ServerInterfaceWrapper) AppendExecutionLogChunk(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "executionId" -------------
+	var executionID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "executionId", r.PathValue("executionId"), &executionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "executionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AppendExecutionLogChunkParams
+
+	// ------------- Required query parameter "offsetBytes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "offsetBytes", r.URL.Query(), &params.OffsetBytes, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offsetBytes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offsetBytes", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AppendExecutionLogChunk(w, r, executionID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FailExecutionLog operation middleware
+func (siw *ServerInterfaceWrapper) FailExecutionLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "executionId" -------------
+	var executionID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "executionId", r.PathValue("executionId"), &executionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "executionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FailExecutionLog(w, r, executionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReportExecutionObservation operation middleware
+func (siw *ServerInterfaceWrapper) ReportExecutionObservation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "executionId" -------------
+	var executionID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "executionId", r.PathValue("executionId"), &executionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "executionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReportExecutionObservation(w, r, executionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReplaceKargoStageSnapshot operation middleware
 func (siw *ServerInterfaceWrapper) ReplaceKargoStageSnapshot(w http.ResponseWriter, r *http.Request) {
 
@@ -37802,164 +38105,18 @@ func (siw *ServerInterfaceWrapper) ReportKargoPromotionReconciliation(w http.Res
 	handler.ServeHTTP(w, r)
 }
 
-// GetRunLogCursor operation middleware
-func (siw *ServerInterfaceWrapper) GetRunLogCursor(w http.ResponseWriter, r *http.Request) {
+// UploadExecutionArtifact operation middleware
+func (siw *ServerInterfaceWrapper) UploadExecutionArtifact(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "runId" -------------
-	var runID openapi_types.UUID
+	// ------------- Path parameter "executionId" -------------
+	var executionID openapi_types.UUID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "executionId", r.PathValue("executionId"), &executionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetRunLogCursor(w, r, runID)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SealRunLog operation middleware
-func (siw *ServerInterfaceWrapper) SealRunLog(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "runId" -------------
-	var runID openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SealRunLog(w, r, runID)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// AppendRunLogChunk operation middleware
-func (siw *ServerInterfaceWrapper) AppendRunLogChunk(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "runId" -------------
-	var runID openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params AppendRunLogChunkParams
-
-	// ------------- Required query parameter "offsetBytes" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "offsetBytes", r.URL.Query(), &params.OffsetBytes, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offsetBytes"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offsetBytes", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AppendRunLogChunk(w, r, runID, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// FailRunLog operation middleware
-func (siw *ServerInterfaceWrapper) FailRunLog(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "runId" -------------
-	var runID openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.FailRunLog(w, r, runID)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ReportRunObservation operation middleware
-func (siw *ServerInterfaceWrapper) ReportRunObservation(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "runId" -------------
-	var runID openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ReportRunObservation(w, r, runID)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UploadRunArtifact operation middleware
-func (siw *ServerInterfaceWrapper) UploadRunArtifact(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "runId" -------------
-	var runID openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "executionId", Err: err})
 		return
 	}
 
@@ -37973,7 +38130,7 @@ func (siw *ServerInterfaceWrapper) UploadRunArtifact(w http.ResponseWriter, r *h
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params UploadRunArtifactParams
+	var params UploadExecutionArtifactParams
 
 	headers := r.Header
 
@@ -38001,7 +38158,7 @@ func (siw *ServerInterfaceWrapper) UploadRunArtifact(w http.ResponseWriter, r *h
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UploadRunArtifact(w, r, runID, artifactName, params)
+		siw.Handler.UploadExecutionArtifact(w, r, executionID, artifactName, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -38011,18 +38168,18 @@ func (siw *ServerInterfaceWrapper) UploadRunArtifact(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
-// DownloadRunInput operation middleware
-func (siw *ServerInterfaceWrapper) DownloadRunInput(w http.ResponseWriter, r *http.Request) {
+// DownloadExecutionInput operation middleware
+func (siw *ServerInterfaceWrapper) DownloadExecutionInput(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "runId" -------------
-	var runID openapi_types.UUID
+	// ------------- Path parameter "executionId" -------------
+	var executionID openapi_types.UUID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "executionId", r.PathValue("executionId"), &executionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "executionId", Err: err})
 		return
 	}
 
@@ -38036,7 +38193,7 @@ func (siw *ServerInterfaceWrapper) DownloadRunInput(w http.ResponseWriter, r *ht
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DownloadRunInput(w, r, runID, inputName)
+		siw.Handler.DownloadExecutionInput(w, r, executionID, inputName)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -38240,14 +38397,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controller/v1/poll", wrapper.PollForControllerCommand)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controller/v1/promotions/{promotionId}/dispatch", wrapper.ReportKargoPromotionDispatch)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controller/v1/promotions/{promotionId}/reconciliation", wrapper.ReportKargoPromotionReconciliation)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controller/v1/runs/{runId}/observations", wrapper.ReportRunObservation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controller/v1/executions/{executionId}/observations", wrapper.ReportExecutionObservation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controller/v1/placement-preflights/{preflightId}/report", wrapper.ReportPlacementPreflight)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controller/v1/runs/{runId}/log-chunks", wrapper.AppendRunLogChunk)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/controller/v1/runs/{runId}/log", wrapper.GetRunLogCursor)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controller/v1/runs/{runId}/log", wrapper.SealRunLog)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controller/v1/runs/{runId}/log/failure", wrapper.FailRunLog)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/execution/v1/runs/{runId}/artifacts/{artifactName}", wrapper.UploadRunArtifact)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/execution/v1/runs/{runId}/inputs/{inputName}", wrapper.DownloadRunInput)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controller/v1/executions/{executionId}/log-chunks", wrapper.AppendExecutionLogChunk)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/controller/v1/executions/{executionId}/log", wrapper.GetExecutionLogCursor)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controller/v1/executions/{executionId}/log", wrapper.SealExecutionLog)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/controller/v1/executions/{executionId}/log/failure", wrapper.FailExecutionLog)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/execution/v1/executions/{executionId}/artifacts/{artifactName}", wrapper.UploadExecutionArtifact)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/execution/v1/executions/{executionId}/inputs/{inputName}", wrapper.DownloadExecutionInput)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/runs", wrapper.ListRuns)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/runs", wrapper.CreateRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/runs/{runId}", wrapper.GetRun)
@@ -45523,6 +45680,7 @@ func (response ListRepositoryRefreshAttempts500ApplicationProblemPlusJSONRespons
 
 type RefreshRepositoryRequestObject struct {
 	RepositoryID openapi_types.UUID `json:"repositoryId"`
+	Params       RefreshRepositoryParams
 }
 
 type RefreshRepositoryResponseObject interface {
@@ -47501,6 +47659,534 @@ func (response EnrollController500ApplicationProblemPlusJSONResponse) VisitEnrol
 	return err
 }
 
+type GetExecutionLogCursorRequestObject struct {
+	ExecutionID openapi_types.UUID `json:"executionId"`
+}
+
+type GetExecutionLogCursorResponseObject interface {
+	VisitGetExecutionLogCursorResponse(w http.ResponseWriter) error
+}
+
+type GetExecutionLogCursor200JSONResponse LogCursor
+
+func (response GetExecutionLogCursor200JSONResponse) VisitGetExecutionLogCursorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExecutionLogCursor401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetExecutionLogCursor401ApplicationProblemPlusJSONResponse) VisitGetExecutionLogCursorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExecutionLogCursor404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetExecutionLogCursor404ApplicationProblemPlusJSONResponse) VisitGetExecutionLogCursorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExecutionLogCursor405ApplicationProblemPlusJSONResponse Problem
+
+func (response GetExecutionLogCursor405ApplicationProblemPlusJSONResponse) VisitGetExecutionLogCursorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetExecutionLogCursor500ApplicationProblemPlusJSONResponse Problem
+
+func (response GetExecutionLogCursor500ApplicationProblemPlusJSONResponse) VisitGetExecutionLogCursorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SealExecutionLogRequestObject struct {
+	ExecutionID openapi_types.UUID `json:"executionId"`
+	Body        *SealExecutionLogJSONRequestBody
+}
+
+type SealExecutionLogResponseObject interface {
+	VisitSealExecutionLogResponse(w http.ResponseWriter) error
+}
+
+type SealExecutionLog204Response struct {
+}
+
+func (response SealExecutionLog204Response) VisitSealExecutionLogResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SealExecutionLog400ApplicationProblemPlusJSONResponse Problem
+
+func (response SealExecutionLog400ApplicationProblemPlusJSONResponse) VisitSealExecutionLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SealExecutionLog401ApplicationProblemPlusJSONResponse Problem
+
+func (response SealExecutionLog401ApplicationProblemPlusJSONResponse) VisitSealExecutionLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SealExecutionLog404ApplicationProblemPlusJSONResponse Problem
+
+func (response SealExecutionLog404ApplicationProblemPlusJSONResponse) VisitSealExecutionLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SealExecutionLog405ApplicationProblemPlusJSONResponse Problem
+
+func (response SealExecutionLog405ApplicationProblemPlusJSONResponse) VisitSealExecutionLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SealExecutionLog409ApplicationProblemPlusJSONResponse Problem
+
+func (response SealExecutionLog409ApplicationProblemPlusJSONResponse) VisitSealExecutionLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SealExecutionLog413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeResponseApplicationProblemPlusJSONResponse
+}
+
+func (response SealExecutionLog413ApplicationProblemPlusJSONResponse) VisitSealExecutionLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SealExecutionLog500ApplicationProblemPlusJSONResponse Problem
+
+func (response SealExecutionLog500ApplicationProblemPlusJSONResponse) VisitSealExecutionLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AppendExecutionLogChunkRequestObject struct {
+	ExecutionID openapi_types.UUID `json:"executionId"`
+	Params      AppendExecutionLogChunkParams
+	Body        io.Reader
+}
+
+type AppendExecutionLogChunkResponseObject interface {
+	VisitAppendExecutionLogChunkResponse(w http.ResponseWriter) error
+}
+
+type AppendExecutionLogChunk204Response struct {
+}
+
+func (response AppendExecutionLogChunk204Response) VisitAppendExecutionLogChunkResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AppendExecutionLogChunk400ApplicationProblemPlusJSONResponse Problem
+
+func (response AppendExecutionLogChunk400ApplicationProblemPlusJSONResponse) VisitAppendExecutionLogChunkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AppendExecutionLogChunk401ApplicationProblemPlusJSONResponse Problem
+
+func (response AppendExecutionLogChunk401ApplicationProblemPlusJSONResponse) VisitAppendExecutionLogChunkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AppendExecutionLogChunk404ApplicationProblemPlusJSONResponse Problem
+
+func (response AppendExecutionLogChunk404ApplicationProblemPlusJSONResponse) VisitAppendExecutionLogChunkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AppendExecutionLogChunk405ApplicationProblemPlusJSONResponse Problem
+
+func (response AppendExecutionLogChunk405ApplicationProblemPlusJSONResponse) VisitAppendExecutionLogChunkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AppendExecutionLogChunk409ApplicationProblemPlusJSONResponse Problem
+
+func (response AppendExecutionLogChunk409ApplicationProblemPlusJSONResponse) VisitAppendExecutionLogChunkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AppendExecutionLogChunk413ApplicationProblemPlusJSONResponse Problem
+
+func (response AppendExecutionLogChunk413ApplicationProblemPlusJSONResponse) VisitAppendExecutionLogChunkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AppendExecutionLogChunk500ApplicationProblemPlusJSONResponse Problem
+
+func (response AppendExecutionLogChunk500ApplicationProblemPlusJSONResponse) VisitAppendExecutionLogChunkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FailExecutionLogRequestObject struct {
+	ExecutionID openapi_types.UUID `json:"executionId"`
+}
+
+type FailExecutionLogResponseObject interface {
+	VisitFailExecutionLogResponse(w http.ResponseWriter) error
+}
+
+type FailExecutionLog204Response struct {
+}
+
+func (response FailExecutionLog204Response) VisitFailExecutionLogResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type FailExecutionLog400ApplicationProblemPlusJSONResponse Problem
+
+func (response FailExecutionLog400ApplicationProblemPlusJSONResponse) VisitFailExecutionLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FailExecutionLog401ApplicationProblemPlusJSONResponse Problem
+
+func (response FailExecutionLog401ApplicationProblemPlusJSONResponse) VisitFailExecutionLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FailExecutionLog404ApplicationProblemPlusJSONResponse Problem
+
+func (response FailExecutionLog404ApplicationProblemPlusJSONResponse) VisitFailExecutionLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FailExecutionLog405ApplicationProblemPlusJSONResponse Problem
+
+func (response FailExecutionLog405ApplicationProblemPlusJSONResponse) VisitFailExecutionLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FailExecutionLog409ApplicationProblemPlusJSONResponse Problem
+
+func (response FailExecutionLog409ApplicationProblemPlusJSONResponse) VisitFailExecutionLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FailExecutionLog500ApplicationProblemPlusJSONResponse Problem
+
+func (response FailExecutionLog500ApplicationProblemPlusJSONResponse) VisitFailExecutionLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportExecutionObservationRequestObject struct {
+	ExecutionID openapi_types.UUID `json:"executionId"`
+	Body        *ReportExecutionObservationJSONRequestBody
+}
+
+type ReportExecutionObservationResponseObject interface {
+	VisitReportExecutionObservationResponse(w http.ResponseWriter) error
+}
+
+type ReportExecutionObservation204Response struct {
+}
+
+func (response ReportExecutionObservation204Response) VisitReportExecutionObservationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ReportExecutionObservation400ApplicationProblemPlusJSONResponse Problem
+
+func (response ReportExecutionObservation400ApplicationProblemPlusJSONResponse) VisitReportExecutionObservationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportExecutionObservation401ApplicationProblemPlusJSONResponse Problem
+
+func (response ReportExecutionObservation401ApplicationProblemPlusJSONResponse) VisitReportExecutionObservationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportExecutionObservation404ApplicationProblemPlusJSONResponse Problem
+
+func (response ReportExecutionObservation404ApplicationProblemPlusJSONResponse) VisitReportExecutionObservationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportExecutionObservation405ApplicationProblemPlusJSONResponse Problem
+
+func (response ReportExecutionObservation405ApplicationProblemPlusJSONResponse) VisitReportExecutionObservationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportExecutionObservation409ApplicationProblemPlusJSONResponse Problem
+
+func (response ReportExecutionObservation409ApplicationProblemPlusJSONResponse) VisitReportExecutionObservationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportExecutionObservation413ApplicationProblemPlusJSONResponse struct {
+	RequestTooLargeResponseApplicationProblemPlusJSONResponse
+}
+
+func (response ReportExecutionObservation413ApplicationProblemPlusJSONResponse) VisitReportExecutionObservationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportExecutionObservation500ApplicationProblemPlusJSONResponse Problem
+
+func (response ReportExecutionObservation500ApplicationProblemPlusJSONResponse) VisitReportExecutionObservationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReplaceKargoStageSnapshotRequestObject struct {
 	Integration CatalogName `json:"integration"`
 	Body        *ReplaceKargoStageSnapshotJSONRequestBody
@@ -48067,556 +48753,28 @@ func (response ReportKargoPromotionReconciliation500ApplicationProblemPlusJSONRe
 	return err
 }
 
-type GetRunLogCursorRequestObject struct {
-	RunID openapi_types.UUID `json:"runId"`
-}
-
-type GetRunLogCursorResponseObject interface {
-	VisitGetRunLogCursorResponse(w http.ResponseWriter) error
-}
-
-type GetRunLogCursor200JSONResponse LogCursor
-
-func (response GetRunLogCursor200JSONResponse) VisitGetRunLogCursorResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetRunLogCursor401ApplicationProblemPlusJSONResponse Problem
-
-func (response GetRunLogCursor401ApplicationProblemPlusJSONResponse) VisitGetRunLogCursorResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetRunLogCursor404ApplicationProblemPlusJSONResponse Problem
-
-func (response GetRunLogCursor404ApplicationProblemPlusJSONResponse) VisitGetRunLogCursorResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetRunLogCursor405ApplicationProblemPlusJSONResponse Problem
-
-func (response GetRunLogCursor405ApplicationProblemPlusJSONResponse) VisitGetRunLogCursorResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(405)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetRunLogCursor500ApplicationProblemPlusJSONResponse Problem
-
-func (response GetRunLogCursor500ApplicationProblemPlusJSONResponse) VisitGetRunLogCursorResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SealRunLogRequestObject struct {
-	RunID openapi_types.UUID `json:"runId"`
-	Body  *SealRunLogJSONRequestBody
-}
-
-type SealRunLogResponseObject interface {
-	VisitSealRunLogResponse(w http.ResponseWriter) error
-}
-
-type SealRunLog204Response struct {
-}
-
-func (response SealRunLog204Response) VisitSealRunLogResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type SealRunLog400ApplicationProblemPlusJSONResponse Problem
-
-func (response SealRunLog400ApplicationProblemPlusJSONResponse) VisitSealRunLogResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SealRunLog401ApplicationProblemPlusJSONResponse Problem
-
-func (response SealRunLog401ApplicationProblemPlusJSONResponse) VisitSealRunLogResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SealRunLog404ApplicationProblemPlusJSONResponse Problem
-
-func (response SealRunLog404ApplicationProblemPlusJSONResponse) VisitSealRunLogResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SealRunLog405ApplicationProblemPlusJSONResponse Problem
-
-func (response SealRunLog405ApplicationProblemPlusJSONResponse) VisitSealRunLogResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(405)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SealRunLog409ApplicationProblemPlusJSONResponse Problem
-
-func (response SealRunLog409ApplicationProblemPlusJSONResponse) VisitSealRunLogResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SealRunLog413ApplicationProblemPlusJSONResponse struct {
-	RequestTooLargeResponseApplicationProblemPlusJSONResponse
-}
-
-func (response SealRunLog413ApplicationProblemPlusJSONResponse) VisitSealRunLogResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(413)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SealRunLog500ApplicationProblemPlusJSONResponse Problem
-
-func (response SealRunLog500ApplicationProblemPlusJSONResponse) VisitSealRunLogResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AppendRunLogChunkRequestObject struct {
-	RunID  openapi_types.UUID `json:"runId"`
-	Params AppendRunLogChunkParams
-	Body   io.Reader
-}
-
-type AppendRunLogChunkResponseObject interface {
-	VisitAppendRunLogChunkResponse(w http.ResponseWriter) error
-}
-
-type AppendRunLogChunk204Response struct {
-}
-
-func (response AppendRunLogChunk204Response) VisitAppendRunLogChunkResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type AppendRunLogChunk400ApplicationProblemPlusJSONResponse Problem
-
-func (response AppendRunLogChunk400ApplicationProblemPlusJSONResponse) VisitAppendRunLogChunkResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AppendRunLogChunk401ApplicationProblemPlusJSONResponse Problem
-
-func (response AppendRunLogChunk401ApplicationProblemPlusJSONResponse) VisitAppendRunLogChunkResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AppendRunLogChunk404ApplicationProblemPlusJSONResponse Problem
-
-func (response AppendRunLogChunk404ApplicationProblemPlusJSONResponse) VisitAppendRunLogChunkResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AppendRunLogChunk405ApplicationProblemPlusJSONResponse Problem
-
-func (response AppendRunLogChunk405ApplicationProblemPlusJSONResponse) VisitAppendRunLogChunkResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(405)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AppendRunLogChunk409ApplicationProblemPlusJSONResponse Problem
-
-func (response AppendRunLogChunk409ApplicationProblemPlusJSONResponse) VisitAppendRunLogChunkResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AppendRunLogChunk413ApplicationProblemPlusJSONResponse Problem
-
-func (response AppendRunLogChunk413ApplicationProblemPlusJSONResponse) VisitAppendRunLogChunkResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(413)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AppendRunLogChunk500ApplicationProblemPlusJSONResponse Problem
-
-func (response AppendRunLogChunk500ApplicationProblemPlusJSONResponse) VisitAppendRunLogChunkResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type FailRunLogRequestObject struct {
-	RunID openapi_types.UUID `json:"runId"`
-}
-
-type FailRunLogResponseObject interface {
-	VisitFailRunLogResponse(w http.ResponseWriter) error
-}
-
-type FailRunLog204Response struct {
-}
-
-func (response FailRunLog204Response) VisitFailRunLogResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type FailRunLog400ApplicationProblemPlusJSONResponse Problem
-
-func (response FailRunLog400ApplicationProblemPlusJSONResponse) VisitFailRunLogResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type FailRunLog401ApplicationProblemPlusJSONResponse Problem
-
-func (response FailRunLog401ApplicationProblemPlusJSONResponse) VisitFailRunLogResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type FailRunLog404ApplicationProblemPlusJSONResponse Problem
-
-func (response FailRunLog404ApplicationProblemPlusJSONResponse) VisitFailRunLogResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type FailRunLog405ApplicationProblemPlusJSONResponse Problem
-
-func (response FailRunLog405ApplicationProblemPlusJSONResponse) VisitFailRunLogResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(405)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type FailRunLog409ApplicationProblemPlusJSONResponse Problem
-
-func (response FailRunLog409ApplicationProblemPlusJSONResponse) VisitFailRunLogResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type FailRunLog500ApplicationProblemPlusJSONResponse Problem
-
-func (response FailRunLog500ApplicationProblemPlusJSONResponse) VisitFailRunLogResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ReportRunObservationRequestObject struct {
-	RunID openapi_types.UUID `json:"runId"`
-	Body  *ReportRunObservationJSONRequestBody
-}
-
-type ReportRunObservationResponseObject interface {
-	VisitReportRunObservationResponse(w http.ResponseWriter) error
-}
-
-type ReportRunObservation204Response struct {
-}
-
-func (response ReportRunObservation204Response) VisitReportRunObservationResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type ReportRunObservation400ApplicationProblemPlusJSONResponse Problem
-
-func (response ReportRunObservation400ApplicationProblemPlusJSONResponse) VisitReportRunObservationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ReportRunObservation401ApplicationProblemPlusJSONResponse Problem
-
-func (response ReportRunObservation401ApplicationProblemPlusJSONResponse) VisitReportRunObservationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ReportRunObservation404ApplicationProblemPlusJSONResponse Problem
-
-func (response ReportRunObservation404ApplicationProblemPlusJSONResponse) VisitReportRunObservationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ReportRunObservation405ApplicationProblemPlusJSONResponse Problem
-
-func (response ReportRunObservation405ApplicationProblemPlusJSONResponse) VisitReportRunObservationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(405)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ReportRunObservation409ApplicationProblemPlusJSONResponse Problem
-
-func (response ReportRunObservation409ApplicationProblemPlusJSONResponse) VisitReportRunObservationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ReportRunObservation413ApplicationProblemPlusJSONResponse struct {
-	RequestTooLargeResponseApplicationProblemPlusJSONResponse
-}
-
-func (response ReportRunObservation413ApplicationProblemPlusJSONResponse) VisitReportRunObservationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(413)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ReportRunObservation500ApplicationProblemPlusJSONResponse Problem
-
-func (response ReportRunObservation500ApplicationProblemPlusJSONResponse) VisitReportRunObservationResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UploadRunArtifactRequestObject struct {
-	RunID        openapi_types.UUID `json:"runId"`
+type UploadExecutionArtifactRequestObject struct {
+	ExecutionID  openapi_types.UUID `json:"executionId"`
 	ArtifactName CatalogName        `json:"artifactName"`
-	Params       UploadRunArtifactParams
+	Params       UploadExecutionArtifactParams
 	Body         io.Reader
 }
 
-type UploadRunArtifactResponseObject interface {
-	VisitUploadRunArtifactResponse(w http.ResponseWriter) error
+type UploadExecutionArtifactResponseObject interface {
+	VisitUploadExecutionArtifactResponse(w http.ResponseWriter) error
 }
 
-type UploadRunArtifact204Response struct {
+type UploadExecutionArtifact204Response struct {
 }
 
-func (response UploadRunArtifact204Response) VisitUploadRunArtifactResponse(w http.ResponseWriter) error {
+func (response UploadExecutionArtifact204Response) VisitUploadExecutionArtifactResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
-type UploadRunArtifact400ApplicationProblemPlusJSONResponse Problem
+type UploadExecutionArtifact400ApplicationProblemPlusJSONResponse Problem
 
-func (response UploadRunArtifact400ApplicationProblemPlusJSONResponse) VisitUploadRunArtifactResponse(w http.ResponseWriter) error {
+func (response UploadExecutionArtifact400ApplicationProblemPlusJSONResponse) VisitUploadExecutionArtifactResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -48628,9 +48786,9 @@ func (response UploadRunArtifact400ApplicationProblemPlusJSONResponse) VisitUplo
 	return err
 }
 
-type UploadRunArtifact401ApplicationProblemPlusJSONResponse Problem
+type UploadExecutionArtifact401ApplicationProblemPlusJSONResponse Problem
 
-func (response UploadRunArtifact401ApplicationProblemPlusJSONResponse) VisitUploadRunArtifactResponse(w http.ResponseWriter) error {
+func (response UploadExecutionArtifact401ApplicationProblemPlusJSONResponse) VisitUploadExecutionArtifactResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -48642,9 +48800,9 @@ func (response UploadRunArtifact401ApplicationProblemPlusJSONResponse) VisitUplo
 	return err
 }
 
-type UploadRunArtifact404ApplicationProblemPlusJSONResponse Problem
+type UploadExecutionArtifact404ApplicationProblemPlusJSONResponse Problem
 
-func (response UploadRunArtifact404ApplicationProblemPlusJSONResponse) VisitUploadRunArtifactResponse(w http.ResponseWriter) error {
+func (response UploadExecutionArtifact404ApplicationProblemPlusJSONResponse) VisitUploadExecutionArtifactResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -48656,9 +48814,9 @@ func (response UploadRunArtifact404ApplicationProblemPlusJSONResponse) VisitUplo
 	return err
 }
 
-type UploadRunArtifact405ApplicationProblemPlusJSONResponse Problem
+type UploadExecutionArtifact405ApplicationProblemPlusJSONResponse Problem
 
-func (response UploadRunArtifact405ApplicationProblemPlusJSONResponse) VisitUploadRunArtifactResponse(w http.ResponseWriter) error {
+func (response UploadExecutionArtifact405ApplicationProblemPlusJSONResponse) VisitUploadExecutionArtifactResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -48670,9 +48828,9 @@ func (response UploadRunArtifact405ApplicationProblemPlusJSONResponse) VisitUplo
 	return err
 }
 
-type UploadRunArtifact409ApplicationProblemPlusJSONResponse Problem
+type UploadExecutionArtifact409ApplicationProblemPlusJSONResponse Problem
 
-func (response UploadRunArtifact409ApplicationProblemPlusJSONResponse) VisitUploadRunArtifactResponse(w http.ResponseWriter) error {
+func (response UploadExecutionArtifact409ApplicationProblemPlusJSONResponse) VisitUploadExecutionArtifactResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -48684,9 +48842,9 @@ func (response UploadRunArtifact409ApplicationProblemPlusJSONResponse) VisitUplo
 	return err
 }
 
-type UploadRunArtifact500ApplicationProblemPlusJSONResponse Problem
+type UploadExecutionArtifact500ApplicationProblemPlusJSONResponse Problem
 
-func (response UploadRunArtifact500ApplicationProblemPlusJSONResponse) VisitUploadRunArtifactResponse(w http.ResponseWriter) error {
+func (response UploadExecutionArtifact500ApplicationProblemPlusJSONResponse) VisitUploadExecutionArtifactResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -48698,26 +48856,26 @@ func (response UploadRunArtifact500ApplicationProblemPlusJSONResponse) VisitUplo
 	return err
 }
 
-type DownloadRunInputRequestObject struct {
-	RunID     openapi_types.UUID `json:"runId"`
-	InputName CatalogName        `json:"inputName"`
+type DownloadExecutionInputRequestObject struct {
+	ExecutionID openapi_types.UUID `json:"executionId"`
+	InputName   CatalogName        `json:"inputName"`
 }
 
-type DownloadRunInputResponseObject interface {
-	VisitDownloadRunInputResponse(w http.ResponseWriter) error
+type DownloadExecutionInputResponseObject interface {
+	VisitDownloadExecutionInputResponse(w http.ResponseWriter) error
 }
 
-type DownloadRunInput200ResponseHeaders struct {
+type DownloadExecutionInput200ResponseHeaders struct {
 	Digest *string
 }
 
-type DownloadRunInput200ApplicationOctetStreamResponse struct {
+type DownloadExecutionInput200ApplicationOctetStreamResponse struct {
 	Body          io.Reader
-	Headers       DownloadRunInput200ResponseHeaders
+	Headers       DownloadExecutionInput200ResponseHeaders
 	ContentLength int64
 }
 
-func (response DownloadRunInput200ApplicationOctetStreamResponse) VisitDownloadRunInputResponse(w http.ResponseWriter) error {
+func (response DownloadExecutionInput200ApplicationOctetStreamResponse) VisitDownloadExecutionInputResponse(w http.ResponseWriter) error {
 
 	w.Header().Set("Content-Type", "application/octet-stream")
 	if response.ContentLength != 0 {
@@ -48735,9 +48893,9 @@ func (response DownloadRunInput200ApplicationOctetStreamResponse) VisitDownloadR
 	return err
 }
 
-type DownloadRunInput401ApplicationProblemPlusJSONResponse Problem
+type DownloadExecutionInput401ApplicationProblemPlusJSONResponse Problem
 
-func (response DownloadRunInput401ApplicationProblemPlusJSONResponse) VisitDownloadRunInputResponse(w http.ResponseWriter) error {
+func (response DownloadExecutionInput401ApplicationProblemPlusJSONResponse) VisitDownloadExecutionInputResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -48749,9 +48907,9 @@ func (response DownloadRunInput401ApplicationProblemPlusJSONResponse) VisitDownl
 	return err
 }
 
-type DownloadRunInput404ApplicationProblemPlusJSONResponse Problem
+type DownloadExecutionInput404ApplicationProblemPlusJSONResponse Problem
 
-func (response DownloadRunInput404ApplicationProblemPlusJSONResponse) VisitDownloadRunInputResponse(w http.ResponseWriter) error {
+func (response DownloadExecutionInput404ApplicationProblemPlusJSONResponse) VisitDownloadExecutionInputResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -48763,9 +48921,9 @@ func (response DownloadRunInput404ApplicationProblemPlusJSONResponse) VisitDownl
 	return err
 }
 
-type DownloadRunInput405ApplicationProblemPlusJSONResponse Problem
+type DownloadExecutionInput405ApplicationProblemPlusJSONResponse Problem
 
-func (response DownloadRunInput405ApplicationProblemPlusJSONResponse) VisitDownloadRunInputResponse(w http.ResponseWriter) error {
+func (response DownloadExecutionInput405ApplicationProblemPlusJSONResponse) VisitDownloadExecutionInputResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -48777,9 +48935,9 @@ func (response DownloadRunInput405ApplicationProblemPlusJSONResponse) VisitDownl
 	return err
 }
 
-type DownloadRunInput500ApplicationProblemPlusJSONResponse Problem
+type DownloadExecutionInput500ApplicationProblemPlusJSONResponse Problem
 
-func (response DownloadRunInput500ApplicationProblemPlusJSONResponse) VisitDownloadRunInputResponse(w http.ResponseWriter) error {
+func (response DownloadExecutionInput500ApplicationProblemPlusJSONResponse) VisitDownloadExecutionInputResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -49147,6 +49305,21 @@ type StrictServerInterface interface {
 	// EnrollController Enroll a cluster controller
 	// (POST /controller/v1/enroll)
 	EnrollController(ctx context.Context, request EnrollControllerRequestObject) (EnrollControllerResponseObject, error)
+	// GetExecutionLogCursor Get the durable execution log cursor
+	// (GET /controller/v1/executions/{executionId}/log)
+	GetExecutionLogCursor(ctx context.Context, request GetExecutionLogCursorRequestObject) (GetExecutionLogCursorResponseObject, error)
+	// SealExecutionLog Seal the durable execution log
+	// (POST /controller/v1/executions/{executionId}/log)
+	SealExecutionLog(ctx context.Context, request SealExecutionLogRequestObject) (SealExecutionLogResponseObject, error)
+	// AppendExecutionLogChunk Append a Run log chunk
+	// (POST /controller/v1/executions/{executionId}/log-chunks)
+	AppendExecutionLogChunk(ctx context.Context, request AppendExecutionLogChunkRequestObject) (AppendExecutionLogChunkResponseObject, error)
+	// FailExecutionLog Mark the durable execution log as failed
+	// (POST /controller/v1/executions/{executionId}/log/failure)
+	FailExecutionLog(ctx context.Context, request FailExecutionLogRequestObject) (FailExecutionLogResponseObject, error)
+	// ReportExecutionObservation Report a Run observation
+	// (POST /controller/v1/executions/{executionId}/observations)
+	ReportExecutionObservation(ctx context.Context, request ReportExecutionObservationRequestObject) (ReportExecutionObservationResponseObject, error)
 	// ReplaceKargoStageSnapshot Submit one complete observed Kargo Stage snapshot
 	// (PUT /controller/v1/kargo/{integration}/stages)
 	ReplaceKargoStageSnapshot(ctx context.Context, request ReplaceKargoStageSnapshotRequestObject) (ReplaceKargoStageSnapshotResponseObject, error)
@@ -49162,27 +49335,12 @@ type StrictServerInterface interface {
 	// ReportKargoPromotionReconciliation Report Kargo Promotion identity or terminal outcome
 	// (POST /controller/v1/promotions/{promotionId}/reconciliation)
 	ReportKargoPromotionReconciliation(ctx context.Context, request ReportKargoPromotionReconciliationRequestObject) (ReportKargoPromotionReconciliationResponseObject, error)
-	// GetRunLogCursor Get the durable Run log cursor
-	// (GET /controller/v1/runs/{runId}/log)
-	GetRunLogCursor(ctx context.Context, request GetRunLogCursorRequestObject) (GetRunLogCursorResponseObject, error)
-	// SealRunLog Seal the durable Run log
-	// (POST /controller/v1/runs/{runId}/log)
-	SealRunLog(ctx context.Context, request SealRunLogRequestObject) (SealRunLogResponseObject, error)
-	// AppendRunLogChunk Append a Run log chunk
-	// (POST /controller/v1/runs/{runId}/log-chunks)
-	AppendRunLogChunk(ctx context.Context, request AppendRunLogChunkRequestObject) (AppendRunLogChunkResponseObject, error)
-	// FailRunLog Mark the durable Run log as failed
-	// (POST /controller/v1/runs/{runId}/log/failure)
-	FailRunLog(ctx context.Context, request FailRunLogRequestObject) (FailRunLogResponseObject, error)
-	// ReportRunObservation Report a Run observation
-	// (POST /controller/v1/runs/{runId}/observations)
-	ReportRunObservation(ctx context.Context, request ReportRunObservationRequestObject) (ReportRunObservationResponseObject, error)
-	// UploadRunArtifact Upload one declared artifact from the Run harness
-	// (PUT /execution/v1/runs/{runId}/artifacts/{artifactName})
-	UploadRunArtifact(ctx context.Context, request UploadRunArtifactRequestObject) (UploadRunArtifactResponseObject, error)
-	// DownloadRunInput Download one explicitly bound input for the Run harness
-	// (GET /execution/v1/runs/{runId}/inputs/{inputName})
-	DownloadRunInput(ctx context.Context, request DownloadRunInputRequestObject) (DownloadRunInputResponseObject, error)
+	// UploadExecutionArtifact Upload one declared artifact from the Run harness
+	// (PUT /execution/v1/executions/{executionId}/artifacts/{artifactName})
+	UploadExecutionArtifact(ctx context.Context, request UploadExecutionArtifactRequestObject) (UploadExecutionArtifactResponseObject, error)
+	// DownloadExecutionInput Download one explicitly bound input for the Run harness
+	// (GET /execution/v1/executions/{executionId}/inputs/{inputName})
+	DownloadExecutionInput(ctx context.Context, request DownloadExecutionInputRequestObject) (DownloadExecutionInputResponseObject, error)
 	// GetHealth Check server health
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -51224,10 +51382,11 @@ func (sh *strictHandler) ListRepositoryRefreshAttempts(w http.ResponseWriter, r 
 }
 
 // RefreshRepository operation middleware
-func (sh *strictHandler) RefreshRepository(w http.ResponseWriter, r *http.Request, repositoryID openapi_types.UUID) {
+func (sh *strictHandler) RefreshRepository(w http.ResponseWriter, r *http.Request, repositoryID openapi_types.UUID, params RefreshRepositoryParams) {
 	var request RefreshRepositoryRequestObject
 
 	request.RepositoryID = repositoryID
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.RefreshRepository(ctx, request.(RefreshRepositoryRequestObject))
@@ -51737,6 +51896,153 @@ func (sh *strictHandler) EnrollController(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// GetExecutionLogCursor operation middleware
+func (sh *strictHandler) GetExecutionLogCursor(w http.ResponseWriter, r *http.Request, executionID openapi_types.UUID) {
+	var request GetExecutionLogCursorRequestObject
+
+	request.ExecutionID = executionID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetExecutionLogCursor(ctx, request.(GetExecutionLogCursorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetExecutionLogCursor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetExecutionLogCursorResponseObject); ok {
+		if err := validResponse.VisitGetExecutionLogCursorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SealExecutionLog operation middleware
+func (sh *strictHandler) SealExecutionLog(w http.ResponseWriter, r *http.Request, executionID openapi_types.UUID) {
+	var request SealExecutionLogRequestObject
+
+	request.ExecutionID = executionID
+
+	var body SealExecutionLogJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SealExecutionLog(ctx, request.(SealExecutionLogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SealExecutionLog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SealExecutionLogResponseObject); ok {
+		if err := validResponse.VisitSealExecutionLogResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AppendExecutionLogChunk operation middleware
+func (sh *strictHandler) AppendExecutionLogChunk(w http.ResponseWriter, r *http.Request, executionID openapi_types.UUID, params AppendExecutionLogChunkParams) {
+	var request AppendExecutionLogChunkRequestObject
+
+	request.ExecutionID = executionID
+	request.Params = params
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AppendExecutionLogChunk(ctx, request.(AppendExecutionLogChunkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AppendExecutionLogChunk")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AppendExecutionLogChunkResponseObject); ok {
+		if err := validResponse.VisitAppendExecutionLogChunkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FailExecutionLog operation middleware
+func (sh *strictHandler) FailExecutionLog(w http.ResponseWriter, r *http.Request, executionID openapi_types.UUID) {
+	var request FailExecutionLogRequestObject
+
+	request.ExecutionID = executionID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.FailExecutionLog(ctx, request.(FailExecutionLogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FailExecutionLog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FailExecutionLogResponseObject); ok {
+		if err := validResponse.VisitFailExecutionLogResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReportExecutionObservation operation middleware
+func (sh *strictHandler) ReportExecutionObservation(w http.ResponseWriter, r *http.Request, executionID openapi_types.UUID) {
+	var request ReportExecutionObservationRequestObject
+
+	request.ExecutionID = executionID
+
+	var body ReportExecutionObservationJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReportExecutionObservation(ctx, request.(ReportExecutionObservationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReportExecutionObservation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReportExecutionObservationResponseObject); ok {
+		if err := validResponse.VisitReportExecutionObservationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ReplaceKargoStageSnapshot operation middleware
 func (sh *strictHandler) ReplaceKargoStageSnapshot(w http.ResponseWriter, r *http.Request, integration CatalogName) {
 	var request ReplaceKargoStageSnapshotRequestObject
@@ -51895,176 +52201,29 @@ func (sh *strictHandler) ReportKargoPromotionReconciliation(w http.ResponseWrite
 	}
 }
 
-// GetRunLogCursor operation middleware
-func (sh *strictHandler) GetRunLogCursor(w http.ResponseWriter, r *http.Request, runID openapi_types.UUID) {
-	var request GetRunLogCursorRequestObject
+// UploadExecutionArtifact operation middleware
+func (sh *strictHandler) UploadExecutionArtifact(w http.ResponseWriter, r *http.Request, executionID openapi_types.UUID, artifactName CatalogName, params UploadExecutionArtifactParams) {
+	var request UploadExecutionArtifactRequestObject
 
-	request.RunID = runID
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetRunLogCursor(ctx, request.(GetRunLogCursorRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetRunLogCursor")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetRunLogCursorResponseObject); ok {
-		if err := validResponse.VisitGetRunLogCursorResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// SealRunLog operation middleware
-func (sh *strictHandler) SealRunLog(w http.ResponseWriter, r *http.Request, runID openapi_types.UUID) {
-	var request SealRunLogRequestObject
-
-	request.RunID = runID
-
-	var body SealRunLogJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.SealRunLog(ctx, request.(SealRunLogRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SealRunLog")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SealRunLogResponseObject); ok {
-		if err := validResponse.VisitSealRunLogResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// AppendRunLogChunk operation middleware
-func (sh *strictHandler) AppendRunLogChunk(w http.ResponseWriter, r *http.Request, runID openapi_types.UUID, params AppendRunLogChunkParams) {
-	var request AppendRunLogChunkRequestObject
-
-	request.RunID = runID
-	request.Params = params
-
-	request.Body = r.Body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.AppendRunLogChunk(ctx, request.(AppendRunLogChunkRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "AppendRunLogChunk")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(AppendRunLogChunkResponseObject); ok {
-		if err := validResponse.VisitAppendRunLogChunkResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// FailRunLog operation middleware
-func (sh *strictHandler) FailRunLog(w http.ResponseWriter, r *http.Request, runID openapi_types.UUID) {
-	var request FailRunLogRequestObject
-
-	request.RunID = runID
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.FailRunLog(ctx, request.(FailRunLogRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "FailRunLog")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(FailRunLogResponseObject); ok {
-		if err := validResponse.VisitFailRunLogResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ReportRunObservation operation middleware
-func (sh *strictHandler) ReportRunObservation(w http.ResponseWriter, r *http.Request, runID openapi_types.UUID) {
-	var request ReportRunObservationRequestObject
-
-	request.RunID = runID
-
-	var body ReportRunObservationJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ReportRunObservation(ctx, request.(ReportRunObservationRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ReportRunObservation")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ReportRunObservationResponseObject); ok {
-		if err := validResponse.VisitReportRunObservationResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// UploadRunArtifact operation middleware
-func (sh *strictHandler) UploadRunArtifact(w http.ResponseWriter, r *http.Request, runID openapi_types.UUID, artifactName CatalogName, params UploadRunArtifactParams) {
-	var request UploadRunArtifactRequestObject
-
-	request.RunID = runID
+	request.ExecutionID = executionID
 	request.ArtifactName = artifactName
 	request.Params = params
 
 	request.Body = r.Body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UploadRunArtifact(ctx, request.(UploadRunArtifactRequestObject))
+		return sh.ssi.UploadExecutionArtifact(ctx, request.(UploadExecutionArtifactRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UploadRunArtifact")
+		handler = middleware(handler, "UploadExecutionArtifact")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UploadRunArtifactResponseObject); ok {
-		if err := validResponse.VisitUploadRunArtifactResponse(w); err != nil {
+	} else if validResponse, ok := response.(UploadExecutionArtifactResponseObject); ok {
+		if err := validResponse.VisitUploadExecutionArtifactResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -52072,26 +52231,26 @@ func (sh *strictHandler) UploadRunArtifact(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-// DownloadRunInput operation middleware
-func (sh *strictHandler) DownloadRunInput(w http.ResponseWriter, r *http.Request, runID openapi_types.UUID, inputName CatalogName) {
-	var request DownloadRunInputRequestObject
+// DownloadExecutionInput operation middleware
+func (sh *strictHandler) DownloadExecutionInput(w http.ResponseWriter, r *http.Request, executionID openapi_types.UUID, inputName CatalogName) {
+	var request DownloadExecutionInputRequestObject
 
-	request.RunID = runID
+	request.ExecutionID = executionID
 	request.InputName = inputName
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DownloadRunInput(ctx, request.(DownloadRunInputRequestObject))
+		return sh.ssi.DownloadExecutionInput(ctx, request.(DownloadExecutionInputRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DownloadRunInput")
+		handler = middleware(handler, "DownloadExecutionInput")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DownloadRunInputResponseObject); ok {
-		if err := validResponse.VisitDownloadRunInputResponse(w); err != nil {
+	} else if validResponse, ok := response.(DownloadExecutionInputResponseObject); ok {
+		if err := validResponse.VisitDownloadExecutionInputResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

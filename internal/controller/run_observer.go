@@ -37,7 +37,7 @@ func newRunObservationSession(
 func (s *runObservationSession) run(ctx context.Context) {
 	for {
 		if s.completedLog != nil && permanentServerError(s.completedLog.err) {
-			s.controller.runWorkerError(s.handle.RunID, "stream Run log", s.completedLog.err)
+			s.controller.runWorkerError(s.handle.ExecutionID, "stream Run log", s.completedLog.err)
 
 			return
 		}
@@ -73,7 +73,7 @@ func (s *runObservationSession) cancel(ctx context.Context) bool {
 	if string(command.JobNamespace) != s.handle.Namespace ||
 		(s.handle.UID != "" && command.JobUID != nil && *command.JobUID != s.handle.UID) {
 		err := fmt.Errorf("%w: cancellation does not match the worker's pinned Job", runjob.ErrRunJobIdentityMismatch)
-		s.controller.runWorkerError(s.handle.RunID, "stop cancellation after Job identity mismatch", err)
+		s.controller.runWorkerError(s.handle.ExecutionID, "stop cancellation after Job identity mismatch", err)
 
 		return true
 	}
@@ -102,13 +102,13 @@ func (s *runObservationSession) observe(ctx context.Context) bool {
 	}
 	if err != nil {
 		if errors.Is(err, runjob.ErrRunJobIdentityMismatch) {
-			s.controller.runWorkerError(s.handle.RunID, "stop observation after Job identity mismatch", err)
+			s.controller.runWorkerError(s.handle.ExecutionID, "stop observation after Job identity mismatch", err)
 
 			return true
 		}
 		s.controller.logger.Warn(
 			"observe execution Job",
-			"run_id", s.handle.RunID,
+			"execution_id", s.handle.ExecutionID,
 			"error", err,
 		)
 
@@ -147,7 +147,7 @@ func (s *runObservationSession) discardCompletedLog() {
 	if s.completedLog.err != nil {
 		s.controller.logger.Warn(
 			"stream Run log",
-			"run_id", s.handle.RunID,
+			"execution_id", s.handle.ExecutionID,
 			"error", s.completedLog.err,
 		)
 	}
@@ -163,14 +163,14 @@ func (s *runObservationSession) startLog(ctx context.Context, observation runjob
 	logStream, err := s.controller.startLogSession(ctx, s.handle, true)
 	if err != nil {
 		if errors.Is(err, runjob.ErrRunJobIdentityMismatch) {
-			s.controller.runWorkerError(s.handle.RunID, "retain Job after log source identity mismatch", err)
+			s.controller.runWorkerError(s.handle.ExecutionID, "retain Job after log source identity mismatch", err)
 
 			return true
 		}
 		if !errors.Is(err, runjob.ErrLogNotReady) {
 			s.controller.logger.Warn(
 				"open Run log stream",
-				"run_id", s.handle.RunID,
+				"execution_id", s.handle.ExecutionID,
 				"error", err,
 			)
 		}
@@ -194,19 +194,19 @@ func (s *runObservationSession) report(ctx context.Context, observation runjob.O
 		return false
 	}
 
-	err := s.controller.reports.ReportObservation(ctx, s.handle.RunID, observationRequest(observation))
+	err := s.controller.reports.ReportObservation(ctx, s.handle.ExecutionID, observationRequest(observation))
 	if ctx.Err() != nil {
 		return true
 	}
 	if permanentServerError(err) {
-		s.controller.runWorkerError(s.handle.RunID, "report observation", err)
+		s.controller.runWorkerError(s.handle.ExecutionID, "report observation", err)
 
 		return true
 	}
 	if err != nil {
 		s.controller.logger.Warn(
 			"report Run observation",
-			"run_id", s.handle.RunID,
+			"execution_id", s.handle.ExecutionID,
 			"phase", observation.Phase,
 			"error", err,
 		)

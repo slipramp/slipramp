@@ -36,7 +36,6 @@ import {
   type ExplainedString,
   type InputExplanation,
   type OutputExplanation,
-  type TargetDefinition,
 } from "~/api/generated";
 import { CommitReference } from "~/features/commits/git-commit";
 import { PageBackLink } from "~/shared/page-back-link";
@@ -251,7 +250,7 @@ export default function ActionRun({ actionData, loaderData, params }: Route.Comp
             actionDefinition={actionDefinition}
             error={actionData?.error}
             submittedValues={actionData?.values}
-            target={target}
+            inputs={loaderData.explanation.inputs}
             targetURL={targetURL}
           />
           <ActionContext explanation={loaderData.explanation} />
@@ -292,12 +291,25 @@ function ActionContext({ explanation }: Readonly<{ explanation: CatalogExplanati
         />
         <Stack gap={4}>
           <Text c="dimmed" fw={700} size="xs" tt="uppercase">
-            Command
+            {explanation.process.apply ? "Plan command" : "Command"}
           </Text>
           <Code block className="technical-code-block technical-code-list">
             {explanation.process.command.value.join(" ")}
           </Code>
           <SourceLabel value={explanation.process.command} />
+          {explanation.process.apply ? (
+            <>
+              <Text c="dimmed" fw={700} size="xs" tt="uppercase">
+                Apply command
+              </Text>
+              <Code block>{explanation.process.apply.command.join(" ")}</Code>
+              {Object.entries(explanation.process.apply.inputs ?? {}).map(([name, input]) => (
+                <Text key={name} size="sm">
+                  {name} uses plan output {input.fromPlan} at <Code>{input.mountPath}</Code>.
+                </Text>
+              ))}
+            </>
+          ) : null}
         </Stack>
         <ExplainedTechnicalValue explained={explanation.runtime.image} label="Image" />
         {!explanation.placement.podExtensions.resolved ||
@@ -618,18 +630,17 @@ function RunForm({
   actionDefinition,
   error,
   submittedValues,
-  target,
+  inputs,
   targetURL,
 }: Readonly<{
   actionDefinition: Action;
   error?: string;
   submittedValues?: Record<string, string>;
-  target: TargetDefinition;
+  inputs: InputExplanation[];
   targetURL: string;
 }>) {
   const navigation = useNavigation();
   const [showTechnicalDetails, setShowTechnicalDetails] = useState(false);
-  const inputs = sortedEntries(actionDefinition.inputs);
   const parameters = sortedEntries(actionDefinition.parameters);
 
   if (inputs.length > 0) {
@@ -640,9 +651,8 @@ function RunForm({
             Start this action from a compatible artifact on its producing Run so the exact commit
             and catalog revision stay pinned.
           </Text>
-          {inputs.map(([name, input]) => {
-            const description =
-              target.spec.actions[input.artifact.fromAction]?.artifacts?.[name]?.description;
+          {inputs.map(({ name, producer }) => {
+            const description = producer.value.description;
             return (
               <Text key={name} size="sm">
                 <Code>{name}</Code>

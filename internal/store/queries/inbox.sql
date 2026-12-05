@@ -33,7 +33,7 @@ SELECT
     last_observed_at,
     cancellation_requested_at,
     canceled_by_principal_id
-FROM runs
+FROM run_details
 WHERE phase IN ('queued', 'assigned', 'preparing', 'running')
 ORDER BY created_at, id;
 

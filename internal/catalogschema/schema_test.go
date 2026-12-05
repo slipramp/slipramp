@@ -311,3 +311,42 @@ func decodeYAMLDocuments(t *testing.T, path string) []any {
 
 	return documents
 }
+
+func TestPublishedSchemaPlanApplyForms(t *testing.T) {
+	schema := loadPublishedSchema(t)
+	phases := map[string]any{
+		"plan":  map[string]any{"command": []any{"plan"}},
+		"apply": map[string]any{"command": []any{"apply"}, "review": "required"},
+	}
+	action := map[string]any{"intent": "operation", "phases": phases}
+	target := map[string]any{
+		"apiVersion": "slipramp.com/v1alpha1", "kind": "Target",
+		"metadata": map[string]any{"name": "infra"}, "spec": map[string]any{"actions": map[string]any{"deploy": action}},
+	}
+	if err := schema.Validate(target); err != nil {
+		t.Fatal(err)
+	}
+	spec := target["spec"].(map[string]any)
+	action["triggers"] = []any{map[string]any{"name": "changed", "git": map[string]any{"delivery": "per-commit"}}}
+	if schema.Validate(target) == nil {
+		t.Fatal("accepted per-commit trigger without strict FIFO")
+	}
+	spec["queue"] = "strict-fifo"
+	if err := schema.Validate(target); err != nil {
+		t.Fatal(err)
+	}
+	spec["maximumActiveRuns"] = 2
+	if schema.Validate(target) == nil {
+		t.Fatal("accepted strict FIFO with parallel capacity")
+	}
+	delete(spec, "maximumActiveRuns")
+	action["command"] = []any{"deploy"}
+	if schema.Validate(target) == nil {
+		t.Fatal("accepted command together with phases")
+	}
+	delete(action, "command")
+	delete(phases, "plan")
+	if schema.Validate(target) == nil {
+		t.Fatal("accepted phases with no plan")
+	}
+}

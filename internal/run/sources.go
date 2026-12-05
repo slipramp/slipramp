@@ -40,6 +40,9 @@ func validateSource(source Source) error {
 }
 
 func validateSourceRequest(request CreateRequest) error {
+	if request.PerCommit && request.Source.Type != SourceTypeGit {
+		return errors.New("per-commit delivery requires a Git source")
+	}
 	switch request.Source.Type {
 	case SourceTypeManual, SourceTypeAPI, SourceTypeMCP:
 		if request.ReviewRequired {

@@ -314,8 +314,7 @@ export function runActivity(
         return {
           animation: "waiting",
           title: "Waiting for approval",
-          description:
-            "This Git-triggered Run needs an operator's approval before it can be assigned to a Controller.",
+          description: "This Run needs an operator’s approval before its next Job can start.",
         };
       }
 

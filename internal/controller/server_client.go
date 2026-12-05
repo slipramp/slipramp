@@ -28,36 +28,36 @@ type controllerAPI interface {
 		params *api.PollForControllerCommandParams,
 		reqEditors ...api.RequestEditorFn,
 	) (*api.PollForControllerCommandResponse, error)
-	AppendRunLogChunkWithBodyWithResponse(
+	AppendExecutionLogChunkWithBodyWithResponse(
 		ctx context.Context,
-		runID uuid.UUID,
-		params *api.AppendRunLogChunkParams,
+		executionID uuid.UUID,
+		params *api.AppendExecutionLogChunkParams,
 		contentType string,
 		body io.Reader,
 		reqEditors ...api.RequestEditorFn,
-	) (*api.AppendRunLogChunkResponse, error)
-	GetRunLogCursorWithResponse(
+	) (*api.AppendExecutionLogChunkResponse, error)
+	GetExecutionLogCursorWithResponse(
 		ctx context.Context,
-		runID uuid.UUID,
+		executionID uuid.UUID,
 		reqEditors ...api.RequestEditorFn,
-	) (*api.GetRunLogCursorResponse, error)
-	FailRunLogWithResponse(
+	) (*api.GetExecutionLogCursorResponse, error)
+	FailExecutionLogWithResponse(
 		ctx context.Context,
-		runID uuid.UUID,
+		executionID uuid.UUID,
 		reqEditors ...api.RequestEditorFn,
-	) (*api.FailRunLogResponse, error)
-	SealRunLogWithResponse(
+	) (*api.FailExecutionLogResponse, error)
+	SealExecutionLogWithResponse(
 		ctx context.Context,
-		runID uuid.UUID,
-		body api.SealRunLogJSONRequestBody,
+		executionID uuid.UUID,
+		body api.SealExecutionLogJSONRequestBody,
 		reqEditors ...api.RequestEditorFn,
-	) (*api.SealRunLogResponse, error)
-	ReportRunObservationWithResponse(
+	) (*api.SealExecutionLogResponse, error)
+	ReportExecutionObservationWithResponse(
 		ctx context.Context,
-		runID uuid.UUID,
-		body api.ReportRunObservationJSONRequestBody,
+		executionID uuid.UUID,
+		body api.ReportExecutionObservationJSONRequestBody,
 		reqEditors ...api.RequestEditorFn,
-	) (*api.ReportRunObservationResponse, error)
+	) (*api.ReportExecutionObservationResponse, error)
 	ReportPlacementPreflightWithResponse(
 		ctx context.Context,
 		preflightID uuid.UUID,
@@ -100,8 +100,8 @@ func optionalStringValue(value *string) string {
 	return *value
 }
 
-func (c *serverClient) GetLogCursor(ctx context.Context, runID uuid.UUID) (logCursor, error) {
-	response, err := c.api.GetRunLogCursorWithResponse(ctx, runID, controllerAuthorization(c.bearerToken))
+func (c *serverClient) GetLogCursor(ctx context.Context, executionID uuid.UUID) (logCursor, error) {
+	response, err := c.api.GetExecutionLogCursorWithResponse(ctx, executionID, controllerAuthorization(c.bearerToken))
 	if err != nil {
 		return logCursor{}, serverRequestError("get Run log cursor", err)
 	}
@@ -127,8 +127,8 @@ func (c *serverClient) GetLogCursor(ctx context.Context, runID uuid.UUID) (logCu
 	}
 }
 
-func (c *serverClient) FailLog(ctx context.Context, runID uuid.UUID) error {
-	response, err := c.api.FailRunLogWithResponse(ctx, runID, controllerAuthorization(c.bearerToken))
+func (c *serverClient) FailLog(ctx context.Context, executionID uuid.UUID) error {
+	response, err := c.api.FailExecutionLogWithResponse(ctx, executionID, controllerAuthorization(c.bearerToken))
 	if err != nil {
 		return serverRequestError("fail Run log", err)
 	}
@@ -139,10 +139,10 @@ func (c *serverClient) FailLog(ctx context.Context, runID uuid.UUID) error {
 	return nil
 }
 
-func (c *serverClient) SealLog(ctx context.Context, runID uuid.UUID, sizeBytes int64, digest string) error {
-	response, err := c.api.SealRunLogWithResponse(
+func (c *serverClient) SealLog(ctx context.Context, executionID uuid.UUID, sizeBytes int64, digest string) error {
+	response, err := c.api.SealExecutionLogWithResponse(
 		ctx,
-		runID,
+		executionID,
 		api.LogSeal{SizeBytes: sizeBytes, Sha256: digest},
 		controllerAuthorization(c.bearerToken),
 	)
@@ -158,11 +158,11 @@ func (c *serverClient) SealLog(ctx context.Context, runID uuid.UUID, sizeBytes i
 	}
 }
 
-func (c *serverClient) AppendLogChunk(ctx context.Context, runID uuid.UUID, offsetBytes int64, contents []byte) error {
-	response, err := c.api.AppendRunLogChunkWithBodyWithResponse(
+func (c *serverClient) AppendLogChunk(ctx context.Context, executionID uuid.UUID, offsetBytes int64, contents []byte) error {
+	response, err := c.api.AppendExecutionLogChunkWithBodyWithResponse(
 		ctx,
-		runID,
-		&api.AppendRunLogChunkParams{OffsetBytes: offsetBytes},
+		executionID,
+		&api.AppendExecutionLogChunkParams{OffsetBytes: offsetBytes},
 		"application/octet-stream",
 		bytes.NewReader(contents),
 		controllerAuthorization(c.bearerToken),
@@ -249,10 +249,10 @@ func (c *serverClient) Poll(ctx context.Context) (*api.ControllerCommand, error)
 	}
 }
 
-func (c *serverClient) ReportObservation(ctx context.Context, runID uuid.UUID, observation api.RunObservation) error {
-	response, err := c.api.ReportRunObservationWithResponse(
+func (c *serverClient) ReportObservation(ctx context.Context, executionID uuid.UUID, observation api.RunObservation) error {
+	response, err := c.api.ReportExecutionObservationWithResponse(
 		ctx,
-		runID,
+		executionID,
 		observation,
 		controllerAuthorization(c.bearerToken),
 	)

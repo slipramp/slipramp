@@ -82,89 +82,71 @@ func TestAPIExecutionImagesIncludesRecordedProvenance(t *testing.T) {
 	}
 }
 
-func TestRunArtifactConsumersUsesFrozenDirectlyRunnableActions(t *testing.T) {
+func TestRunArtifactLinksUseFrozenDeclarations(t *testing.T) {
 	t.Parallel()
 
-	snapshot := run.Snapshot{
-		Action: catalog.EffectiveAction{
-			Intent: "preview",
-			Name:   "preview",
-			Artifacts: map[string]catalog.Artifact{
-				"plan": {Path: "/artifacts/plan.tfplan"},
-			},
-		},
-		Target: catalog.Target{Spec: catalog.TargetSpec{Actions: map[string]catalog.Action{
-			"apply": {
-				Intent: "reconcile",
-				Title:  "Apply approved plan",
-				Inputs: map[string]catalog.Input{
-					"plan": {Artifact: catalog.ArtifactReference{FromAction: "preview"}},
-				},
-			},
-			"apply-with-approval": {
-				Parameters: map[string]catalog.Parameter{
-					"ticket": {Type: catalog.ParameterTypeString, Required: true},
-				},
-				Inputs: map[string]catalog.Input{
-					"plan": {Artifact: catalog.ArtifactReference{FromAction: "preview"}},
-				},
-			},
-			"deploy": {
-				Parameters: map[string]catalog.Parameter{
-					"force": {Type: catalog.ParameterTypeBoolean},
-				},
-				Inputs: map[string]catalog.Input{
-					"plan": {Artifact: catalog.ArtifactReference{FromAction: "preview"}},
-				},
-			},
-			"combine": {
-				Inputs: map[string]catalog.Input{
-					"plan":  {Artifact: catalog.ArtifactReference{FromAction: "preview"}},
-					"state": {Artifact: catalog.ArtifactReference{FromAction: "inspect"}},
-				},
-			},
-		}}},
-	}
-
-	consumers := runArtifactConsumers(snapshot)
-	if len(consumers) != 1 || len(consumers["plan"]) != 2 {
-		t.Fatalf("runArtifactConsumers() = %#v", consumers)
-	}
-	if string(consumers["plan"][0].Action) != "apply" ||
-		consumers["plan"][0].ActionTitle == nil ||
-		*consumers["plan"][0].ActionTitle != "Apply approved plan" ||
-		string(consumers["plan"][1].Action) != "deploy" {
-		t.Errorf("plan consumers = %#v", consumers["plan"])
-	}
-}
-
-func TestRunInputResponseUsesFrozenProducerDescription(t *testing.T) {
-	t.Parallel()
-
+	outputs := map[string]catalog.Artifact{"plan": {Path: "/saved", Description: "Binary execution plan."}}
 	artifactID := uuid.New()
-	snapshot := run.Snapshot{
-		Action: catalog.EffectiveAction{
-			Intent: "reconcile",
-			Inputs: map[string]catalog.Input{
-				"plan": {Artifact: catalog.ArtifactReference{FromAction: "preview"}},
-			},
-		},
-		Target: catalog.Target{Spec: catalog.TargetSpec{Actions: map[string]catalog.Action{
-			"preview": {
-				Intent: "preview",
-				Artifacts: map[string]catalog.Artifact{
-					"plan": {Description: "Binary execution plan."},
+	for name, producer := range map[string]catalog.Action{
+		"command": {Intent: catalog.ActionIntentPreview, Command: []string{"preview"}, Artifacts: outputs},
+		"phased": {Intent: catalog.ActionIntentOperation, Phases: &catalog.ActionPhases{
+			Plan:  catalog.PlanPhase{Command: []string{"plan"}, Artifacts: outputs},
+			Apply: catalog.ApplyPhase{Command: []string{"apply"}},
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			target := catalog.Target{Spec: catalog.TargetSpec{Actions: map[string]catalog.Action{
+				"produce": producer,
+				"apply": {
+					Intent: "reconcile",
+					Title:  "Apply approved plan",
+					Inputs: map[string]catalog.Input{
+						"plan": {Artifact: catalog.ArtifactReference{FromAction: "produce"}},
+					},
 				},
-			},
-		}}},
-		Inputs: map[string]run.ArtifactInput{
-			"plan": {ArtifactID: artifactID, Name: "plan"},
-		},
-	}
+				"apply-with-approval": {
+					Parameters: map[string]catalog.Parameter{
+						"ticket": {Type: catalog.ParameterTypeString, Required: true},
+					},
+					Inputs: map[string]catalog.Input{
+						"plan": {Artifact: catalog.ArtifactReference{FromAction: "produce"}},
+					},
+				},
+				"deploy": {
+					Parameters: map[string]catalog.Parameter{
+						"force": {Type: catalog.ParameterTypeBoolean},
+					},
+					Inputs: map[string]catalog.Input{
+						"plan": {Artifact: catalog.ArtifactReference{FromAction: "produce"}},
+					},
+				},
+				"combine": {
+					Inputs: map[string]catalog.Input{
+						"plan":  {Artifact: catalog.ArtifactReference{FromAction: "produce"}},
+						"state": {Artifact: catalog.ArtifactReference{FromAction: "inspect"}},
+					},
+				},
+			}}}
+			action, _ := target.EffectiveAction("produce")
+			consumers := runArtifactConsumers(run.Snapshot{Target: target, Action: action})
+			if len(consumers) != 1 || len(consumers["plan"]) != 2 {
+				t.Fatalf("plan consumers = %#v", consumers)
+			}
+			first, second := consumers["plan"][0], consumers["plan"][1]
+			if first.Action != "apply" || first.ActionTitle == nil || *first.ActionTitle != "Apply approved plan" ||
+				second.Action != "deploy" {
+				t.Errorf("plan consumers = %#v", consumers["plan"])
+			}
 
-	inputs := runInputResponse(snapshot, nil)
-	if inputs["plan"].ArtifactID != artifactID || inputs["plan"].Description == nil ||
-		*inputs["plan"].Description != "Binary execution plan." {
-		t.Errorf("runInputResponse() = %#v", inputs)
+			apply, _ := target.EffectiveAction("apply")
+			inputs := runInputResponse(run.Snapshot{
+				Target: target, Action: apply,
+				Inputs: map[string]run.ArtifactInput{"plan": {ArtifactID: artifactID, Name: "plan"}},
+			}, nil)
+			input := inputs["plan"]
+			if input.ArtifactID != artifactID || input.Description == nil || *input.Description != outputs["plan"].Description {
+				t.Errorf("bound input = %#v", input)
+			}
+		})
 	}
 }

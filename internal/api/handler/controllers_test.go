@@ -303,8 +303,9 @@ func TestControllerPollWakesWhenCommandBecomesAvailable(t *testing.T) {
 		t.Fatal("Controller poll did not perform its initial scheduling check")
 	}
 	commands.Set(controllercommand.RunCancellation{Run: run.Run{
-		ID:    runID,
-		Phase: run.PhaseAssigned,
+		ID:          runID,
+		ExecutionID: runID,
+		Phase:       run.PhaseAssigned,
 		Snapshot: run.Snapshot{Placement: run.PlacementSnapshot{
 			JobNamespace: "slipramp-runs",
 		}},
@@ -324,11 +325,51 @@ func TestControllerPollWakesWhenCommandBecomesAvailable(t *testing.T) {
 	if err := json.NewDecoder(response.Body).Decode(&command); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if command.Type != api.ControllerCommandTypeCancelRun || command.Cancel == nil || command.Cancel.ID != runID {
+	if command.Type != api.ControllerCommandTypeCancelRun || command.Cancel == nil || command.Cancel.ExecutionID != runID {
 		t.Errorf("command = %#v", command)
 	}
 	if calls := commands.Calls(); calls != 2 {
 		t.Errorf("command selection calls = %d, want 2", calls)
+	}
+}
+
+func TestRunAssignmentProjectsPlanAndApply(t *testing.T) {
+	record := runAssignmentRecord()
+	record.Snapshot.Action.Command = nil
+	record.Snapshot.Action.Inputs = nil
+	record.Snapshot.Action.Artifacts = nil
+	record.Snapshot.Action.Intent = catalog.ActionIntentOperation
+	record.Snapshot.Action.Phases = &catalog.ActionPhases{
+		Plan: catalog.PlanPhase{
+			Command: []string{"plan"}, Artifacts: map[string]catalog.Artifact{"saved": {Path: "/plan"}},
+		},
+		Apply: catalog.ApplyPhase{
+			Command: []string{"apply", "/reviewed"},
+			Inputs:  map[string]catalog.ApplyInput{"chosen": {FromPlan: "saved", MountPath: "/reviewed"}},
+		},
+	}
+	for _, kind := range []run.ExecutionKind{run.ExecutionPlan, run.ExecutionApply} {
+		record.ExecutionKind = kind
+		record.ExecutionID = uuid.New()
+		assignment, err := (&Handler{artifacts: &recordingArtifactService{}}).runAssignmentResponse(record)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if assignment.ExecutionID != record.ExecutionID || assignment.RunID != record.ID || assignment.Action.Command[0] != string(kind) {
+			t.Fatalf("%s assignment = %+v", kind, assignment)
+		}
+		switch kind {
+		case run.ExecutionPlan:
+			if assignment.Action.Intent != api.ActionIntentPreview || assignment.Action.Artifacts == nil ||
+				(*assignment.Action.Artifacts)["saved"].Path != "/plan" || assignment.Action.Inputs != nil {
+				t.Fatalf("plan action = %+v", assignment.Action)
+			}
+		case run.ExecutionApply:
+			if assignment.Action.Intent != api.ActionIntentOperation || assignment.Action.Artifacts != nil ||
+				assignment.Action.Inputs == nil || (*assignment.Action.Inputs)["chosen"].MountPath != "/reviewed" {
+				t.Fatalf("apply action = %+v", assignment.Action)
+			}
+		}
 	}
 }
 
@@ -359,7 +400,7 @@ func TestControllerPollReturnsFrozenRunAssignmentImmediately(t *testing.T) {
 		t.Fatal("command assignment is nil")
 	}
 	assignment := *command.Assignment
-	if assignment.ID != record.ID ||
+	if assignment.ExecutionID != record.ExecutionID || assignment.RunID != record.ID ||
 		assignment.CatalogRevisionID != record.CatalogRevisionID ||
 		assignment.CommitSha != record.CommitSHA {
 		t.Errorf("assignment identity = %#v", assignment)
@@ -405,9 +446,10 @@ func TestControllerPollReturnsCancellation(t *testing.T) {
 	jobUID := "job-uid"
 	commands := &recordingControllerCommands{command: controllercommand.RunCancellation{
 		Run: run.Run{
-			ID:     runID,
-			Phase:  run.PhaseRunning,
-			JobUID: &jobUID,
+			ID:          runID,
+			ExecutionID: runID,
+			Phase:       run.PhaseRunning,
+			JobUID:      &jobUID,
 			Snapshot: run.Snapshot{Placement: run.PlacementSnapshot{
 				JobNamespace: "slipramp-runs",
 			}},
@@ -433,7 +475,7 @@ func TestControllerPollReturnsCancellation(t *testing.T) {
 		t.Fatalf("decode response: %v", err)
 	}
 	if command.Type != api.ControllerCommandTypeCancelRun ||
-		command.Cancel == nil || command.Cancel.ID != runID ||
+		command.Cancel == nil || command.Cancel.ExecutionID != runID ||
 		command.Cancel.JobNamespace != "slipramp-runs" ||
 		command.Cancel.JobUID == nil || *command.Cancel.JobUID != jobUID {
 		t.Errorf("command = %#v", command)
@@ -770,7 +812,7 @@ func TestControllerAppendsRunLogChunk(t *testing.T) {
 	request := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodPost,
-		"/controller/v1/runs/"+runID.String()+"/log-chunks?offsetBytes=12",
+		"/controller/v1/executions/"+runID.String()+"/log-chunks?offsetBytes=12",
 		strings.NewReader("hello logs\n"),
 	)
 	request.Header.Set("Authorization", "Bearer controller-token")
@@ -790,7 +832,7 @@ func TestControllerAppendsRunLogChunk(t *testing.T) {
 	if response.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want %d: %s", response.Code, http.StatusNoContent, response.Body)
 	}
-	if artifacts.calls != 1 || artifacts.request.RunID != runID ||
+	if artifacts.calls != 1 || artifacts.request.ExecutionID != runID ||
 		artifacts.request.ClusterName != "colo" ||
 		artifacts.request.OffsetBytes != 12 ||
 		string(artifacts.request.Contents) != "hello logs\n" {
@@ -864,7 +906,7 @@ func TestControllerRunLogChunkMapsFailures(t *testing.T) {
 			request := httptest.NewRequestWithContext(
 				context.Background(),
 				http.MethodPost,
-				"/controller/v1/runs/"+
+				"/controller/v1/executions/"+
 					"018f90ff-9fd8-7b5f-b7e1-f32ff54c1200/log-chunks?offsetBytes=0",
 				strings.NewReader(test.body),
 			)
@@ -946,7 +988,7 @@ func TestControllerFailsIncompleteRunLog(t *testing.T) {
 			request := httptest.NewRequestWithContext(
 				context.Background(),
 				http.MethodPost,
-				"/controller/v1/runs/"+runID.String()+"/log/failure",
+				"/controller/v1/executions/"+runID.String()+"/log/failure",
 				nil,
 			)
 			if test.token != "" {
@@ -975,7 +1017,7 @@ func TestControllerFailsIncompleteRunLog(t *testing.T) {
 				t.Errorf("failure calls = %d, want %d", artifacts.failCalls, test.wantCalls)
 			}
 			if test.wantCalls == 1 &&
-				(artifacts.failRequest.RunID != runID || artifacts.failRequest.ClusterName != "colo") {
+				(artifacts.failRequest.ExecutionID != runID || artifacts.failRequest.ClusterName != "colo") {
 				t.Errorf("failure request = %#v", artifacts.failRequest)
 			}
 			if strings.Contains(response.Body.String(), "PostgreSQL unavailable") {
@@ -994,7 +1036,7 @@ func TestControllerReportsRunObservation(t *testing.T) {
 	request := httptest.NewRequestWithContext(
 		context.Background(),
 		http.MethodPost,
-		"/controller/v1/runs/"+runID.String()+"/observations",
+		"/controller/v1/executions/"+runID.String()+"/observations",
 		strings.NewReader(`{
             "phase":"running",
             "jobUid":"job-uid",
@@ -1022,7 +1064,7 @@ func TestControllerReportsRunObservation(t *testing.T) {
 	if response.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want %d: %s", response.Code, http.StatusNoContent, response.Body)
 	}
-	if runs.reportCalls != 1 || runs.observation.ID != runID ||
+	if runs.reportCalls != 1 || runs.observation.ExecutionID != runID ||
 		runs.observation.ClusterName != "colo" ||
 		runs.observation.Phase != run.PhaseRunning ||
 		runs.observation.JobUID == nil || *runs.observation.JobUID != "job-uid" ||
@@ -1091,7 +1133,7 @@ func TestControllerRunObservationMapsFailures(t *testing.T) {
 			request := httptest.NewRequestWithContext(
 				context.Background(),
 				http.MethodPost,
-				"/controller/v1/runs/"+
+				"/controller/v1/executions/"+
 					"018f90ff-9fd8-7b5f-b7e1-f32ff54c1200/observations",
 				strings.NewReader(`{"phase":"running"}`),
 			)
@@ -1303,9 +1345,9 @@ func (*recordingArtifactService) SealLog(context.Context, artifact.SealLogReques
 	return artifact.ErrNotFound
 }
 
-func (*recordingArtifactService) RunToken(uuid.UUID) string { return "run-token" }
+func (*recordingArtifactService) ExecutionToken(uuid.UUID) string { return "run-token" }
 
-func (*recordingArtifactService) AuthenticateRunToken(uuid.UUID, string) bool {
+func (*recordingArtifactService) AuthenticateExecutionToken(uuid.UUID, string) bool {
 	return false
 }
 
@@ -1398,6 +1440,8 @@ func runAssignmentRecord() run.Run {
 	podTemplate.Labels = map[string]string{"isolation": "sandboxed"}
 
 	return run.Run{
+		ExecutionKind:     run.ExecutionCommand,
+		ExecutionID:       uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1200"),
 		ID:                uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1200"),
 		CatalogRevisionID: uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1201"),
 		CommitSHA:         strings.Repeat("a", 40),

@@ -132,6 +132,12 @@ func validateTargetPortable(
 			kubevalidate.DNSLabel("target placement", target.Spec.Placement),
 		)
 	}
+	if target.Spec.Queue != "" && target.Spec.Queue != QueueStrictFIFO {
+		add("spec.queue", "catalog.target.queue-invalid", fmt.Errorf("unknown Target queue policy %q", target.Spec.Queue))
+	}
+	if target.Spec.Queue == QueueStrictFIFO && target.Spec.EffectiveMaximumActiveRuns() != 1 {
+		add("spec.maximumActiveRuns", "catalog.target.queue-capacity", errors.New("strict-fifo requires maximumActiveRuns of one"))
+	}
 	if target.Spec.MaximumActiveRuns != nil && *target.Spec.MaximumActiveRuns < 1 {
 		add(
 			"spec.maximumActiveRuns",
@@ -250,7 +256,11 @@ func validateActionPortable(
 		}
 	}
 	add(".intent", "catalog.intent.invalid", action.Intent.Validate(actionName))
-	add(".command", "catalog.command.invalid", validateCommand(actionName, action.Command))
+	if action.Phases == nil {
+		add(".command", "catalog.command.invalid", validateCommand(actionName, action.Command))
+	} else {
+		addFindings(validateActionPhases(actionName, action))
+	}
 
 	var runtime Runtime
 	runtimeFound := false
@@ -479,6 +489,17 @@ func validateTriggers(target Target, actionName string, action Action) []validat
 
 		variantCount := 0
 		if trigger.Git != nil {
+			if trigger.Git.Delivery != DeliveryLatestWins && trigger.Git.Delivery != DeliveryPerCommit {
+				findings = append(findings, validationFinding{
+					fieldPath: basePath + ".git.delivery", code: "catalog.trigger.delivery-invalid",
+					err: fmt.Errorf("unknown Git delivery policy %q", trigger.Git.Delivery),
+				})
+			} else if trigger.Git.Delivery == DeliveryPerCommit && target.Spec.Queue != QueueStrictFIFO {
+				findings = append(findings, validationFinding{
+					fieldPath: basePath + ".git.delivery", code: "catalog.trigger.queue-required",
+					err: errors.New("per-commit delivery requires a strict-fifo Target"),
+				})
+			}
 			variantCount++
 		}
 		if trigger.Schedule != nil {
@@ -498,7 +519,7 @@ func validateTriggers(target Target, actionName string, action Action) []validat
 				err:       fmt.Errorf("action %q trigger %q must declare exactly one of git or schedule", actionName, trigger.Name),
 			})
 		}
-		if trigger.Review != "" && trigger.Review != TriggerReviewRequired {
+		if trigger.Review != "" && trigger.Review != ReviewRequired {
 			findings = append(findings, validationFinding{
 				fieldPath: basePath + ".review",
 				code:      "catalog.trigger.review-invalid",
@@ -506,7 +527,7 @@ func validateTriggers(target Target, actionName string, action Action) []validat
 					"action %q trigger %q review must be %q when set",
 					actionName,
 					trigger.Name,
-					TriggerReviewRequired,
+					ReviewRequired,
 				),
 			})
 		}
@@ -694,7 +715,8 @@ func validateInputReferences(input Catalog, target Target) Diagnostics {
 				))
 				continue
 			}
-			if _, found := sourceAction.Artifacts[inputName]; !found {
+			outputs := sourceAction.OutputArtifacts()
+			if _, found := outputs[inputName]; !found {
 				diagnostic := errorDiagnostic(
 					input,
 					TargetKind,

@@ -58,9 +58,10 @@ func (s *Service) List(ctx context.Context, runID uuid.UUID) ([]Record, error) {
 		return nil, fmt.Errorf("get artifact provenance: %w", err)
 	}
 
+	outputs := runContext.Action.OutputArtifacts()
 	result := make([]Record, 0, len(artifacts))
 	for _, record := range artifacts {
-		declaration := runContext.Artifacts[record.Name]
+		declaration := outputs[record.Name]
 		result = append(result, Record{
 			Artifact:    record,
 			Description: declaration.Description,
@@ -142,8 +143,8 @@ func (s *Service) OpenReport(ctx context.Context, artifactID uuid.UUID) (ReportC
 	return ReportContent{Artifact: record, Metadata: metadata, Report: report}, nil
 }
 
-func (s *Service) OpenInput(ctx context.Context, runID uuid.UUID, inputName string) (Content, error) {
-	record, err := s.runs.GetRunInputArtifact(ctx, runID, inputName)
+func (s *Service) OpenInput(ctx context.Context, executionID uuid.UUID, inputName string) (Content, error) {
+	record, err := s.runs.GetExecutionInputArtifact(ctx, executionID, inputName)
 	if err != nil {
 		return Content{}, err
 	}

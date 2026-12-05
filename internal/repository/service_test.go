@@ -211,7 +211,7 @@ func TestServiceRequestsAndListsRefreshAttempts(t *testing.T) {
 	refresher := &recordingRefreshRunner{attempt: attempt}
 	service := NewService(repositories, nil, WithRefresher(refresher))
 
-	requested, err := service.RequestRefresh(t.Context(), repositoryID)
+	requested, err := service.RequestRefresh(t.Context(), repositoryID, nil)
 	if err != nil {
 		t.Fatalf("RequestRefresh() error = %v", err)
 	}
@@ -303,6 +303,7 @@ func (t *recordingConnectionTester) TestConnection(
 func (r *recordingRefreshRunner) RefreshRepository(
 	_ context.Context,
 	repositoryID RepositoryID,
+	_ *string,
 ) (RefreshAttempt, error) {
 	r.repositoryID = repositoryID
 

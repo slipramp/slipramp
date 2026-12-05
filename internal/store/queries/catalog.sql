@@ -1,9 +1,10 @@
 -- name: LockActiveRepository :one
-SELECT id, active_catalog_revision_id, commit_indexing_mode
+SELECT id, active_catalog_revision_id, commit_indexing_mode,
+    coalesce((SELECT v.commit_sha FROM catalog_revisions v WHERE v.id = repositories.active_catalog_revision_id), '')::text AS base_sha
 FROM repositories
-WHERE id = sqlc.arg(id)
+WHERE repositories.id = sqlc.arg(id)
   AND removed_at IS NULL
-FOR UPDATE;
+FOR NO KEY UPDATE;
 
 -- name: FindCatalogRevisionID :one
 SELECT id
@@ -93,7 +94,8 @@ INSERT INTO catalog_gates (
 
 -- name: ActivateCatalogRevision :exec
 UPDATE repositories
-SET refresh_status = 'succeeded',
+SET per_commit_git = sqlc.arg(per_commit_git),
+    refresh_status = 'succeeded',
     observed_commit_sha = sqlc.arg(commit_sha),
     last_refresh_attempted_at = sqlc.arg(attempted_at),
     last_refresh_succeeded_at = sqlc.arg(attempted_at),
@@ -167,6 +169,7 @@ INSERT INTO targets (
     catalog_revision_id,
     desired_commit_sha,
     maximum_active_runs,
+    strict_fifo,
     created_at,
     updated_at,
     archived_at
@@ -177,6 +180,7 @@ INSERT INTO targets (
     sqlc.arg(catalog_revision_id),
     sqlc.arg(desired_commit_sha),
     sqlc.arg(maximum_active_runs),
+    sqlc.arg(strict_fifo),
     sqlc.arg(updated_at),
     sqlc.arg(updated_at),
     NULL
@@ -185,6 +189,7 @@ ON CONFLICT (repository_id, name) DO UPDATE
 SET catalog_revision_id = EXCLUDED.catalog_revision_id,
     desired_commit_sha = EXCLUDED.desired_commit_sha,
     maximum_active_runs = EXCLUDED.maximum_active_runs,
+    strict_fifo = EXCLUDED.strict_fifo,
     updated_at = EXCLUDED.updated_at,
     archived_at = NULL;
 
@@ -343,9 +348,9 @@ SELECT
     successful.finished_at AS last_successful_sync_finished_at,
     successful.cancellation_requested_at AS last_successful_sync_cancellation_requested_at
 FROM targets
-LEFT JOIN runs AS attempted
+LEFT JOIN run_details AS attempted
   ON attempted.id = targets.last_attempted_sync_run_id
-LEFT JOIN runs AS successful
+LEFT JOIN run_details AS successful
   ON successful.id = targets.last_successful_sync_run_id
 WHERE targets.id = ANY(sqlc.arg(target_ids)::uuid[])
 ORDER BY targets.id;
@@ -443,3 +448,12 @@ WHERE placement_name IS NOT NULL
   AND placement_name <> ''
 GROUP BY placement_name
 ORDER BY placement_name;
+
+-- name: EnsureOrderedDeliveryTarget :exec
+INSERT INTO targets (
+    id, repository_id, name, catalog_revision_id, desired_commit_sha, maximum_active_runs, strict_fifo, created_at, updated_at
+) VALUES (
+    sqlc.arg(id), sqlc.arg(repository_id), sqlc.arg(name), sqlc.arg(catalog_revision_id), sqlc.arg(commit_sha),
+    1, true, sqlc.arg(attempted_at), sqlc.arg(attempted_at)
+)
+ON CONFLICT (repository_id, name) DO NOTHING;

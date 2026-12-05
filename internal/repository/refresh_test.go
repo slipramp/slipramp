@@ -143,7 +143,7 @@ func TestRefresherRecordsRequestedAttempt(t *testing.T) {
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
 	)
 
-	attempt, err := refresher.RefreshRepository(t.Context(), repositoryID)
+	attempt, err := refresher.RefreshRepository(t.Context(), repositoryID, nil)
 	if err != nil {
 		t.Fatalf("RefreshRepository() error = %v", err)
 	}
@@ -633,7 +633,9 @@ type recordingFetcher struct {
 }
 
 func (f *recordingFetcher) Fetch(_ context.Context, repository Repository) (FetchedCommit, error) {
-	return f.commits[repository.ID], f.errors[repository.ID]
+	commit := f.commits[repository.ID]
+	commit.visitRange = func(_ context.Context, visit func(FetchedCommit) error) error { return visit(commit) }
+	return commit, f.errors[repository.ID]
 }
 
 type blockingFetcher struct{}

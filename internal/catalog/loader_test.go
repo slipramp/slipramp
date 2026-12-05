@@ -164,7 +164,7 @@ spec:
 	if len(preview.Triggers) != 2 ||
 		preview.Triggers[0].Name != "reconcile-on-change" ||
 		preview.Triggers[0].Git == nil ||
-		preview.Triggers[0].Review != catalog.TriggerReviewRequired {
+		preview.Triggers[0].Review != catalog.ReviewRequired {
 		t.Errorf("Action triggers = %#v", preview.Triggers)
 	}
 	if preview.Triggers[1].Name != "nightly-preview" ||

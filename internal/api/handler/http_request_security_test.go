@@ -98,8 +98,8 @@ func TestRequestBodyLimits(t *testing.T) {
 		},
 		{
 			name:          "authenticated artifact stream",
-			path:          "/execution/v1/runs/018f90ff-9fd8-7b5f-b7e1-f32ff54c1700/artifacts/plan",
-			pattern:       uploadRunArtifactPattern,
+			path:          "/execution/v1/executions/018f90ff-9fd8-7b5f-b7e1-f32ff54c1700/artifacts/plan",
+			pattern:       uploadExecutionArtifactPattern,
 			contentLength: authenticatedRequestBodyLimit + 1,
 			wantStatus:    http.StatusNoContent,
 		},

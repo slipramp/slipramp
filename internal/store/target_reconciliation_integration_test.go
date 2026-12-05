@@ -352,7 +352,7 @@ func finishReconciliationRun(
 		reason = new(run.ReasonCancelRequested)
 	}
 	if err := database.ApplyRunObservation(ctx, run.Observation{
-		ID:          runID,
+		ExecutionID: runID,
 		ClusterName: "colo",
 		Phase:       run.PhaseFinished,
 		Outcome:     &outcome,

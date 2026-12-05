@@ -158,8 +158,8 @@ and `operation` for changes such as a restart. An explicit repository Gate
 can delay any of them.
 
 When upgrading from optional Action intent, commit and refresh the updated
-catalogs before upgrading the Server. Upgrade iOS clients with the Server for
-product API contract 6, which includes lock and window evidence in Run responses.
+catalogs before upgrading the Server. Upgrade iOS clients with the Server.
+Product API contract 6 introduced lock and window evidence in Run responses.
 Reading a stored Target or catalog containing an unclassified Action returns HTTP 409. The Action explanation also returns 409
 when the selected Action lacks a valid intent.
 

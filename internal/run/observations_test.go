@@ -21,12 +21,12 @@ func TestReportObservationRecordsObservation(t *testing.T) {
 	service.now = func() time.Time { return reportedAt }
 	runID := uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1202")
 	jobUID := "job-uid"
-	observation := Observation{ID: runID, ClusterName: "colo", Phase: PhaseRunning, JobUID: &jobUID}
+	observation := Observation{ExecutionID: runID, ClusterName: "colo", Phase: PhaseRunning, JobUID: &jobUID}
 
 	if err := service.ReportObservation(context.Background(), observation); err != nil {
 		t.Fatalf("ReportObservation() error = %v", err)
 	}
-	if runs.calls != 1 || runs.observation.ID != runID ||
+	if runs.calls != 1 || runs.observation.ExecutionID != runID ||
 		runs.observation.ClusterName != "colo" || runs.observation.Phase != PhaseRunning {
 		t.Errorf("observation = %#v", runs)
 	}
@@ -132,7 +132,7 @@ func TestReportObservationRejectsInvalidPhaseOutcomeCombinations(t *testing.T) {
 
 			runs := &recordingObservations{}
 			service := &Service{observations: runs, now: time.Now}
-			test.observation.ID = uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1202")
+			test.observation.ExecutionID = uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1202")
 			test.observation.ClusterName = "colo"
 			err := service.ReportObservation(context.Background(), test.observation)
 			if !errors.Is(err, ErrInvalidRequest) {

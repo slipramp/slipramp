@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	corev1 "k8s.io/api/core/v1"
 
 	"github.com/slipramp/slipramp/internal/api"
@@ -15,6 +16,7 @@ func TestRenderJobBuildsFrozenRun(t *testing.T) {
 	t.Parallel()
 
 	assignment := testRunAssignment(t)
+	assignment.RunID = uuid.New()
 	job, err := renderJob(validConfig(), assignment)
 	if err != nil {
 		t.Fatalf("renderJob() error = %v", err)
@@ -24,7 +26,8 @@ func TestRenderJobBuildsFrozenRun(t *testing.T) {
 	if job.Name != wantName || job.Namespace != "slipramp-runs" {
 		t.Errorf("Job identity = %s/%s, want slipramp-runs/%s", job.Namespace, job.Name, wantName)
 	}
-	if job.Labels[runIDLabel] != assignment.ID.String() ||
+	if job.Labels[runIDLabel] != assignment.RunID.String() ||
+		job.Labels[executionIDLabel] != assignment.ExecutionID.String() ||
 		job.Labels[jobpolicy.ClusterLabel] != "colo" ||
 		job.Labels[jobpolicy.ManagedByLabel] != jobpolicy.ManagedByLabelValue {
 		t.Errorf("Job labels = %#v", job.Labels)
@@ -39,7 +42,7 @@ func TestRenderJobBuildsFrozenRun(t *testing.T) {
 
 	pod := job.Spec.Template
 	if pod.Labels["example.com/placement"] != "admin" ||
-		pod.Labels[runIDLabel] != assignment.ID.String() {
+		pod.Labels[runIDLabel] != assignment.RunID.String() || pod.Labels[executionIDLabel] != assignment.ExecutionID.String() {
 		t.Errorf("Pod labels = %#v", pod.Labels)
 	}
 	if pod.Annotations[cancellationAnnotation] != "false" {
@@ -91,7 +94,8 @@ func TestRenderJobBuildsFrozenRun(t *testing.T) {
 	if action.WorkingDir != "/workspace/infrastructure/network" {
 		t.Errorf("working directory = %q", action.WorkingDir)
 	}
-	if environmentValue(action.Env, "TF_IN_AUTOMATION") != "true" ||
+	if environmentValue(action.Env, "SLIPRAMP_EXECUTION_ID") != assignment.ExecutionID.String() ||
+		environmentValue(action.Env, "TF_IN_AUTOMATION") != "true" ||
 		environmentValue(action.Env, "VERSION") != "1.2.3" ||
 		environmentValue(action.Env, "SLIPRAMP_CANCELLATION_FILE") !=
 			cancellationFilePath {
@@ -196,7 +200,8 @@ func testRunAssignment(t *testing.T) api.RunAssignment {
 	t.Helper()
 
 	input := `{
-  "id":"018f90ff-9fd8-7b5f-b7e1-f32ff54c1200",
+  "executionId":"018f90ff-9fd8-7b5f-b7e1-f32ff54c1200",
+  "runId":"018f90ff-9fd8-7b5f-b7e1-f32ff54c1200",
   "catalogRevisionId":"018f90ff-9fd8-7b5f-b7e1-f32ff54c1201",
   "commitSha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "parameters":{"force":true,"strategy":"rolling","version":"1.2.3"},

@@ -12,6 +12,8 @@ import (
 	"time"
 )
 
+var errPreviousCommitUnavailable = errors.New("previous accepted commit unavailable")
+
 var commitSHAPattern = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 
 type GitFetcher struct {
@@ -22,6 +24,7 @@ type FetchedCommit struct {
 	Commit       Commit
 	ChangedPaths []string
 	Files        fs.FS
+	visitRange   func(context.Context, func(FetchedCommit) error) error
 	cleanup      func() error
 }
 
@@ -129,6 +132,9 @@ func (f *GitFetcher) Fetch(ctx context.Context, repository Repository) (FetchedC
 		Commit:       commit,
 		ChangedPaths: changedPaths,
 		Files:        os.DirFS(checkoutDirectory),
+		visitRange: func(ctx context.Context, visit func(FetchedCommit) error) error {
+			return visitGitRange(ctx, environment, checkoutDirectory, repository, commit, changedPaths, visit)
+		},
 		cleanup: func() error {
 			return os.RemoveAll(checkoutDirectory)
 		},
@@ -208,7 +214,7 @@ func changedRepositoryPaths(
 		cloneURL,
 		*previousCommitSHA,
 	); err != nil {
-		return nil, fmt.Errorf("fetch previous accepted commit: %w", err)
+		return nil, fmt.Errorf("%w: %w", errPreviousCommitUnavailable, err)
 	}
 
 	output, err := runGit(

@@ -178,7 +178,7 @@ func TestRunWorkerLimitBoundsNewAssignments(t *testing.T) {
 
 	ensureCalls := make(chan uuid.UUID, 2)
 	jobs := &stubRunJobs{ensure: func(ctx context.Context, assignment api.RunAssignment) (runjob.Ensured, error) {
-		ensureCalls <- assignment.ID
+		ensureCalls <- assignment.ExecutionID
 		<-ctx.Done()
 
 		return runjob.Ensured{}, ctx.Err()
@@ -192,8 +192,8 @@ func TestRunWorkerLimitBoundsNewAssignments(t *testing.T) {
 	app.runWorkers.Add(2)
 	go app.executeRun(
 		ctx,
-		runjob.Handle{RunID: firstID},
-		&api.RunAssignment{ID: firstID},
+		runjob.Handle{ExecutionID: firstID},
+		&api.RunAssignment{ExecutionID: firstID},
 		&runWorker{cancellations: make(chan api.CancelRunCommand, 1), done: make(chan struct{})},
 	)
 	if got := <-ensureCalls; got != firstID {
@@ -202,8 +202,8 @@ func TestRunWorkerLimitBoundsNewAssignments(t *testing.T) {
 
 	go app.executeRun(
 		ctx,
-		runjob.Handle{RunID: secondID},
-		&api.RunAssignment{ID: secondID},
+		runjob.Handle{ExecutionID: secondID},
+		&api.RunAssignment{ExecutionID: secondID},
 		&runWorker{cancellations: make(chan api.CancelRunCommand, 1), done: make(chan struct{})},
 	)
 	select {
@@ -277,7 +277,7 @@ func TestControllerInterruptsPollAfterWorkerAuthenticationFailure(t *testing.T) 
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	handle := runjob.Handle{RunID: uuid.New(), Namespace: "slipramp-runs", UID: "job-uid"}
+	handle := runjob.Handle{ExecutionID: uuid.New(), Namespace: "slipramp-runs", UID: "job-uid"}
 	polling := make(chan struct{})
 	jobs := &stubRunJobs{
 		recover: func(context.Context) ([]runjob.Handle, error) { return []runjob.Handle{handle}, nil },
@@ -339,7 +339,7 @@ func TestControllerReportsMaterializationFailureWithSealedEmptyLog(t *testing.T)
 		return nil
 	})
 
-	if err := app.handleAssignment(context.Background(), api.RunAssignment{ID: runID}); err != nil {
+	if err := app.handleAssignment(context.Background(), api.RunAssignment{ExecutionID: runID}); err != nil {
 		t.Fatalf("handleAssignment() error = %v", err)
 	}
 	app.runWorkers.Wait()
@@ -376,7 +376,7 @@ func TestControllerPollsWhileRunWorkerIsBusy(t *testing.T) {
 		if polls == 1 {
 			return &api.ControllerCommand{
 				Type:       api.ControllerCommandTypeRunAssignment,
-				Assignment: &api.RunAssignment{ID: runID},
+				Assignment: &api.RunAssignment{ExecutionID: runID},
 			}, nil
 		}
 		select {
@@ -387,13 +387,13 @@ func TestControllerPollsWhileRunWorkerIsBusy(t *testing.T) {
 		if polls == 2 {
 			return &api.ControllerCommand{
 				Type:       api.ControllerCommandTypeRunAssignment,
-				Assignment: &api.RunAssignment{ID: runID},
+				Assignment: &api.RunAssignment{ExecutionID: runID},
 			}, nil
 		}
 		if polls < 6 {
 			return &api.ControllerCommand{
 				Type:   api.ControllerCommandTypeCancelRun,
-				Cancel: &api.CancelRunCommand{ID: runID, JobNamespace: "slipramp-runs"},
+				Cancel: &api.CancelRunCommand{ExecutionID: runID, JobNamespace: "slipramp-runs"},
 			}, nil
 		}
 		cancel()
@@ -414,9 +414,9 @@ func TestControllerCompletesRunInLifecycleOrder(t *testing.T) {
 
 	runID := uuid.New()
 	handle := runjob.Handle{
-		RunID:     runID,
-		Namespace: "slipramp-runs",
-		UID:       "job-uid",
+		ExecutionID: runID,
+		Namespace:   "slipramp-runs",
+		UID:         "job-uid",
 	}
 	succeeded := api.RunObservationOutcomeSucceeded
 	exitCode := int32(0)
@@ -482,7 +482,7 @@ func TestControllerCompletesRunInLifecycleOrder(t *testing.T) {
 
 	app.startRunWorker(context.Background(), handle, nil, nil)
 	app.runWorkers.Wait()
-	if err := app.handleAssignment(context.Background(), api.RunAssignment{ID: runID}); err != nil {
+	if err := app.handleAssignment(context.Background(), api.RunAssignment{ExecutionID: runID}); err != nil {
 		t.Fatalf("late handleAssignment() error = %v", err)
 	}
 	app.runWorkers.Wait()
@@ -503,9 +503,9 @@ func TestControllerCompletesRunWhoseActionNeverStarted(t *testing.T) {
 
 	runID := uuid.New()
 	handle := runjob.Handle{
-		RunID:     runID,
-		Namespace: "slipramp-runs",
-		UID:       "job-uid",
+		ExecutionID: runID,
+		Namespace:   "slipramp-runs",
+		UID:         "job-uid",
 	}
 	failed := api.RunObservationOutcomeFailed
 	deleted := false
@@ -546,9 +546,9 @@ func TestControllerCompletesTerminalRunAfterLogSourceDisappears(t *testing.T) {
 
 			runID := uuid.New()
 			handle := runjob.Handle{
-				RunID:     runID,
-				Namespace: "slipramp-runs",
-				UID:       "job-uid",
+				ExecutionID: runID,
+				Namespace:   "slipramp-runs",
+				UID:         "job-uid",
 			}
 			failed := api.RunObservationOutcomeFailed
 			reason := "BackoffLimitExceeded"
@@ -606,9 +606,9 @@ func TestControllerCancellationDrainsLogBeforeReporting(t *testing.T) {
 
 	runID := uuid.New()
 	handle := runjob.Handle{
-		RunID:     runID,
-		Namespace: "slipramp-runs",
-		UID:       "job-uid",
+		ExecutionID: runID,
+		Namespace:   "slipramp-runs",
+		UID:         "job-uid",
 	}
 	reader, writer := io.Pipe()
 	streamOpened := make(chan struct{})
@@ -677,7 +677,7 @@ func TestControllerCancellationDrainsLogBeforeReporting(t *testing.T) {
 		t.Fatalf("write pre-cancel log: %v", err)
 	}
 	command := api.CancelRunCommand{
-		ID:           runID,
+		ExecutionID:  runID,
 		JobNamespace: api.CatalogName(handle.Namespace),
 	}
 	if err := app.handleCancellation(context.Background(), command); err != nil {
@@ -719,8 +719,8 @@ func TestControllerCancellationWinsBeforeMaterialization(t *testing.T) {
 		},
 		requestCancellation: func(_ context.Context, command api.CancelRunCommand) (runjob.CancellationResult, error) {
 			return runjob.CancellationResult{Handle: runjob.Handle{
-				RunID:     command.ID,
-				Namespace: string(command.JobNamespace),
+				ExecutionID: command.ExecutionID,
+				Namespace:   string(command.JobNamespace),
 			}}, nil
 		},
 	}
@@ -738,7 +738,7 @@ func TestControllerCancellationWinsBeforeMaterialization(t *testing.T) {
 	})
 
 	err := app.handleCancellation(context.Background(), api.CancelRunCommand{
-		ID:           runID,
+		ExecutionID:  runID,
 		JobNamespace: "slipramp-runs",
 	})
 	if err != nil {
@@ -771,7 +771,7 @@ func TestControllerCancellationWhileAssignmentAwaitsJobCreation(t *testing.T) {
 		},
 		requestCancellation: func(_ context.Context, command api.CancelRunCommand) (runjob.CancellationResult, error) {
 			return runjob.CancellationResult{Handle: runjob.Handle{
-				RunID: command.ID, Namespace: string(command.JobNamespace),
+				ExecutionID: command.ExecutionID, Namespace: string(command.JobNamespace),
 			}}, nil
 		},
 	}
@@ -790,15 +790,15 @@ func TestControllerCancellationWhileAssignmentAwaitsJobCreation(t *testing.T) {
 		return nil
 	})
 
-	assignment := api.RunAssignment{ID: runID}
+	assignment := api.RunAssignment{ExecutionID: runID}
 	assignment.Placement.JobNamespace = "slipramp-runs"
 	worker := app.startRunWorker(
 		context.Background(),
-		runjob.Handle{RunID: runID, Namespace: "slipramp-runs"},
+		runjob.Handle{ExecutionID: runID, Namespace: "slipramp-runs"},
 		&assignment,
 		nil,
 	)
-	command := api.CancelRunCommand{ID: runID, JobNamespace: "slipramp-runs"}
+	command := api.CancelRunCommand{ExecutionID: runID, JobNamespace: "slipramp-runs"}
 	if err := app.handleCancellation(context.Background(), command); err != nil {
 		t.Fatalf("first handleCancellation() error = %v", err)
 	}
@@ -827,9 +827,9 @@ func TestControllerRetainsJobAfterPermanentLogRejection(t *testing.T) {
 
 			runID := uuid.New()
 			handle := runjob.Handle{
-				RunID:     runID,
-				Namespace: "slipramp-runs",
-				UID:       "job-uid",
+				ExecutionID: runID,
+				Namespace:   "slipramp-runs",
+				UID:         "job-uid",
 			}
 			succeeded := api.RunObservationOutcomeSucceeded
 			deleteCalls := 0
@@ -862,7 +862,7 @@ func TestControllerRetainsJobAfterPermanentLogRejection(t *testing.T) {
 				t.Errorf("Job deletion calls = %d, want 0", deleteCalls)
 			}
 			app.reapRunWorkers()
-			if app.activeRuns[runID] == nil {
+			if app.executionWorkers[runID] == nil {
 				t.Error("blocked Run was released for repeated assignment")
 			}
 		})
@@ -871,16 +871,16 @@ func TestControllerRetainsJobAfterPermanentLogRejection(t *testing.T) {
 
 func newTestController(jobs runJobs, logs runLogReporter) *Controller {
 	return &Controller{
-		logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
-		enrollment:     controllerEnrollerFunc(func(context.Context) error { return nil }),
-		server:         commandPollerFunc(func(context.Context) (*api.ControllerCommand, error) { return nil, nil }),
-		reports:        runObservationReporterFunc(func(context.Context, uuid.UUID, api.RunObservation) error { return nil }),
-		jobs:           jobs,
-		logs:           logs,
-		retryDelay:     time.Millisecond,
-		observeEvery:   time.Millisecond,
-		heartbeatEvery: time.Hour,
-		now:            time.Now,
-		activeRuns:     make(map[uuid.UUID]*runWorker),
+		logger:           slog.New(slog.NewTextHandler(io.Discard, nil)),
+		enrollment:       controllerEnrollerFunc(func(context.Context) error { return nil }),
+		server:           commandPollerFunc(func(context.Context) (*api.ControllerCommand, error) { return nil, nil }),
+		reports:          runObservationReporterFunc(func(context.Context, uuid.UUID, api.RunObservation) error { return nil }),
+		jobs:             jobs,
+		logs:             logs,
+		retryDelay:       time.Millisecond,
+		observeEvery:     time.Millisecond,
+		heartbeatEvery:   time.Hour,
+		now:              time.Now,
+		executionWorkers: make(map[uuid.UUID]*runWorker),
 	}
 }

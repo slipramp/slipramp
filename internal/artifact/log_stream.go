@@ -45,7 +45,11 @@ func (s *Service) StreamLog(ctx context.Context, runID uuid.UUID, offsetBytes in
 	if offsetBytes < 0 {
 		return nil, invalid("log offset must not be negative")
 	}
-	record, err := s.artifacts.GetArtifactByRunAndName(ctx, runID, logArtifactName)
+	run, err := s.runs.GetRunArtifactContext(ctx, runID)
+	if err != nil {
+		return nil, err
+	}
+	record, err := s.artifacts.GetArtifactByRunAndName(ctx, runID, run.LogName())
 	if err != nil {
 		return nil, err
 	}

@@ -64,47 +64,57 @@ func ValidateRepository(files fs.FS, input Catalog) (Diagnostics, error) {
 
 		for _, actionName := range slices.Sorted(maps.Keys(target.Spec.Actions)) {
 			action := target.Spec.Actions[actionName]
-			if len(action.Command) == 0 {
-				continue
+			commands := map[string][]string{".command": action.Command}
+			if action.Phases != nil {
+				commands = map[string][]string{
+					".phases.plan.command":  action.Phases.Plan.Command,
+					".phases.apply.command": action.Phases.Apply.Command,
+				}
 			}
-			if !targetPathValid {
-				continue
-			}
-			commandPath, relative := repositoryCommandPath(target.Spec.Path, action.Command[0])
-			if !relative {
-				continue
-			}
+			for _, field := range slices.Sorted(maps.Keys(commands)) {
+				command := commands[field]
+				if len(command) == 0 {
+					continue
+				}
+				if !targetPathValid {
+					continue
+				}
+				commandPath, relative := repositoryCommandPath(target.Spec.Path, command[0])
+				if !relative {
+					continue
+				}
 
-			if _, err := fs.Stat(files, commandPath); err != nil && isMissing(err) {
-				item := diagnostic(
-					input,
-					TargetKind,
-					target.Metadata.Name,
-					target.Source,
-					"spec.actions."+actionName+".command.0",
-					"catalog.command.path-not-found",
-					SeverityWarning,
-					fmt.Errorf("action %q command path %q does not exist in the checkout", actionName, commandPath),
-				)
-				item.Hint = "The command may be generated later; create it or ignore this warning when that is intentional."
-				diagnostics = append(diagnostics, item)
-			} else if err != nil {
-				return nil, fmt.Errorf("inspect action %q command path %q: %w", actionName, commandPath, err)
-			}
+				if _, err := fs.Stat(files, commandPath); err != nil && isMissing(err) {
+					item := diagnostic(
+						input,
+						TargetKind,
+						target.Metadata.Name,
+						target.Source,
+						"spec.actions."+actionName+field+".0",
+						"catalog.command.path-not-found",
+						SeverityWarning,
+						fmt.Errorf("action %q command path %q does not exist in the checkout", actionName, commandPath),
+					)
+					item.Hint = "The command may be generated later; create it or ignore this warning when that is intentional."
+					diagnostics = append(diagnostics, item)
+				} else if err != nil {
+					return nil, fmt.Errorf("inspect action %q command path %q: %w", actionName, commandPath, err)
+				}
 
-			if len(target.Spec.Watch) != 0 && !TargetAffected(target, []string{commandPath}) {
-				item := diagnostic(
-					input,
-					TargetKind,
-					target.Metadata.Name,
-					target.Source,
-					"spec.actions."+actionName+".command.0",
-					"catalog.command.not-watched",
-					SeverityWarning,
-					fmt.Errorf("action %q command file %q is not covered by the Target watch patterns", actionName, commandPath),
-				)
-				item.Hint = "Add a watch pattern if changes to this repository command should affect the Target."
-				diagnostics = append(diagnostics, item)
+				if len(target.Spec.Watch) != 0 && !TargetAffected(target, []string{commandPath}) {
+					item := diagnostic(
+						input,
+						TargetKind,
+						target.Metadata.Name,
+						target.Source,
+						"spec.actions."+actionName+field+".0",
+						"catalog.command.not-watched",
+						SeverityWarning,
+						fmt.Errorf("action %q command file %q is not covered by the Target watch patterns", actionName, commandPath),
+					)
+					item.Hint = "Add a watch pattern if changes to this repository command should affect the Target."
+					diagnostics = append(diagnostics, item)
+				}
 			}
 		}
 	}

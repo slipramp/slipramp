@@ -13,18 +13,20 @@ import (
 
 const activateCatalogRevision = `-- name: ActivateCatalogRevision :exec
 UPDATE repositories
-SET refresh_status = 'succeeded',
-    observed_commit_sha = $1,
-    last_refresh_attempted_at = $2,
-    last_refresh_succeeded_at = $2,
+SET per_commit_git = $1,
+    refresh_status = 'succeeded',
+    observed_commit_sha = $2,
+    last_refresh_attempted_at = $3,
+    last_refresh_succeeded_at = $3,
     last_refresh_error = NULL,
     refresh_failure_started_at = NULL,
-    active_catalog_revision_id = $3
-WHERE id = $4
+    active_catalog_revision_id = $4
+WHERE id = $5
   AND removed_at IS NULL
 `
 
 type ActivateCatalogRevisionParams struct {
+	PerCommitGit      bool
 	CommitSha         *string
 	AttemptedAt       pgtype.Timestamptz
 	CatalogRevisionID pgtype.UUID
@@ -33,6 +35,7 @@ type ActivateCatalogRevisionParams struct {
 
 func (q *Queries) ActivateCatalogRevision(ctx context.Context, arg ActivateCatalogRevisionParams) error {
 	_, err := q.db.Exec(ctx, activateCatalogRevision,
+		arg.PerCommitGit,
 		arg.CommitSha,
 		arg.AttemptedAt,
 		arg.CatalogRevisionID,
@@ -346,6 +349,37 @@ func (q *Queries) CreateCatalogTarget(ctx context.Context, arg CreateCatalogTarg
 		arg.SourcePath,
 		arg.SourceDocument,
 		arg.Definition,
+	)
+	return err
+}
+
+const ensureOrderedDeliveryTarget = `-- name: EnsureOrderedDeliveryTarget :exec
+INSERT INTO targets (
+    id, repository_id, name, catalog_revision_id, desired_commit_sha, maximum_active_runs, strict_fifo, created_at, updated_at
+) VALUES (
+    $1, $2, $3, $4, $5,
+    1, true, $6, $6
+)
+ON CONFLICT (repository_id, name) DO NOTHING
+`
+
+type EnsureOrderedDeliveryTargetParams struct {
+	ID                pgtype.UUID
+	RepositoryID      pgtype.UUID
+	Name              string
+	CatalogRevisionID pgtype.UUID
+	CommitSha         string
+	AttemptedAt       pgtype.Timestamptz
+}
+
+func (q *Queries) EnsureOrderedDeliveryTarget(ctx context.Context, arg EnsureOrderedDeliveryTargetParams) error {
+	_, err := q.db.Exec(ctx, ensureOrderedDeliveryTarget,
+		arg.ID,
+		arg.RepositoryID,
+		arg.Name,
+		arg.CatalogRevisionID,
+		arg.CommitSha,
+		arg.AttemptedAt,
 	)
 	return err
 }
@@ -900,9 +934,9 @@ SELECT
     successful.finished_at AS last_successful_sync_finished_at,
     successful.cancellation_requested_at AS last_successful_sync_cancellation_requested_at
 FROM targets
-LEFT JOIN runs AS attempted
+LEFT JOIN run_details AS attempted
   ON attempted.id = targets.last_attempted_sync_run_id
-LEFT JOIN runs AS successful
+LEFT JOIN run_details AS successful
   ON successful.id = targets.last_successful_sync_run_id
 WHERE targets.id = ANY($1::uuid[])
 ORDER BY targets.id
@@ -975,23 +1009,30 @@ func (q *Queries) ListTargetSyncCheckpoints(ctx context.Context, targetIds []pgt
 }
 
 const lockActiveRepository = `-- name: LockActiveRepository :one
-SELECT id, active_catalog_revision_id, commit_indexing_mode
+SELECT id, active_catalog_revision_id, commit_indexing_mode,
+    coalesce((SELECT v.commit_sha FROM catalog_revisions v WHERE v.id = repositories.active_catalog_revision_id), '')::text AS base_sha
 FROM repositories
-WHERE id = $1
+WHERE repositories.id = $1
   AND removed_at IS NULL
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
 type LockActiveRepositoryRow struct {
 	ID                      pgtype.UUID
 	ActiveCatalogRevisionID pgtype.UUID
 	CommitIndexingMode      string
+	BaseSha                 string
 }
 
 func (q *Queries) LockActiveRepository(ctx context.Context, id pgtype.UUID) (LockActiveRepositoryRow, error) {
 	row := q.db.QueryRow(ctx, lockActiveRepository, id)
 	var i LockActiveRepositoryRow
-	err := row.Scan(&i.ID, &i.ActiveCatalogRevisionID, &i.CommitIndexingMode)
+	err := row.Scan(
+		&i.ID,
+		&i.ActiveCatalogRevisionID,
+		&i.CommitIndexingMode,
+		&i.BaseSha,
+	)
 	return i, err
 }
 
@@ -1003,6 +1044,7 @@ INSERT INTO targets (
     catalog_revision_id,
     desired_commit_sha,
     maximum_active_runs,
+    strict_fifo,
     created_at,
     updated_at,
     archived_at
@@ -1014,13 +1056,15 @@ INSERT INTO targets (
     $5,
     $6,
     $7,
-    $7,
+    $8,
+    $8,
     NULL
 )
 ON CONFLICT (repository_id, name) DO UPDATE
 SET catalog_revision_id = EXCLUDED.catalog_revision_id,
     desired_commit_sha = EXCLUDED.desired_commit_sha,
     maximum_active_runs = EXCLUDED.maximum_active_runs,
+    strict_fifo = EXCLUDED.strict_fifo,
     updated_at = EXCLUDED.updated_at,
     archived_at = NULL
 `
@@ -1032,6 +1076,7 @@ type UpsertTargetStateParams struct {
 	CatalogRevisionID pgtype.UUID
 	DesiredCommitSha  string
 	MaximumActiveRuns int32
+	StrictFifo        bool
 	UpdatedAt         pgtype.Timestamptz
 }
 
@@ -1043,6 +1088,7 @@ func (q *Queries) UpsertTargetState(ctx context.Context, arg UpsertTargetStatePa
 		arg.CatalogRevisionID,
 		arg.DesiredCommitSha,
 		arg.MaximumActiveRuns,
+		arg.StrictFifo,
 		arg.UpdatedAt,
 	)
 	return err

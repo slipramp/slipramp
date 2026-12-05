@@ -60,7 +60,7 @@ func (c *Controller) startLogSession(ctx context.Context, handle runjob.Handle, 
 
 	result := make(chan logStreamResult, 1)
 	go func() {
-		summary, streamErr := c.forwardLog(ctx, handle.RunID, stream)
+		summary, streamErr := c.forwardLog(ctx, handle.ExecutionID, stream)
 		closeErr := stream.Close()
 		if streamErr == nil && closeErr != nil {
 			streamErr = fmt.Errorf("close execution log stream: %w", closeErr)
@@ -74,8 +74,8 @@ func (c *Controller) startLogSession(ctx context.Context, handle runjob.Handle, 
 	return &logSession{result: result}, nil
 }
 
-func (c *Controller) forwardLog(ctx context.Context, runID uuid.UUID, stream io.Reader) (logSummary, error) {
-	cursor, err := c.getLogCursor(ctx, runID)
+func (c *Controller) forwardLog(ctx context.Context, executionID uuid.UUID, stream io.Reader) (logSummary, error) {
+	cursor, err := c.getLogCursor(ctx, executionID)
 	if err != nil {
 		return logSummary{}, err
 	}
@@ -110,7 +110,7 @@ func (c *Controller) forwardLog(ctx context.Context, runID uuid.UUID, stream io.
 				}
 
 				contents := chunk[chunkStart:]
-				if err := c.appendLogChunk(ctx, runID, cursor.nextOffsetBytes, contents); err != nil {
+				if err := c.appendLogChunk(ctx, executionID, cursor.nextOffsetBytes, contents); err != nil {
 					return logSummary{}, err
 				}
 				cursor.nextOffsetBytes += int64(len(contents))
@@ -270,9 +270,9 @@ func (r *batchingLogReader) Close() {
 	r.cancel()
 }
 
-func (c *Controller) getLogCursor(ctx context.Context, runID uuid.UUID) (logCursor, error) {
+func (c *Controller) getLogCursor(ctx context.Context, executionID uuid.UUID) (logCursor, error) {
 	for {
-		cursor, err := c.logs.GetLogCursor(ctx, runID)
+		cursor, err := c.logs.GetLogCursor(ctx, executionID)
 		if err == nil {
 			return cursor, nil
 		}
@@ -285,9 +285,9 @@ func (c *Controller) getLogCursor(ctx context.Context, runID uuid.UUID) (logCurs
 	}
 }
 
-func (c *Controller) appendLogChunk(ctx context.Context, runID uuid.UUID, offset int64, contents []byte) error {
+func (c *Controller) appendLogChunk(ctx context.Context, executionID uuid.UUID, offset int64, contents []byte) error {
 	for {
-		err := c.logs.AppendLogChunk(ctx, runID, offset, contents)
+		err := c.logs.AppendLogChunk(ctx, executionID, offset, contents)
 		if err == nil {
 			return nil
 		}
@@ -300,13 +300,13 @@ func (c *Controller) appendLogChunk(ctx context.Context, runID uuid.UUID, offset
 	}
 }
 
-func (c *Controller) sealLog(ctx context.Context, runID uuid.UUID, summary logSummary) error {
+func (c *Controller) sealLog(ctx context.Context, executionID uuid.UUID, summary logSummary) error {
 	if summary.sealed || summary.failed {
 		return nil
 	}
 
 	for {
-		err := c.logs.SealLog(ctx, runID, summary.sizeBytes, summary.sha256)
+		err := c.logs.SealLog(ctx, executionID, summary.sizeBytes, summary.sha256)
 		if err == nil {
 			return nil
 		}
@@ -319,9 +319,9 @@ func (c *Controller) sealLog(ctx context.Context, runID uuid.UUID, summary logSu
 	}
 }
 
-func (c *Controller) failLog(ctx context.Context, runID uuid.UUID) error {
+func (c *Controller) failLog(ctx context.Context, executionID uuid.UUID) error {
 	for {
-		err := c.logs.FailLog(ctx, runID)
+		err := c.logs.FailLog(ctx, executionID)
 		if err == nil {
 			return nil
 		}

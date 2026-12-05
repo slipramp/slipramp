@@ -128,7 +128,7 @@ func TestInfrastructureOpsExample(t *testing.T) {
 	if !found {
 		t.Fatal("rustfs sync action not found")
 	}
-	if len(syncAction.Triggers) != 1 || syncAction.Triggers[0].Review != catalog.TriggerReviewRequired {
+	if len(syncAction.Triggers) != 1 || syncAction.Triggers[0].Review != catalog.ReviewRequired {
 		t.Errorf("rustfs sync triggers = %#v, want one review-required trigger", syncAction.Triggers)
 	}
 }

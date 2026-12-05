@@ -39,7 +39,9 @@ explicitly requested.
   execution Jobs may all run in different Clusters.
 - PostgreSQL is authoritative for product state, history, scheduling, identity,
   and Artifact metadata. S3-compatible storage holds Artifact bytes only.
-- Every Run is an immutable execution snapshot. Jobs clone the exact Git commit
+- Every Run is an immutable execution snapshot. A manual, API, or per-commit
+  Git plan/apply Run owns two sequential Jobs and binds the plan output to apply by Artifact
+  ID and digest. Jobs clone the exact Git commit
   directly; repository archives and source bundles are never copied through
   PostgreSQL or object storage.
 - Controller delivery is at least once and idempotent through deterministic Run
@@ -47,7 +49,9 @@ explicitly requested.
   distributed leases, leader election, or implicit infrastructure-command
   retries.
 - Active Runs for the same Target are serialized by default. A Target may opt
-  into a higher bounded maximum when its Actions are safe to overlap. Removing
+  into a higher bounded maximum when its Actions are safe to overlap. A Target
+  with a strict FIFO queue admits one Run at a time, including the wait between
+  plan and apply. Per-commit Git deliveries reserve their position at refresh. Removing
   a Target archives product state and never means infrastructure destruction.
 - Safety policy is opt-in. Direct actions, including unreviewed apply commands,
   remain valid. Preview Artifacts, Run review, and Kargo review add optional
@@ -169,7 +173,8 @@ paths affected by an accepted head. See
 ### Run to execution
 
 All Run sources use one creation service that resolves the catalog, validates
-inputs, and freezes the execution contract. PostgreSQL schedules eligible work
+inputs, freezes the execution contract, and creates the Run and its queued
+command execution in one transaction. PostgreSQL schedules eligible work
 under Target, Cluster, and Placement limits. A Controller claims work, creates a
 deterministically named local Job, observes it through completion, streams logs,
 reports terminal facts, and removes the Job only after durable recovery points
@@ -239,7 +244,7 @@ across untrusted networks; plaintext HTTP is valid only when a trusted encrypted
 network, such as a tailnet, already protects the transport.
 
 Product sessions and API keys authenticate Principals. Controller and
-Run-scoped credentials belong to separate boundaries and never become product
+execution-scoped credentials belong to separate boundaries and never become product
 Principals. Authorization is enforced in Server domain services rather than
 trusted to client UI. See [Identity and authorization](./design/identity.md).
 

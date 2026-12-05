@@ -74,7 +74,7 @@ internal protocol APIProtocol: Sendable {
     func rerunRun(_ input: Operations.RerunRun.Input) async throws -> Operations.RerunRun.Output
     /// Decide a Run review
     ///
-    /// Approves or rejects a queued Git-triggered Run awaiting review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
+    /// Approves or rejects a queued Run awaiting trigger or apply review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
     ///
     /// - Remark: HTTP `POST /api/v1/runs/{runId}/review`.
     /// - Remark: Generated from `#/paths//api/v1/runs/{runId}/review/post(decideRunReview)`.
@@ -247,7 +247,7 @@ extension APIProtocol {
     }
     /// Decide a Run review
     ///
-    /// Approves or rejects a queued Git-triggered Run awaiting review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
+    /// Approves or rejects a queued Run awaiting trigger or apply review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
     ///
     /// - Remark: HTTP `POST /api/v1/runs/{runId}/review`.
     /// - Remark: Generated from `#/paths//api/v1/runs/{runId}/review/post(decideRunReview)`.
@@ -1145,6 +1145,18 @@ internal enum Components {
         }
         /// - Remark: Generated from `#/components/schemas/Run`.
         internal struct Run: Codable, Hashable, Sendable {
+            /// Kind of Job currently queued, active, or finished for this Run.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Run/executionKind`.
+            internal enum ExecutionKindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case command = "command"
+                case plan = "plan"
+                case apply = "apply"
+            }
+            /// Kind of Job currently queued, active, or finished for this Run.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Run/executionKind`.
+            internal var executionKind: Components.Schemas.Run.ExecutionKindPayload
             /// Stable identity of the immutable action execution.
             ///
             /// - Remark: Generated from `#/components/schemas/Run/id`.
@@ -1168,6 +1180,10 @@ internal enum Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Run/schedulingState`.
             internal var schedulingState: Components.Schemas.Run.SchedulingStatePayload?
+            /// Earlier undispatched Git delivery holding this Target queue.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Run/blockingDeliveryId`.
+            internal var blockingDeliveryId: Swift.String?
             /// One active Run contributing to exhausted Target capacity. Present only when schedulingState is target-busy.
             ///
             /// - Remark: Generated from `#/components/schemas/Run/blockingRunId`.
@@ -1351,9 +1367,11 @@ internal enum Components {
             /// Creates a new `Run`.
             ///
             /// - Parameters:
+            ///   - executionKind: Kind of Job currently queued, active, or finished for this Run.
             ///   - id: Stable identity of the immutable action execution.
             ///   - phase: Durable lifecycle position of the Run.
             ///   - schedulingState: Current reason a queued Run has not been assigned. Present only while phase is queued and derived from a point-in-time scheduling snapshot. For awaiting-gates, the first blocking, unavailable, or unevaluated requirement without a matching override is the primary Gate blocker.
+            ///   - blockingDeliveryId: Earlier undispatched Git delivery holding this Target queue.
             ///   - blockingRunId: One active Run contributing to exhausted Target capacity. Present only when schedulingState is target-busy.
             ///   - queueAgeSeconds: Whole seconds since the queued Run was created, evaluated at schedulingSnapshotAt. This is historical age, not an execution ETA.
             ///   - eligiblePosition: One-based FIFO position among Runs eligible for this Cluster in the same scheduling snapshot. Present only when current review, Target, and capacity constraints allow assignment. This is not an ETA.
@@ -1396,9 +1414,11 @@ internal enum Components {
             ///   - outcomeMessage:
             ///   - exitCode:
             internal init(
+                executionKind: Components.Schemas.Run.ExecutionKindPayload,
                 id: Swift.String,
                 phase: Components.Schemas.RunPhase,
                 schedulingState: Components.Schemas.Run.SchedulingStatePayload? = nil,
+                blockingDeliveryId: Swift.String? = nil,
                 blockingRunId: Swift.String? = nil,
                 queueAgeSeconds: Swift.Int64? = nil,
                 eligiblePosition: Swift.Int32? = nil,
@@ -1441,9 +1461,11 @@ internal enum Components {
                 outcomeMessage: Swift.String? = nil,
                 exitCode: Swift.Int32? = nil
             ) {
+                self.executionKind = executionKind
                 self.id = id
                 self.phase = phase
                 self.schedulingState = schedulingState
+                self.blockingDeliveryId = blockingDeliveryId
                 self.blockingRunId = blockingRunId
                 self.queueAgeSeconds = queueAgeSeconds
                 self.eligiblePosition = eligiblePosition
@@ -1487,9 +1509,11 @@ internal enum Components {
                 self.exitCode = exitCode
             }
             internal enum CodingKeys: String, CodingKey {
+                case executionKind
                 case id
                 case phase
                 case schedulingState
+                case blockingDeliveryId
                 case blockingRunId
                 case queueAgeSeconds
                 case eligiblePosition
@@ -3767,6 +3791,175 @@ internal enum Components {
             case reconcile = "reconcile"
             case operation = "operation"
         }
+        /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration`.
+        internal struct ArtifactDeclaration: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration/description`.
+            internal var description: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration/path`.
+            internal var path: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration/mediaType`.
+            internal var mediaType: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration/sensitive`.
+            internal var sensitive: Swift.Bool?
+            /// Creates a new `ArtifactDeclaration`.
+            ///
+            /// - Parameters:
+            ///   - description:
+            ///   - path:
+            ///   - mediaType:
+            ///   - sensitive:
+            internal init(
+                description: Swift.String? = nil,
+                path: Swift.String,
+                mediaType: Swift.String? = nil,
+                sensitive: Swift.Bool? = nil
+            ) {
+                self.description = description
+                self.path = path
+                self.mediaType = mediaType
+                self.sensitive = sensitive
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case description
+                case path
+                case mediaType
+                case sensitive
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PlanPhase`.
+        internal struct PlanPhase: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PlanPhase/command`.
+            internal var command: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/PlanPhase/artifacts`.
+            internal struct ArtifactsPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                internal var additionalProperties: [String: Components.Schemas.ArtifactDeclaration]
+                /// Creates a new `ArtifactsPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                internal init(additionalProperties: [String: Components.Schemas.ArtifactDeclaration] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                internal func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/PlanPhase/artifacts`.
+            internal var artifacts: Components.Schemas.PlanPhase.ArtifactsPayload?
+            /// Creates a new `PlanPhase`.
+            ///
+            /// - Parameters:
+            ///   - command:
+            ///   - artifacts:
+            internal init(
+                command: [Swift.String],
+                artifacts: Components.Schemas.PlanPhase.ArtifactsPayload? = nil
+            ) {
+                self.command = command
+                self.artifacts = artifacts
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case command
+                case artifacts
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ApplyInput`.
+        internal struct ApplyInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ApplyInput/fromPlan`.
+            internal var fromPlan: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ApplyInput/mountPath`.
+            internal var mountPath: Swift.String
+            /// Creates a new `ApplyInput`.
+            ///
+            /// - Parameters:
+            ///   - fromPlan:
+            ///   - mountPath:
+            internal init(
+                fromPlan: Swift.String,
+                mountPath: Swift.String
+            ) {
+                self.fromPlan = fromPlan
+                self.mountPath = mountPath
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case fromPlan
+                case mountPath
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ApplyPhase`.
+        internal struct ApplyPhase: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ApplyPhase/command`.
+            internal var command: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/ApplyPhase/review`.
+            internal var review: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ApplyPhase/inputs`.
+            internal struct InputsPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                internal var additionalProperties: [String: Components.Schemas.ApplyInput]
+                /// Creates a new `InputsPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                internal init(additionalProperties: [String: Components.Schemas.ApplyInput] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                internal func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ApplyPhase/inputs`.
+            internal var inputs: Components.Schemas.ApplyPhase.InputsPayload?
+            /// Creates a new `ApplyPhase`.
+            ///
+            /// - Parameters:
+            ///   - command:
+            ///   - review:
+            ///   - inputs:
+            internal init(
+                command: [Swift.String],
+                review: Swift.String? = nil,
+                inputs: Components.Schemas.ApplyPhase.InputsPayload? = nil
+            ) {
+                self.command = command
+                self.review = review
+                self.inputs = inputs
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case command
+                case review
+                case inputs
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ActionPhases`.
+        internal struct ActionPhases: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActionPhases/plan`.
+            internal var plan: Components.Schemas.PlanPhase
+            /// - Remark: Generated from `#/components/schemas/ActionPhases/apply`.
+            internal var apply: Components.Schemas.ApplyPhase
+            /// Creates a new `ActionPhases`.
+            ///
+            /// - Parameters:
+            ///   - plan:
+            ///   - apply:
+            internal init(
+                plan: Components.Schemas.PlanPhase,
+                apply: Components.Schemas.ApplyPhase
+            ) {
+                self.plan = plan
+                self.apply = apply
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case plan
+                case apply
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ParameterArgument`.
         internal struct ParameterArgument: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ParameterArgument/name`.
@@ -3844,41 +4037,6 @@ internal enum Components {
                 case argument
             }
         }
-        /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration`.
-        internal struct ArtifactDeclaration: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration/description`.
-            internal var description: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration/path`.
-            internal var path: Swift.String
-            /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration/mediaType`.
-            internal var mediaType: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration/sensitive`.
-            internal var sensitive: Swift.Bool?
-            /// Creates a new `ArtifactDeclaration`.
-            ///
-            /// - Parameters:
-            ///   - description:
-            ///   - path:
-            ///   - mediaType:
-            ///   - sensitive:
-            internal init(
-                description: Swift.String? = nil,
-                path: Swift.String,
-                mediaType: Swift.String? = nil,
-                sensitive: Swift.Bool? = nil
-            ) {
-                self.description = description
-                self.path = path
-                self.mediaType = mediaType
-                self.sensitive = sensitive
-            }
-            internal enum CodingKeys: String, CodingKey {
-                case description
-                case path
-                case mediaType
-                case sensitive
-            }
-        }
         /// - Remark: Generated from `#/components/schemas/ArtifactInputSource`.
         internal struct ArtifactInputSource: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ArtifactInputSource/fromAction`.
@@ -3929,14 +4087,39 @@ internal enum Components {
                 case mountPath
             }
         }
-        /// Runs the action when a newly accepted repository head changes a path matching the containing target's watch patterns.
+        /// Starts the Action for changes matching the Target watch patterns. By default the trigger delivers once per accepted head.
         ///
         /// - Remark: Generated from `#/components/schemas/GitTrigger`.
         internal struct GitTrigger: Codable, Hashable, Sendable {
+            /// Admit every matching first-parent commit on a strict-fifo Target.
+            ///
+            /// - Remark: Generated from `#/components/schemas/GitTrigger/delivery`.
+            internal enum DeliveryPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case perCommit = "per-commit"
+            }
+            /// Admit every matching first-parent commit on a strict-fifo Target.
+            ///
+            /// - Remark: Generated from `#/components/schemas/GitTrigger/delivery`.
+            internal var delivery: Components.Schemas.GitTrigger.DeliveryPayload?
             /// Creates a new `GitTrigger`.
-            internal init() {}
+            ///
+            /// - Parameters:
+            ///   - delivery: Admit every matching first-parent commit on a strict-fifo Target.
+            internal init(delivery: Components.Schemas.GitTrigger.DeliveryPayload? = nil) {
+                self.delivery = delivery
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case delivery
+            }
             internal init(from decoder: any Swift.Decoder) throws {
-                try decoder.ensureNoAdditionalProperties(knownKeys: [])
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.delivery = try container.decodeIfPresent(
+                    Components.Schemas.GitTrigger.DeliveryPayload.self,
+                    forKey: .delivery
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "delivery"
+                ])
             }
         }
         /// - Remark: Generated from `#/components/schemas/ScheduleTrigger`.
@@ -4125,7 +4308,9 @@ internal enum Components {
             /// - Remark: Generated from `#/components/schemas/Action/intent`.
             internal var intent: Components.Schemas.ActionIntent
             /// - Remark: Generated from `#/components/schemas/Action/command`.
-            internal var command: [Swift.String]
+            internal var command: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/Action/phases`.
+            internal var phases: Components.Schemas.ActionPhases?
             /// - Remark: Generated from `#/components/schemas/Action/runtime`.
             internal var runtime: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Action/placement`.
@@ -4226,6 +4411,7 @@ internal enum Components {
             ///   - documentationUrl:
             ///   - intent:
             ///   - command:
+            ///   - phases:
             ///   - runtime:
             ///   - placement:
             ///   - credentials:
@@ -4241,7 +4427,8 @@ internal enum Components {
                 description: Swift.String? = nil,
                 documentationUrl: Swift.String? = nil,
                 intent: Components.Schemas.ActionIntent,
-                command: [Swift.String],
+                command: [Swift.String]? = nil,
+                phases: Components.Schemas.ActionPhases? = nil,
                 runtime: Swift.String? = nil,
                 placement: Swift.String? = nil,
                 credentials: Components.Schemas.Action.CredentialsPayload? = nil,
@@ -4258,6 +4445,7 @@ internal enum Components {
                 self.documentationUrl = documentationUrl
                 self.intent = intent
                 self.command = command
+                self.phases = phases
                 self.runtime = runtime
                 self.placement = placement
                 self.credentials = credentials
@@ -4275,6 +4463,7 @@ internal enum Components {
                 case documentationUrl
                 case intent
                 case command
+                case phases
                 case runtime
                 case placement
                 case credentials
@@ -4289,6 +4478,16 @@ internal enum Components {
         }
         /// - Remark: Generated from `#/components/schemas/TargetSpec`.
         internal struct TargetSpec: Codable, Hashable, Sendable {
+            /// Admit all Target work in FIFO order through completion. Requires a maximum of one active Run.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TargetSpec/queue`.
+            internal enum QueuePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case strictFifo = "strict-fifo"
+            }
+            /// Admit all Target work in FIFO order through completion. Requires a maximum of one active Run.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TargetSpec/queue`.
+            internal var queue: Components.Schemas.TargetSpec.QueuePayload?
             /// - Remark: Generated from `#/components/schemas/TargetSpec/path`.
             internal var path: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TargetSpec/watch`.
@@ -4348,6 +4547,7 @@ internal enum Components {
             /// Creates a new `TargetSpec`.
             ///
             /// - Parameters:
+            ///   - queue: Admit all Target work in FIFO order through completion. Requires a maximum of one active Run.
             ///   - path:
             ///   - watch:
             ///   - runtime:
@@ -4358,6 +4558,7 @@ internal enum Components {
             ///   - resources:
             ///   - actions:
             internal init(
+                queue: Components.Schemas.TargetSpec.QueuePayload? = nil,
                 path: Swift.String? = nil,
                 watch: [Swift.String]? = nil,
                 runtime: Swift.String? = nil,
@@ -4368,6 +4569,7 @@ internal enum Components {
                 resources: Components.Schemas.ResourceRequirements? = nil,
                 actions: Components.Schemas.TargetSpec.ActionsPayload
             ) {
+                self.queue = queue
                 self.path = path
                 self.watch = watch
                 self.runtime = runtime
@@ -4379,6 +4581,7 @@ internal enum Components {
                 self.actions = actions
             }
             internal enum CodingKeys: String, CodingKey {
+                case queue
                 case path
                 case watch
                 case runtime
@@ -10654,7 +10857,7 @@ internal enum Operations {
     }
     /// Decide a Run review
     ///
-    /// Approves or rejects a queued Git-triggered Run awaiting review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
+    /// Approves or rejects a queued Run awaiting trigger or apply review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
     ///
     /// - Remark: HTTP `POST /api/v1/runs/{runId}/review`.
     /// - Remark: Generated from `#/paths//api/v1/runs/{runId}/review/post(decideRunReview)`.

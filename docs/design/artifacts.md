@@ -11,9 +11,9 @@ provenance. S3-compatible storage contains bytes only. The Server is the sole
 object-store client; Controllers and the Harness transfer through authenticated
 Server endpoints.
 
-Assignments include a deterministic, narrowly scoped Run credential derived
-from an installation signing key. It permits only the frozen input downloads and
-declared output names for that Run. Rotating the signing key invalidates active
+Each assignment includes a credential derived from the execution UUID and an
+installation signing key. It permits the input downloads and declared output
+names of that execution. Rotating the signing key invalidates active
 transfer credentials, so affected Runs must be canceled and started again.
 
 ## Live and retained logs
@@ -50,6 +50,13 @@ commit, catalog revision, and relevance marker. Multiple inputs must agree on
 that provenance. Artifact contents are never embedded in Run creation requests.
 
 This contract supports preview/apply flows without making preview mandatory.
+In a phased Run, `phases.apply.inputs.<name>.fromPlan` resolves against the
+plan's declared outputs. The Server binds the sealed Artifact ID and SHA-256
+digest before queuing apply. The Harness downloads it using apply's execution
+token and verifies the digest before installing the file at `mountPath`.
+The Run owns separate `plan-log` and `apply-log` Artifacts. Live log reads
+follow the current execution and the sealed logs can be downloaded by ID.
+
 Direct Actions remain independently runnable when their catalog declarations
 allow it.
 

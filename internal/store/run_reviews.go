@@ -26,7 +26,7 @@ func (d *Database) DecideRunReview(ctx context.Context, transition run.ReviewTra
 	}()
 
 	queries := d.queries.WithTx(transaction)
-	current, err := queries.GetRunForReview(ctx, databaseUUID(transition.RunID))
+	current, err := queries.GetRunForUpdate(ctx, databaseUUID(transition.RunID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return run.Run{}, run.ErrRunNotFound
 	}
@@ -45,7 +45,7 @@ func (d *Database) DecideRunReview(ctx context.Context, transition run.ReviewTra
 
 	if currentRecord.Review.State == run.ReviewStateApproved ||
 		currentRecord.Review.State == run.ReviewStateRejected {
-		return commitRunReview(ctx, transaction, current)
+		return currentRecord, nil
 	}
 
 	updated, err := queries.DecideRunReview(ctx, storedb.DecideRunReviewParams{
@@ -60,13 +60,20 @@ func (d *Database) DecideRunReview(ctx context.Context, transition run.ReviewTra
 		return run.Run{}, fmt.Errorf("decide Run review: %w", err)
 	}
 
-	return commitRunReview(ctx, transaction, updated)
-}
-
-func commitRunReview(ctx context.Context, transaction pgx.Tx, row storedb.Run) (run.Run, error) {
+	if updated != 1 {
+		return run.Run{}, run.ErrRunNotFound
+	}
+	if transition.Decision == run.ReviewDecisionRejected {
+		if err := finishQueuedExecution(ctx, queries, current.ID); err != nil {
+			return run.Run{}, err
+		}
+	}
+	record, err := getRun(ctx, queries, current.ID)
+	if err != nil {
+		return run.Run{}, err
+	}
 	if err := transaction.Commit(ctx); err != nil {
 		return run.Run{}, fmt.Errorf("commit Run review decision: %w", err)
 	}
-
-	return runFromRow(row)
+	return record, nil
 }

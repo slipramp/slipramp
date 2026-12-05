@@ -81,12 +81,7 @@ func TestScheduledRunOccurrencePersistenceAndOverlapIntegration(t *testing.T) {
 		t.Errorf("overlapping scheduled Run error = %v", err)
 	}
 
-	if _, err := database.pool.Exec(
-		ctx,
-		"UPDATE runs SET phase = 'finished', outcome = 'succeeded', finished_at = $2 WHERE id = $1",
-		created.ID,
-		secondScheduledAt.Add(-time.Minute),
-	); err != nil {
+	if _, err := database.CancelRun(ctx, created.ID, created.CreatedAt.Add(time.Minute), nil); err != nil {
 		t.Fatalf("finish first scheduled Run: %v", err)
 	}
 	createdSecond, err := runs.CreateRun(ctx, second)

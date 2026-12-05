@@ -28,16 +28,15 @@ var (
 	_ artifact.RetentionStore = (*Database)(nil)
 )
 
-func (d *Database) GetRunClusterName(ctx context.Context, runID uuid.UUID) (string, error) {
-	clusterName, err := d.queries.GetArtifactRunClusterName(ctx, databaseUUID(runID))
+func (d *Database) GetArtifactExecution(ctx context.Context, executionID uuid.UUID) (artifact.Execution, error) {
+	row, err := d.queries.GetArtifactExecution(ctx, databaseUUID(executionID))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", artifact.ErrNotFound
+		return artifact.Execution{}, artifact.ErrNotFound
 	}
 	if err != nil {
-		return "", fmt.Errorf("get artifact Run cluster: %w", err)
+		return artifact.Execution{}, fmt.Errorf("get artifact execution: %w", err)
 	}
-
-	return clusterName, nil
+	return artifact.Execution{RunID: uuid.UUID(row.RunID.Bytes), Kind: run.ExecutionKind(row.Kind), ClusterName: row.ClusterName}, nil
 }
 
 func (d *Database) CreateArtifact(ctx context.Context, record artifact.Artifact) (artifact.Artifact, error) {
@@ -53,11 +52,16 @@ func createArtifact(
 		return artifact.Artifact{}, err
 	}
 
+	kind := record.ExecutionKind
+	if kind == "" {
+		kind = run.ExecutionCommand
+	}
 	row, err := queries.CreateArtifact(
 		ctx,
 		storedb.CreateArtifactParams{
 			ID:               databaseUUID(record.ID),
 			RunID:            databaseUUID(record.RunID),
+			ExecutionKind:    string(kind),
 			Name:             record.Name,
 			Kind:             string(record.Kind),
 			State:            string(record.State),
@@ -178,35 +182,44 @@ func (d *Database) GetRunArtifactContext(ctx context.Context, runID uuid.UUID) (
 		return artifact.RunContext{}, fmt.Errorf("get Run artifact context: %w", err)
 	}
 
-	var snapshot run.Snapshot
-	if err := json.Unmarshal(row.Snapshot, &snapshot); err != nil {
-		return artifact.RunContext{}, fmt.Errorf("decode Run artifact context: %w", err)
+	execution := artifact.Execution{
+		RunID: runID, Kind: run.ExecutionKind(row.CurrentExecutionKind), ClusterName: row.ClusterName,
 	}
-	declarations := make(map[string]artifact.Declaration, len(snapshot.Action.Artifacts))
-	for name, declaration := range snapshot.Action.Artifacts {
-		declarations[name] = artifact.Declaration{
-			Description: declaration.Description,
-			MediaType:   declaration.MediaType,
-			Sensitive:   declaration.Sensitive,
-		}
-	}
-
-	return artifact.RunContext{
-		ClusterName: row.ClusterName,
-		Artifacts:   declarations,
-	}, nil
+	return artifactContext(row.Action, execution)
 }
 
-func (d *Database) GetRunInputArtifact(
+func (d *Database) GetExecutionArtifactContext(ctx context.Context, executionID uuid.UUID) (artifact.RunContext, error) {
+	row, err := d.queries.GetExecutionArtifactContext(ctx, databaseUUID(executionID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return artifact.RunContext{}, artifact.ErrNotFound
+	}
+	if err != nil {
+		return artifact.RunContext{}, fmt.Errorf("get execution artifact context: %w", err)
+	}
+	execution := artifact.Execution{
+		RunID: uuid.UUID(row.RunID.Bytes), Kind: run.ExecutionKind(row.Kind), ClusterName: row.ClusterName,
+	}
+	return artifactContext(row.Action, execution)
+}
+
+func artifactContext(raw []byte, execution artifact.Execution) (artifact.RunContext, error) {
+	result := artifact.RunContext{Execution: execution}
+	if err := json.Unmarshal(raw, &result.Action); err != nil {
+		return artifact.RunContext{}, fmt.Errorf("decode Run artifact context: %w", err)
+	}
+	return result, nil
+}
+
+func (d *Database) GetExecutionInputArtifact(
 	ctx context.Context,
-	runID uuid.UUID,
+	executionID uuid.UUID,
 	inputName string,
 ) (artifact.Artifact, error) {
-	row, err := d.queries.GetRunInputArtifact(
+	row, err := d.queries.GetExecutionInputArtifact(
 		ctx,
-		storedb.GetRunInputArtifactParams{
-			RunID:     databaseUUID(runID),
-			InputName: inputName,
+		storedb.GetExecutionInputArtifactParams{
+			ExecutionID: databaseUUID(executionID),
+			InputName:   inputName,
 		},
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -223,6 +236,7 @@ func artifactFromRow(row storedb.Artifact) artifact.Artifact {
 	return artifact.Artifact{
 		ID:             uuid.UUID(row.ID.Bytes),
 		RunID:          uuid.UUID(row.RunID.Bytes),
+		ExecutionKind:  run.ExecutionKind(row.ExecutionKind),
 		Name:           row.Name,
 		Kind:           artifact.Kind(row.Kind),
 		State:          artifact.State(row.State),

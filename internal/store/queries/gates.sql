@@ -338,7 +338,7 @@ WHERE promotion_gates.promotion_id = sqlc.arg(promotion_id)
 WITH waiting AS (
     SELECT id, target_id, NULL::uuid AS stage_id FROM runs
     WHERE id = ANY(sqlc.arg(run_ids)::uuid[]) AND phase = 'queued'
-      AND snapshot #>> '{action,Intent}' IN ('operation','reconcile')
+      AND current_execution_kind <> 'plan' AND snapshot #>> '{action,Intent}' IN ('operation','reconcile')
     UNION ALL
     SELECT id, NULL::uuid, stage_id FROM waiting_promotion_gate_subjects
     WHERE id = ANY(sqlc.arg(promotion_ids)::uuid[])

@@ -80,19 +80,19 @@ paths:
     $ref: ./paths/controllers.yaml#/promotionDispatch
   /controller/v1/promotions/{promotionId}/reconciliation:
     $ref: ./paths/controllers.yaml#/promotionReconciliation
-  /controller/v1/runs/{runId}/observations:
+  /controller/v1/executions/{executionId}/observations:
     $ref: ./paths/controllers.yaml#/runObservations
   /controller/v1/placement-preflights/{preflightId}/report:
     $ref: ./paths/controllers.yaml#/placementPreflightReport
-  /controller/v1/runs/{runId}/log-chunks:
+  /controller/v1/executions/{executionId}/log-chunks:
     $ref: ./paths/controllers.yaml#/runLogChunks
-  /controller/v1/runs/{runId}/log:
+  /controller/v1/executions/{executionId}/log:
     $ref: ./paths/controllers.yaml#/runLog
-  /controller/v1/runs/{runId}/log/failure:
+  /controller/v1/executions/{executionId}/log/failure:
     $ref: ./paths/controllers.yaml#/runLogFailure
-  /execution/v1/runs/{runId}/artifacts/{artifactName}:
+  /execution/v1/executions/{executionId}/artifacts/{artifactName}:
     $ref: ./paths/artifacts.yaml#/executionArtifact
-  /execution/v1/runs/{runId}/inputs/{inputName}:
+  /execution/v1/executions/{executionId}/inputs/{inputName}:
     $ref: ./paths/artifacts.yaml#/executionInput
   /api/v1/runs:
     $ref: ./paths/runs.yaml#/runs
@@ -196,7 +196,7 @@ components:
     ControllerEnrollmentBearer:
       type: http
       scheme: bearer
-    RunArtifactBearer:
+    ExecutionArtifactBearer:
       type: http
       scheme: bearer
   schemas:

@@ -33,8 +33,11 @@ operator need or second integration makes their semantics concrete.
 
 ## Automatic-trigger extensions
 
-- [ ] Add phased Runs, post-plan review, and opt-in per-commit Git delivery
-      with strict Target FIFO. See [Plan and apply Runs](./design/plan-apply-runs.md).
+- [x] Manual and API plan/apply Runs bind sealed plan Artifacts to apply,
+      retain the Target slot, and support post-plan review.
+- [x] Per-commit Git delivery admits matching first-parent commits in branch
+      order and preserves strict Target FIFO through plan, review, and apply.
+      See [Plan and apply Runs](./design/plan-apply-runs.md).
 - [ ] Design branch filters, trigger-specific path overrides, dynamic
       parameters, additional delivery policies, and provider-specific
       integrations only as concrete use cases require them.

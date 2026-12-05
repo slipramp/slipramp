@@ -42,10 +42,11 @@ const targetSpecOrder = {
   runtime: 2,
   placement: 3,
   maximumActiveRuns: 4,
-  credentials: 5,
-  timeout: 6,
-  resources: 7,
-  actions: 8,
+  queue: 5,
+  credentials: 6,
+  timeout: 7,
+  resources: 8,
+  actions: 9,
 } satisfies FieldOrder<TargetSpec>;
 
 const actionOrder = {
@@ -54,6 +55,7 @@ const actionOrder = {
   documentationUrl: 2,
   intent: 3,
   command: 4,
+  phases: 4,
   runtime: 5,
   placement: 6,
   credentials: 7,

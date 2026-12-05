@@ -14,7 +14,7 @@ import (
 const getGateOverrideSubject = `-- name: GetGateOverrideSubject :one
 SELECT 'target'::text AS kind, target_id AS owner_id, statement_timestamp()::timestamptz AS checked_at,
     (phase = 'queued' AND cancellation_requested_at IS NULL)::boolean AS waiting,
-    coalesce(snapshot #>> '{action,Intent}' IN ('reconcile', 'operation'), false)::boolean AS uses_server_gates
+    coalesce(current_execution_kind <> 'plan' AND snapshot #>> '{action,Intent}' IN ('reconcile', 'operation'), false)::boolean AS uses_server_gates
 FROM runs WHERE $1::text = 'run' AND runs.id = $2
 UNION ALL
 SELECT 'stage', stage_id, statement_timestamp(),

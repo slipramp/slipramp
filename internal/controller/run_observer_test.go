@@ -73,7 +73,7 @@ func testControllerObservesEviction(t *testing.T, restart bool) {
 			t.Errorf("decode Run observation: %v", err)
 			return nil, err
 		}
-		if req.URL.Path != "/controller/v1/runs/"+runID.String()+"/observations" ||
+		if req.URL.Path != "/controller/v1/executions/"+runID.String()+"/observations" ||
 			report.JobUID == nil || *report.JobUID != string(job.UID) {
 			t.Errorf("unexpected Run or Job identity on report: %s, %#v", req.URL.Path, report)
 		}
@@ -162,7 +162,7 @@ func TestControllerReportsPreparingForNewJobWithoutPod(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
-	handle := runjob.Handle{RunID: uuid.New(), Namespace: "runs", UID: "new-job"}
+	handle := runjob.Handle{ExecutionID: uuid.New(), Namespace: "runs", UID: "new-job"}
 	jobs := &stubRunJobs{
 		ensure: func(context.Context, api.RunAssignment) (runjob.Ensured, error) {
 			return runjob.Ensured{Handle: handle, Created: true}, nil
@@ -178,7 +178,7 @@ func TestControllerReportsPreparingForNewJobWithoutPod(t *testing.T) {
 		cancel()
 		return nil
 	})
-	app.startRunWorker(ctx, handle, &api.RunAssignment{ID: handle.RunID}, nil)
+	app.startRunWorker(ctx, handle, &api.RunAssignment{ExecutionID: handle.ExecutionID}, nil)
 	app.runWorkers.Wait()
 	if received.Phase != api.RunObservationPhasePreparing || received.JobUID == nil || *received.JobUID != handle.UID {
 		t.Fatalf("first observation of newly created Job = %#v", received)
@@ -192,7 +192,7 @@ func TestControllerStopsObservationOnJobIdentityConflict(t *testing.T) {
 		t.Run(source, func(t *testing.T) {
 			t.Parallel()
 
-			handle := runjob.Handle{RunID: uuid.New(), Namespace: "runs", UID: "job-uid"}
+			handle := runjob.Handle{ExecutionID: uuid.New(), Namespace: "runs", UID: "job-uid"}
 			jobs := &stubRunJobs{
 				observe: func(context.Context, runjob.Handle) (runjob.Observation, error) {
 					if source == "Kubernetes" {
@@ -217,14 +217,14 @@ func TestControllerStopsObservationOnJobIdentityConflict(t *testing.T) {
 			worker := app.startRunWorker(ctx, handle, nil, nil)
 			app.runWorkers.Wait()
 			app.reapRunWorkers()
-			if !worker.blocked || app.activeRuns[handle.RunID] != worker {
+			if !worker.blocked || app.executionWorkers[handle.ExecutionID] != worker {
 				t.Fatal("worker did not stop and retain the conflicted Run")
 			}
 		})
 	}
 }
 
-func TestShouldReportRunObservation(t *testing.T) {
+func TestShouldReportExecutionObservation(t *testing.T) {
 	t.Parallel()
 
 	reportedAt := time.Date(2026, time.October, 21, 12, 0, 0, 0, time.UTC)

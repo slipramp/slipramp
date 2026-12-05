@@ -56,7 +56,7 @@ func TestRunHonorsCancellationDuringInputDownload(t *testing.T) {
 	}))
 	defer server.Close()
 	t.Setenv(harness.ServerURLEnvironment, server.URL)
-	t.Setenv(harness.RunIDEnvironment, "run-1")
+	t.Setenv(harness.ExecutionIDEnvironment, "run-1")
 	t.Setenv(harness.ArtifactTokenEnvironment, "run-token")
 	t.Setenv(harness.ArtifactsEnvironment, "{}")
 	t.Setenv(harness.ArtifactInputsEnvironment, string(inputs))

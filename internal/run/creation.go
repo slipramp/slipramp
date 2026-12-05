@@ -81,7 +81,7 @@ func (s *Service) createRun(
 	}
 
 	targetRecord, err := s.catalogs.GetTarget(ctx, request.TargetID)
-	if errors.Is(err, catalog.ErrTargetNotFound) || targetRecord.ArchivedAt != nil {
+	if errors.Is(err, catalog.ErrTargetNotFound) || (targetRecord.ArchivedAt != nil && !request.PerCommit) {
 		return Run{}, ErrTargetNotFound
 	}
 	if err != nil {
@@ -132,6 +132,11 @@ func (s *Service) createRun(
 	if err := action.Intent.Validate(request.ActionName); err != nil {
 		return Run{}, fmt.Errorf("%w: %w", ErrInvalidRequest, err)
 	}
+	orderedGit := request.Source.Type == SourceTypeGit && request.PerCommit
+	allowsPhases := request.Source.Type == SourceTypeManual || request.Source.Type == SourceTypeAPI || orderedGit
+	if action.Phases != nil && !allowsPhases {
+		return Run{}, fmt.Errorf("%w: phased Actions require manual, API, or per-commit Git creation", ErrInvalidRequest)
+	}
 	if err := validateScheduledTriggerRequest(action, request.Source, parameters); err != nil {
 		return Run{}, err
 	}
@@ -163,6 +168,9 @@ func (s *Service) createRun(
 	targetRelevanceCommitSHA := cloneString(inputRelevanceCommitSHA)
 	if len(inputs) == 0 {
 		targetRelevanceCommitSHA = cloneString(&targetRecord.DesiredCommitSHA)
+		if request.PerCommit {
+			targetRelevanceCommitSHA = cloneString(&revision.CommitSHA)
+		}
 	}
 	record := Run{
 		ID:                       s.newID(),

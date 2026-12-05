@@ -77,7 +77,7 @@ func TestKubernetesRunJobsMarksPodForCancellationIdempotently(t *testing.T) {
 	client := fake.NewClientset(job, pod)
 	jobs := New(validConfig(), client.BatchV1(), client.CoreV1())
 	command := api.CancelRunCommand{
-		ID:           assignment.ID,
+		ExecutionID:  assignment.ExecutionID,
 		JobNamespace: assignment.Placement.JobNamespace,
 		JobUID:       new("job-uid"),
 	}
@@ -125,7 +125,7 @@ func TestKubernetesRunJobsDeletesJobWithoutPodOnCancellation(t *testing.T) {
 	client := fake.NewClientset(job)
 	jobs := New(validConfig(), client.BatchV1(), client.CoreV1())
 	command := api.CancelRunCommand{
-		ID:           assignment.ID,
+		ExecutionID:  assignment.ExecutionID,
 		JobNamespace: assignment.Placement.JobNamespace,
 		JobUID:       new("job-uid"),
 	}
@@ -150,7 +150,7 @@ func TestKubernetesRunJobsTreatsAbsentJobCancellationAsComplete(t *testing.T) {
 	client := fake.NewClientset()
 	jobs := New(validConfig(), client.BatchV1(), client.CoreV1())
 	result, err := jobs.RequestCancellation(context.Background(), api.CancelRunCommand{
-		ID:           assignment.ID,
+		ExecutionID:  assignment.ExecutionID,
 		JobNamespace: assignment.Placement.JobNamespace,
 		JobUID:       new("previous-job-uid"),
 	})
@@ -187,7 +187,7 @@ func TestKubernetesRunJobsDoesNotRelabelCompletedPodAsCanceled(t *testing.T) {
 	result, err := jobs.RequestCancellation(
 		context.Background(),
 		api.CancelRunCommand{
-			ID:           assignment.ID,
+			ExecutionID:  assignment.ExecutionID,
 			JobNamespace: assignment.Placement.JobNamespace,
 			JobUID:       new("job-uid"),
 		},
@@ -239,10 +239,10 @@ func TestKubernetesRunJobsDeleteUsesUIDPrecondition(t *testing.T) {
 	)
 	jobs := New(validConfig(), client.BatchV1(), client.CoreV1())
 	handle := Handle{
-		RunID:     assignment.ID,
-		Namespace: replacement.Namespace,
-		Name:      replacement.Name,
-		UID:       string(job.UID),
+		ExecutionID: assignment.ExecutionID,
+		Namespace:   replacement.Namespace,
+		Name:        replacement.Name,
+		UID:         string(job.UID),
 	}
 
 	err := jobs.Delete(context.Background(), handle)
@@ -274,7 +274,7 @@ func TestKubernetesRunJobsDeletesCompletedJobIdempotently(t *testing.T) {
 	job := testExecutionJob(t, assignment)
 	client := fake.NewClientset(job)
 	jobs := New(validConfig(), client.BatchV1(), client.CoreV1())
-	handle := handleFromJob(job, assignment.ID)
+	handle := handleFromJob(job, assignment.ExecutionID)
 
 	if err := jobs.Delete(context.Background(), handle); err != nil {
 		t.Fatalf("first Delete() error = %v", err)
@@ -299,7 +299,7 @@ func TestKubernetesRunJobsRejectsCancellationOfConflictingJob(t *testing.T) {
 	jobs := New(validConfig(), client.BatchV1(), client.CoreV1())
 
 	_, err := jobs.RequestCancellation(context.Background(), api.CancelRunCommand{
-		ID:           runID,
+		ExecutionID:  runID,
 		JobNamespace: "slipramp-runs",
 	})
 	if err == nil || !strings.Contains(err.Error(), "expected Run identity") {
@@ -600,7 +600,7 @@ func TestKubernetesRunJobsObservesJobState(t *testing.T) {
 			observation, err := jobs.Observe(
 				context.Background(),
 				Handle{
-					RunID: assignment.ID, Namespace: job.Namespace, Name: job.Name,
+					ExecutionID: assignment.ExecutionID, Namespace: job.Namespace, Name: job.Name,
 					UID: test.handleUID,
 				},
 			)
@@ -623,7 +623,7 @@ func TestKubernetesRunJobsRejectsConflictingJob(t *testing.T) {
 	t.Parallel()
 
 	assignment := testRunAssignment(t)
-	name := "slipramp-run-" + assignment.ID.String()
+	name := "slipramp-run-" + assignment.ExecutionID.String()
 	client := fake.NewClientset(&batchv1.Job{Name: name, Namespace: "slipramp-runs"})
 	jobs := New(validConfig(), client.BatchV1(), client.CoreV1())
 
@@ -662,7 +662,8 @@ func TestKubernetesRunJobsRecoversValidClusterJobs(t *testing.T) {
 	secondNamespace := job.DeepCopy()
 	secondNamespace.Name = runJobName(secondRunID)
 	secondNamespace.Namespace = "slipramp-runs-secondary"
-	secondNamespace.Labels[runIDLabel] = secondRunID.String()
+	// A phased Job shares the public Run label and has its own recovery identity.
+	secondNamespace.Labels[executionIDLabel] = secondRunID.String()
 	client := fake.NewClientset(job, otherCluster, invalidIdentity, secondNamespace)
 	config := validConfig()
 	config.ExecutionNamespaces = []string{
@@ -675,11 +676,11 @@ func TestKubernetesRunJobsRecoversValidClusterJobs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Recover() error = %v", err)
 	}
-	if len(handles) != 2 || handles[0].RunID != runID ||
+	if len(handles) != 2 || handles[0].ExecutionID != runID ||
 		handles[0].Namespace != job.Namespace || handles[0].UID != "job-uid" {
 		t.Fatalf("Recover() = %#v", handles)
 	}
-	if handles[1].RunID != secondRunID ||
+	if handles[1].ExecutionID != secondRunID ||
 		handles[1].Namespace != secondNamespace.Namespace {
 		t.Fatalf("Recover() second handle = %#v", handles[1])
 	}
@@ -729,7 +730,7 @@ func TestKubernetesRunJobsRejectsIdentityChangesAcrossLifecycle(t *testing.T) {
 		},
 		"cancel": func(jobs *Manager, handle Handle) error {
 			_, err := jobs.RequestCancellation(context.Background(), api.CancelRunCommand{
-				ID: handle.RunID, JobNamespace: api.CatalogName(handle.Namespace), JobUID: new(handle.UID),
+				ExecutionID: handle.ExecutionID, JobNamespace: api.CatalogName(handle.Namespace), JobUID: new(handle.UID),
 			})
 			return err
 		},
@@ -747,7 +748,7 @@ func TestKubernetesRunJobsRejectsIdentityChangesAcrossLifecycle(t *testing.T) {
 				t.Parallel()
 				assignment := testRunAssignment(t)
 				job := testExecutionJob(t, assignment)
-				handle := handleFromJob(job, assignment.ID)
+				handle := handleFromJob(job, assignment.ExecutionID)
 				change(job, &handle)
 				client := fake.NewClientset(job)
 				jobs := New(validConfig(), client.BatchV1(), client.CoreV1())
@@ -774,7 +775,7 @@ func TestKubernetesRunJobsRejectsPodWithConflictingOwner(t *testing.T) {
 	pod.OwnerReferences[0].UID = "other-job-uid"
 	client := fake.NewClientset(job, pod)
 	jobs := New(validConfig(), client.BatchV1(), client.CoreV1())
-	handle := handleFromJob(job, assignment.ID)
+	handle := handleFromJob(job, assignment.ExecutionID)
 
 	_, err := jobs.Observe(context.Background(), handle)
 	if !errors.Is(err, ErrRunJobIdentityMismatch) {
@@ -785,7 +786,7 @@ func TestKubernetesRunJobsRejectsPodWithConflictingOwner(t *testing.T) {
 		t.Fatalf("OpenLog() error = %v, want identity mismatch", err)
 	}
 	_, err = jobs.RequestCancellation(context.Background(), api.CancelRunCommand{
-		ID: assignment.ID, JobNamespace: assignment.Placement.JobNamespace,
+		ExecutionID: assignment.ExecutionID, JobNamespace: assignment.Placement.JobNamespace,
 	})
 	if !errors.Is(err, ErrRunJobIdentityMismatch) {
 		t.Fatalf("RequestCancellation() error = %v, want identity mismatch", err)
@@ -822,7 +823,7 @@ func TestKubernetesRunJobsSelectsPodsByPinnedJobUID(t *testing.T) {
 	}}
 	client := fake.NewClientset(job, pod, oldPod)
 	jobs := New(validConfig(), client.BatchV1(), client.CoreV1())
-	handle := handleFromJob(job, assignment.ID)
+	handle := handleFromJob(job, assignment.ExecutionID)
 
 	observation, err := jobs.Observe(context.Background(), handle)
 	if err != nil || observation.Phase != api.RunObservationPhaseRunning {
@@ -838,7 +839,7 @@ func TestKubernetesRunJobsSelectsPodsByPinnedJobUID(t *testing.T) {
 		t.Fatalf("read logs = %q, %v", contents, err)
 	}
 	result, err := jobs.RequestCancellation(context.Background(), api.CancelRunCommand{
-		ID: assignment.ID, JobNamespace: assignment.Placement.JobNamespace,
+		ExecutionID: assignment.ExecutionID, JobNamespace: assignment.Placement.JobNamespace,
 	})
 	if err != nil || !result.JobRetained || result.Handle.UID != string(job.UID) {
 		t.Fatalf("RequestCancellation() = %#v, %v", result, err)
@@ -861,7 +862,7 @@ func TestKubernetesRunJobsReadsPinnedPodLogAfterJobDisappears(t *testing.T) {
 	job := testExecutionJob(t, assignment)
 	client := fake.NewClientset(testExecutionPod(job))
 	jobs := New(validConfig(), client.BatchV1(), client.CoreV1())
-	stream, err := jobs.OpenLog(context.Background(), handleFromJob(job, assignment.ID), false)
+	stream, err := jobs.OpenLog(context.Background(), handleFromJob(job, assignment.ExecutionID), false)
 	if err != nil {
 		t.Fatalf("OpenLog() error = %v", err)
 	}

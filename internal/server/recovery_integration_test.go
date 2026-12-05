@@ -83,14 +83,15 @@ func TestServerRestartRecoversActiveRunIntegration(t *testing.T) {
 	}
 	requireRecoveryStatus(t, assignment, http.StatusOK)
 	if assignment.JSON200 == nil || assignment.JSON200.Assignment == nil ||
-		assignment.JSON200.Assignment.ID != firstRunID {
+		assignment.JSON200.Assignment.RunID != firstRunID {
 		t.Fatalf("initial assignment = %#v, want Run %s", assignment.JSON200, firstRunID)
 	}
 
+	executionID := assignment.JSON200.Assignment.ExecutionID
 	jobUID := "server-recovery-job"
-	running, err := client.ReportRunObservationWithResponse(
+	running, err := client.ReportExecutionObservationWithResponse(
 		ctx,
-		firstRunID,
+		executionID,
 		api.RunObservation{
 			Phase:  api.RunObservationPhaseRunning,
 			JobUID: &jobUID,
@@ -103,10 +104,10 @@ func TestServerRestartRecoversActiveRunIntegration(t *testing.T) {
 	requireRecoveryStatus(t, running, http.StatusNoContent)
 
 	beforeRestart := []byte("before restart\n")
-	appendResponse, err := client.AppendRunLogChunkWithBodyWithResponse(
+	appendResponse, err := client.AppendExecutionLogChunkWithBodyWithResponse(
 		ctx,
-		firstRunID,
-		&api.AppendRunLogChunkParams{OffsetBytes: 0},
+		executionID,
+		&api.AppendExecutionLogChunkParams{OffsetBytes: 0},
 		"application/octet-stream",
 		bytes.NewReader(beforeRestart),
 		controllerAuthorization,
@@ -148,7 +149,7 @@ func TestServerRestartRecoversActiveRunIntegration(t *testing.T) {
 	}
 	requireRecoveryStatus(t, blocked, http.StatusNoContent)
 
-	cursor, err := client.GetRunLogCursorWithResponse(ctx, firstRunID, controllerAuthorization)
+	cursor, err := client.GetExecutionLogCursorWithResponse(ctx, executionID, controllerAuthorization)
 	if err != nil {
 		t.Fatalf("get recovered log cursor: %v", err)
 	}
@@ -160,10 +161,10 @@ func TestServerRestartRecoversActiveRunIntegration(t *testing.T) {
 	}
 
 	afterRestart := []byte("after restart\n")
-	appendResponse, err = client.AppendRunLogChunkWithBodyWithResponse(
+	appendResponse, err = client.AppendExecutionLogChunkWithBodyWithResponse(
 		ctx,
-		firstRunID,
-		&api.AppendRunLogChunkParams{OffsetBytes: int64(len(beforeRestart))},
+		executionID,
+		&api.AppendExecutionLogChunkParams{OffsetBytes: int64(len(beforeRestart))},
 		"application/octet-stream",
 		bytes.NewReader(afterRestart),
 		controllerAuthorization,
@@ -179,9 +180,9 @@ func TestServerRestartRecoversActiveRunIntegration(t *testing.T) {
 	completeLog := append(bytes.Clone(beforeRestart), afterRestart...)
 	logDigest := sha256.Sum256(completeLog)
 	encodedLogDigest := hex.EncodeToString(logDigest[:])
-	seal, err := client.SealRunLogWithResponse(
+	seal, err := client.SealExecutionLogWithResponse(
 		ctx,
-		firstRunID,
+		executionID,
 		api.LogSeal{
 			SizeBytes: int64(len(completeLog)),
 			Sha256:    encodedLogDigest,
@@ -220,9 +221,9 @@ func TestServerRestartRecoversActiveRunIntegration(t *testing.T) {
 
 	succeeded := api.RunObservationOutcomeSucceeded
 	exitCode := int32(0)
-	finished, err := client.ReportRunObservationWithResponse(
+	finished, err := client.ReportExecutionObservationWithResponse(
 		ctx,
-		firstRunID,
+		executionID,
 		api.RunObservation{
 			Phase:    api.RunObservationPhaseFinished,
 			Outcome:  &succeeded,
@@ -281,7 +282,7 @@ func TestServerRestartRecoversActiveRunIntegration(t *testing.T) {
 	}
 	requireRecoveryStatus(t, nextAssignment, http.StatusOK)
 	if nextAssignment.JSON200 == nil || nextAssignment.JSON200.Assignment == nil ||
-		nextAssignment.JSON200.Assignment.ID != secondRunID {
+		nextAssignment.JSON200.Assignment.RunID != secondRunID {
 		t.Fatalf("assignment after recovery = %#v, want Run %s", nextAssignment.JSON200, secondRunID)
 	}
 }

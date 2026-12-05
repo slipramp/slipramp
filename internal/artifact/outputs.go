@@ -17,24 +17,24 @@ import (
 )
 
 type UploadRequest struct {
-	RunID     uuid.UUID
-	Name      string
-	Body      io.Reader
-	SizeBytes int64
-	SHA256    string
+	ExecutionID uuid.UUID
+	Name        string
+	Body        io.Reader
+	SizeBytes   int64
+	SHA256      string
 }
 
 func (s *Service) Upload(ctx context.Context, request UploadRequest) (resultErr error) {
-	if request.RunID == uuid.Nil || request.Body == nil || request.SizeBytes < 0 ||
+	if request.ExecutionID == uuid.Nil || request.Body == nil || request.SizeBytes < 0 ||
 		!sha256Pattern.MatchString(request.SHA256) {
-		return invalid("Run ID, body, nonnegative size, and SHA-256 digest are required")
+		return invalid("execution ID, body, nonnegative size, and SHA-256 digest are required")
 	}
 
-	runContext, err := s.runs.GetRunArtifactContext(ctx, request.RunID)
+	runContext, err := s.runs.GetExecutionArtifactContext(ctx, request.ExecutionID)
 	if err != nil {
 		return err
 	}
-	declaration, found := runContext.Artifacts[request.Name]
+	declaration, found := runContext.Kind.Spec(runContext.Action).Artifacts[request.Name]
 	if !found {
 		return ErrNotFound
 	}
@@ -60,7 +60,7 @@ func (s *Service) Upload(ctx context.Context, request UploadRequest) (resultErr 
 		}
 	}
 
-	existing, err := s.artifacts.GetArtifactByRunAndName(ctx, request.RunID, request.Name)
+	existing, err := s.artifacts.GetArtifactByRunAndName(ctx, runContext.RunID, request.Name)
 	if err == nil {
 		return compareUpload(existing, request)
 	}
@@ -73,7 +73,7 @@ func (s *Service) Upload(ctx context.Context, request UploadRequest) (resultErr 
 		mediaType = "application/octet-stream"
 	}
 	artifactID := s.newID()
-	objectKey := outputObjectKey(request.RunID, request.Name, artifactID)
+	objectKey := outputObjectKey(runContext.RunID, request.Name, artifactID)
 	digest := sha256.New()
 	written, err := s.contents.Put(
 		ctx,
@@ -93,7 +93,8 @@ func (s *Service) Upload(ctx context.Context, request UploadRequest) (resultErr 
 	sealedAt := s.now().UTC()
 	record := Artifact{
 		ID:             artifactID,
-		RunID:          request.RunID,
+		ExecutionKind:  runContext.Kind,
+		RunID:          runContext.RunID,
 		Name:           request.Name,
 		Kind:           KindOutput,
 		State:          StateSealed,
@@ -116,7 +117,7 @@ func (s *Service) Upload(ctx context.Context, request UploadRequest) (resultErr 
 		_, err = s.artifacts.CreateArtifact(ctx, record)
 	}
 	if errors.Is(err, ErrAlreadyExists) {
-		existing, getErr := s.artifacts.GetArtifactByRunAndName(ctx, request.RunID, request.Name)
+		existing, getErr := s.artifacts.GetArtifactByRunAndName(ctx, runContext.RunID, request.Name)
 		if getErr != nil {
 			return fmt.Errorf("get concurrently uploaded artifact: %w", getErr)
 		}

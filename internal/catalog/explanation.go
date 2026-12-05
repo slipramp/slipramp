@@ -50,6 +50,7 @@ type Explanation struct {
 }
 
 type ProcessExplanation struct {
+	Apply            *ApplyPhase                       `json:"apply,omitempty"`
 	RepositoryMount  ExplainedValue[string]            `json:"repositoryMount"`
 	TargetPath       ExplainedValue[string]            `json:"targetPath"`
 	WorkingDirectory ExplainedValue[string]            `json:"workingDirectory"`
@@ -283,6 +284,12 @@ func (b explanationBuilder) explain(r Result, parameters ResolvedParameters, cfg
 		pathOrigin = systemOrigin("targetPath")
 	}
 
+	command := b.action.Command
+	commandField := ".command"
+	if phases := b.action.Phases; phases != nil {
+		command = phases.Plan.Command
+		commandField = ".phases.plan.command"
+	}
 	environment := make(map[string]ExplainedValue[string], len(b.runtime.Spec.Environment))
 	for name, value := range b.runtime.Spec.Environment {
 		environment[name] = explained(value, b.runtimeOrigin("environment."+name))
@@ -304,7 +311,7 @@ func (b explanationBuilder) explain(r Result, parameters ResolvedParameters, cfg
 			RepositoryMount:  explained(mount, mountOrigin),
 			TargetPath:       explained(targetPath, pathOrigin),
 			WorkingDirectory: explained(directory, mountOrigin, pathOrigin),
-			Command:          explained(b.action.Command, b.actionOrigin(".command")),
+			Command:          explained(command, b.actionOrigin(commandField)),
 			Environment:      maps.Clone(environment),
 		},
 		Parameters:  []ParameterExplanation{},
@@ -330,7 +337,7 @@ func (b explanationBuilder) explain(r Result, parameters ResolvedParameters, cfg
 }
 
 func (b explanationBuilder) explainParameters(result *Explanation, parameters ResolvedParameters) {
-	argvOrigins := []Origin{b.actionOrigin(".command")}
+	argvOrigins := slices.Clone(result.Process.Command.Provenance)
 	for _, name := range slices.Sorted(maps.Keys(b.action.Parameters)) {
 		declaration := b.action.Parameters[name]
 		value, supplied := parameters.Values[name]
@@ -350,6 +357,11 @@ func (b explanationBuilder) explainParameters(result *Explanation, parameters Re
 			result.Process.Environment[environmentName] = explained(text, origins...)
 		}
 	}
-	argv := append(append([]string{}, b.action.Command...), parameters.Delivery.Arguments...)
+	argv := append(append([]string{}, result.Process.Command.Value...), parameters.Delivery.Arguments...)
 	result.Process.Argv = explained(argv, argvOrigins...)
+	if phases := b.action.Phases; phases != nil {
+		apply := phases.Apply
+		apply.Command = append(slices.Clone(apply.Command), parameters.Delivery.Arguments...)
+		result.Process.Apply = &apply
+	}
 }

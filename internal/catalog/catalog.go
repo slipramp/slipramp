@@ -17,7 +17,7 @@ const (
 	ParameterTypeEnum    = "enum"
 
 	ArtifactCompatibilityExactCatalogRevision = "exact-catalog-revision"
-	TriggerReviewRequired                     = "required"
+	ReviewRequired                            = "required"
 )
 
 type Catalog struct {
@@ -96,6 +96,7 @@ type Target struct {
 }
 
 type TargetSpec struct {
+	Queue             string               `json:"queue,omitempty" yaml:"queue,omitempty"`
 	Path              string               `json:"path,omitempty"              yaml:"path,omitempty"`
 	Watch             []string             `json:"watch,omitempty"             yaml:"watch,omitempty"`
 	Runtime           string               `json:"runtime,omitempty"           yaml:"runtime,omitempty"`
@@ -128,7 +129,8 @@ type Action struct {
 	Description      string               `json:"description,omitempty"      yaml:"description,omitempty"`
 	DocumentationURL string               `json:"documentationUrl,omitempty" yaml:"documentationUrl,omitempty"`
 	Intent           ActionIntent         `json:"intent"                     yaml:"intent"`
-	Command          []string             `json:"command"                    yaml:"command"`
+	Command          []string             `json:"command,omitempty" yaml:"command,omitempty"`
+	Phases           *ActionPhases        `json:"phases,omitempty" yaml:"phases,omitempty"`
 	Runtime          string               `json:"runtime,omitempty"          yaml:"runtime,omitempty"`
 	Placement        string               `json:"placement,omitempty"        yaml:"placement,omitempty"`
 	Credentials      map[string]string    `json:"credentials,omitempty"      yaml:"credentials,omitempty"`
@@ -141,6 +143,39 @@ type Action struct {
 	Gates            []string             `json:"gates,omitempty"            yaml:"gates,omitempty"`
 }
 
+// OutputArtifacts returns all outputs declared by this Action across its executions.
+func (a Action) OutputArtifacts() map[string]Artifact {
+	return outputArtifacts(a.Artifacts, a.Phases)
+}
+
+func outputArtifacts(command map[string]Artifact, phases *ActionPhases) map[string]Artifact {
+	if phases != nil {
+		return phases.Plan.Artifacts
+	}
+	return command
+}
+
+type ActionPhases struct {
+	Plan  PlanPhase  `json:"plan" yaml:"plan"`
+	Apply ApplyPhase `json:"apply" yaml:"apply"`
+}
+
+type PlanPhase struct {
+	Command   []string            `json:"command" yaml:"command"`
+	Artifacts map[string]Artifact `json:"artifacts,omitempty" yaml:"artifacts,omitempty"`
+}
+
+type ApplyPhase struct {
+	Command []string              `json:"command" yaml:"command"`
+	Review  string                `json:"review,omitempty" yaml:"review,omitempty"`
+	Inputs  map[string]ApplyInput `json:"inputs,omitempty" yaml:"inputs,omitempty"`
+}
+
+type ApplyInput struct {
+	FromPlan  string `json:"fromPlan" yaml:"fromPlan"`
+	MountPath string `json:"mountPath" yaml:"mountPath"`
+}
+
 // Trigger declares one named source of automatic action Runs.
 type Trigger struct {
 	Name       string           `json:"name"                 yaml:"name"`
@@ -150,9 +185,42 @@ type Trigger struct {
 	Parameters map[string]any   `json:"parameters,omitempty" yaml:"parameters,omitempty"`
 }
 
-// GitTrigger uses the containing target's watch patterns. It is intentionally
-// empty until Git-specific filtering has an accepted product contract.
-type GitTrigger struct{}
+const QueueStrictFIFO = "strict-fifo"
+
+type GitDelivery string
+
+const (
+	DeliveryLatestWins GitDelivery = ""
+	DeliveryPerCommit  GitDelivery = "per-commit"
+)
+
+type GitTrigger struct {
+	Delivery GitDelivery `json:"delivery,omitempty" yaml:"delivery,omitempty"`
+}
+
+func (t Trigger) UsesGitDelivery(delivery GitDelivery) bool {
+	return t.Git != nil && t.Git.Delivery == delivery
+}
+
+func (s TargetSpec) HasGitDelivery(delivery GitDelivery) bool {
+	for _, action := range s.Actions {
+		for _, trigger := range action.Triggers {
+			if trigger.UsesGitDelivery(delivery) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (c Catalog) HasPerCommitDelivery() bool {
+	for _, target := range c.Targets {
+		if target.Spec.HasGitDelivery(DeliveryPerCommit) {
+			return true
+		}
+	}
+	return false
+}
 
 // ScheduleTrigger evaluates a five-field cron expression in UTC.
 type ScheduleTrigger struct {

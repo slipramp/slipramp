@@ -11,7 +11,7 @@ The Slipramp Server owns product authentication and authorization.
   handoff and non-sensitive client compatibility.
 - `/mcp` accepts scoped Slipramp API keys or OAuth access tokens from one
   configured external authorization server.
-- `/controller/v1` and `/execution/v1` use independent Cluster and Run-scoped
+- `/controller/v1` and `/execution/v1` use independent Cluster and execution-scoped
   credentials that never become product Principals.
 - Health, readiness, and client compatibility expose only non-sensitive public
   information.

@@ -41,6 +41,7 @@ RETURNING
 SELECT
     repositories.id,
     repositories.name,
+    repositories.per_commit_git,
     repositories.clone_url,
     repositories.branch,
     repositories.commit_indexing_mode,
@@ -74,6 +75,7 @@ ORDER BY repositories.name;
 SELECT
     repositories.id,
     repositories.name,
+    repositories.per_commit_git,
     repositories.clone_url,
     repositories.branch,
     repositories.commit_indexing_mode,
@@ -142,6 +144,7 @@ INSERT INTO repository_refresh_attempts (
     source,
     outcome,
     started_at,
+    range_position,
     duration_milliseconds,
     commit_sha,
     diagnostic
@@ -152,6 +155,7 @@ SELECT
     sqlc.arg(source)::text,
     sqlc.arg(outcome)::text,
     sqlc.arg(started_at)::timestamptz,
+    sqlc.arg(range_position)::bigint,
     sqlc.arg(duration_milliseconds)::bigint,
     sqlc.narg(commit_sha)::text,
     sqlc.narg(diagnostic)::text
@@ -161,7 +165,7 @@ WHERE NOT EXISTS (
         SELECT outcome, commit_sha, diagnostic
         FROM repository_refresh_attempts
         WHERE repository_id = sqlc.arg(repository_id)
-        ORDER BY started_at DESC, id DESC
+        ORDER BY started_at DESC, range_position DESC, id DESC
         LIMIT 1
     ) AS latest
     WHERE (latest.outcome, latest.commit_sha, latest.diagnostic) IS NOT DISTINCT FROM (
@@ -176,7 +180,7 @@ WHERE attempt.repository_id = sqlc.arg(repository_id)
       SELECT retained.id
       FROM repository_refresh_attempts AS retained
       WHERE retained.repository_id = sqlc.arg(repository_id)
-      ORDER BY retained.started_at DESC, retained.id DESC
+      ORDER BY retained.started_at DESC, retained.range_position DESC, retained.id DESC
       OFFSET sqlc.arg(retain_count)
   );
 
@@ -197,7 +201,7 @@ SELECT
     diagnostic
 FROM repository_refresh_attempts
 WHERE repository_id = sqlc.arg(repository_id)
-ORDER BY started_at DESC, id DESC
+ORDER BY started_at DESC, range_position DESC, id DESC
 LIMIT sqlc.arg(result_limit)
 OFFSET sqlc.arg(result_offset);
 

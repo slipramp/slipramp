@@ -1,6 +1,6 @@
 # Plan and apply Runs
 
-**Proposed design**
+Manual, API, and per-commit Git Runs support plan and apply phases.
 
 A Terraform stack that deploys every matching commit needs to plan each commit
 against the state left by its predecessor. If commits A and B land together,
@@ -8,25 +8,25 @@ the desired order is A's plan, optional review, and apply, followed by B's
 plan. An operator sees one `sync` Run per commit, with the plan, decision, apply
 result, and logs available under the same Run ID.
 
-The current scheduler assigns the oldest eligible Run. Independent plan and
-apply Runs leave a gap in which B can plan before A applies. The current Git
-trigger also delivers once per accepted head and supersedes older queued Git
-work as Target relevance advances. Closing the plan-to-apply gap and retaining
-every matching commit therefore require changes at both assignment and Git
-delivery. [Runs and scheduling](./runs.md)
+Default Git triggers coalesce queued work as Target relevance advances.
+A per-commit trigger reserves a place for each matching commit. The Target's
+strict queue holds that place through both phases and any intervening review.
+[Runs and scheduling](./runs.md)
 
 ## Catalog contract
 
 An Action can declare a single `command` or a fixed `plan` and `apply` pair
 under `phases`. The two phases share the Action's parameters, Runtime,
-Placement, and checkout. A `fromPlan` binding names an output declared by the
+Placement, and checkout commit. Each Job clones its own working tree. A
+`fromPlan` binding names an output declared by the
 plan phase of the same Run. Catalog validation rejects missing or ambiguous
 bindings. These inputs are resolved by the Server during execution, so a Git
 trigger still supplies only static parameters and requires no caller-selected
 Artifact. Single-command Actions and independently runnable preview and apply
 Actions remain available.
 
-The Target queue policy and Git delivery policy are separate.
+Manual and API Runs use the [phased Action definition](./catalog.md#action-resolution-and-parameters).
+The following Git example also uses the Target queue and Git delivery policies.
 `queue: strict-fifo` serializes all admitted work for the Target and requires an
 effective `maximumActiveRuns` of one. `delivery: per-commit` opts a Git trigger
 into delivery for each matching commit and requires strict FIFO on its Target.
@@ -87,13 +87,14 @@ Each Job has an internal execution record with its own ID, phase, assignment
 and observation timestamps, Job UID, observed image identities, exit status,
 and diagnostics. A single-command Action has one execution. A phased Action
 has one plan execution and, after plan succeeds, one apply execution. A unique
-constraint on the Run and phase makes the handoff idempotent.
+constraint on the Run and execution kind makes the handoff idempotent.
 
 Reuse the queued, assigned, preparing, running, and finished transitions for
-individual executions. The Run stays in progress between executions. Its
-current phase, review, and scheduling reason explain a wait for approval, a
-Gate, or capacity. Cluster and Placement capacity count assigned, preparing,
-and running executions. A Run waiting between Jobs retains its Target position
+individual executions. The Run API exposes the current Job kind in `executionKind`
+and its lifecycle position in `phase`. Between Jobs, `apply` is `queued` and
+review and scheduling state explain a wait for approval, a Gate, or capacity.
+Product API contract 7 requires the execution kind on every Run response.
+Cluster and Placement capacity count assigned, preparing, and running executions. A Run waiting between Jobs retains its Target position
 while releasing those execution slots.
 
 The existing Controller poll returns one runnable execution with its Run ID.
@@ -124,8 +125,8 @@ for scheduling and handoff. [Controller execution](./execution.md)
    review decision.
 3. **Apply.** Recheck current global and Target mutation policy and attached
    Action Gates at assignment, with evidence recorded in the same transaction
-   as assignment. Plan has preview intent for release checks. Apply has the
-   Action's reconcile intent. The apply Job clones the same commit and the
+   as assignment. Plan has preview intent for release checks. Apply uses the
+   Action's reconcile or operation intent. The apply Job clones the same commit and the
    Harness mounts the bound Artifact at the declared input path. For Terraform,
    the Runtime and repository commands must reproduce compatible tool and
    provider versions and the working directory expected by the saved plan.
@@ -135,8 +136,8 @@ for scheduling and handoff. [Controller execution](./execution.md)
 Artifacts remain owned by the Run and record the producing execution. Scope
 transfer credentials, output names, and log cursors to the execution so each
 Job can access its declared inputs and outputs. Keep the saved plan available
-until the Run finishes. The Run detail shows plan and apply logs separately
-and exposes any structured plan report already produced by the repository.
+until the Run finishes. The Run detail streams the current execution log, lists
+both log Artifacts, and exposes structured plan reports produced by the repository.
 [Logs and Artifacts](./artifacts.md)
 
 Cancellation while waiting ends the Run and prevents apply assignment. During
@@ -149,59 +150,57 @@ Infrastructure commands receive no automatic retries.
 
 ### Admit Git work in branch order
 
-Repository refresh currently fetches a shallow head and validates its catalog.
-Per-commit delivery needs the first-parent range since the previously processed
-head, oldest first. Compare each commit with its first parent and evaluate
-changed paths against the `watch` patterns and triggers in that commit's
-catalog. A merge commit represents changes that landed on the tracked branch.
-Initial indexing establishes a baseline. A history rewrite requires an explicit
-rebaseline decision before ordered delivery resumes.
+Initial indexing establishes a baseline. Each subsequent refresh walks the
+tracked branch's first-parent commits after the last accepted head, oldest
+first. Each commit's catalog supplies the Target, watch patterns, trigger,
+and static parameters. A merge contributes its combined changes relative to
+its first parent. Changes that a later commit reverts still count.
 
-For each valid match, persist the exact catalog revision and a delivery with
-its Target, trigger, static parameters, matching commit, and queue position.
-Persist the processed range and its deliveries atomically with refresh state
-and deduplicate by Repository, Target, Action, trigger, and commit. A later
-head can advance Target relevance while an earlier delivery remains runnable.
-Carry the delivery's own matching commit as the Run's relevance marker. Apply
-latest-wins coalescing and desired-head rejection only to deliveries admitted
-under that policy. [Repository refresh](./catalog.md#refresh-and-activation)
+Refresh saves the matching catalog revisions and ordered deliveries in the
+same transaction that advances the accepted head. Delivery identity includes
+the Repository, Target, Action, trigger, and commit, so repeated refreshes
+cannot enqueue a duplicate. The Run uses the matching commit as its relevance
+marker. Admitted work survives later changes to the trigger or removal of its
+Target, including a Target that exists for only one intermediate commit.
 
-Before implementation, specify how refresh reports an invalid intermediate
-catalog, how a Target or trigger introduced and removed within one refresh is
-handled, and how operators resolve history rewrites. These cases affect the
-durable refresh cursor and must have visible outcomes.
+An invalid intermediate catalog produces a refresh-history rejection with
+its SHA and diagnostic. Refresh skips that commit and continues evaluating
+later commits. An invalid tip keeps the previous baseline. If ordered delivery
+is enabled and the previous baseline falls outside the new first-parent
+history, refresh records the failure and waits. An administrator can restore
+the original history or confirm the new head with
+`POST /api/v1/repositories/{repositoryId}/refresh-attempts?rebaselineAt=<full-sha>`. This accepts
+the validated head without admitting the skipped range. Pending ordered work
+keeps its position. [Repository refresh](./catalog.md#refresh-and-activation)
 
 ### Enforce ordering through assignment
 
-Allocate a durable order within a strict-FIFO Target. Git deliveries take a
+PostgreSQL allocates a durable order within each strict-FIFO Target. Git deliveries take a
 position when refresh admits them. Manual, API, and other Runs take a position
 at creation. Run creation and delivery linkage commit together, transferring
 the delivery's position to its Run. This orders Git work by the branch and
 keeps a delivery retry from changing its place in the queue.
 
-In the scheduler, identify each strict Target's oldest unfinished entry before
+The scheduler identifies each strict Target's oldest unfinished entry before
 filtering for review, Gates, Controller Cluster, or capacity. An undispatched
 delivery in backoff and a Run waiting on approval both block later work for
 that Target. An exhausted delivery leaves terminal failure history and releases
 its position. A terminal Run also releases the head. Other Targets remain
-eligible while a strict Target waits.
+eligible while a strict Target waits. If the queue policy changes, work already
+in progress can finish, and outstanding strict entries retain their positions.
 
-Enforce head selection under the Target lock in the same transaction as
-assignment. Use the same predicate for the queue explanation, including when
-the blocking entry is a pending delivery. This applies across all Clusters and
+Assignment rechecks the head under the Target lock. Queue explanations identify
+the blocking delivery or Run. This applies across all Clusters and
 Placements used by the Target.
 
-## Implementation sequence and acceptance
+## Acceptance
 
-1. **Phased Runs.** Add the execution records and migrate existing Job metadata
-   into the single-execution shape. Wire catalog validation and Run creation,
-   Controller polling and recovery, Artifact and log scoping, and apply review
-   and Gate release. Update the OpenAPI sources and regenerate the clients and
-   Server interfaces. Start with manual creation to verify the lifecycle
-   independently of Git ordering.
-2. **Ordered Git delivery.** Add first-parent refresh, durable admission order,
-   the scheduler's Target-head predicate, and queue explanations. Exercise the
-   feature through repository refresh and Controller assignment.
+1. **Manual and API phased Runs.** A plan Job uploads its declared outputs.
+   The Server binds each apply input to a sealed Artifact from that plan,
+   retains the Target slot, and checks optional review and Gates before
+   assigning apply. Each execution has its own Controller identity and log.
+2. **Ordered Git delivery.** A Target takes work in admission order through
+   repository refresh, Run creation, and Controller assignment.
 
 The acceptance case lands matching commits A and B between refreshes, then
 holds A in review. B's plan can start only after A's apply finishes. Additional

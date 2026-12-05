@@ -300,7 +300,7 @@ func TestValidateTriggers(t *testing.T) {
 				addTrigger(input, catalog.Trigger{
 					Name:   "reconcile-on-change",
 					Git:    &catalog.GitTrigger{},
-					Review: catalog.TriggerReviewRequired,
+					Review: catalog.ReviewRequired,
 				})
 			},
 		},
@@ -360,7 +360,7 @@ func TestValidateTriggers(t *testing.T) {
 				addTrigger(input, catalog.Trigger{
 					Name:     "nightly-preview",
 					Schedule: &catalog.ScheduleTrigger{Cron: "0 3 * * *"},
-					Review:   catalog.TriggerReviewRequired,
+					Review:   catalog.ReviewRequired,
 				})
 			},
 			wantError: "review is Git-only",

@@ -673,9 +673,13 @@ export type PlacementPreflightList = {
 
 export type RunAssignment = {
   /**
-   * Stable Run identity used to derive Kubernetes object names.
+   * Stable execution identity used for the Job, observations, logs, and Artifact access.
    */
-  id: string;
+  executionId: string;
+  /**
+   * Public Run owning this execution.
+   */
+  runId: string;
   /**
    * Immutable catalog revision against which the Run was resolved.
    */
@@ -695,14 +699,14 @@ export type RunAssignment = {
   action: RunAssignmentAction;
   runtime: RunAssignmentRuntime;
   placement: RunAssignmentPlacement;
-  artifactAccess: RunArtifactAccess;
+  artifactAccess: ExecutionArtifactAccess;
 };
 
 export type CancelRunCommand = {
   /**
-   * Stable Run identity used to derive the Kubernetes Job name.
+   * Execution identity used to derive the Kubernetes Job name.
    */
-  id: string;
+  executionId: string;
   jobNamespace: CatalogName;
   /**
    * Kubernetes UID already recorded for the execution Job, if known.
@@ -802,6 +806,10 @@ export type ControllerEnrollment = {
 
 export type Run = {
   /**
+   * Kind of Job currently queued, active, or finished for this Run.
+   */
+  executionKind: "command" | "plan" | "apply";
+  /**
    * Stable identity of the immutable action execution.
    */
   id: string;
@@ -819,6 +827,10 @@ export type Run = {
     | "cluster-unreachable"
     | "cluster-capacity"
     | "eligible";
+  /**
+   * Earlier undispatched Git delivery holding this Target queue.
+   */
+  blockingDeliveryId?: string;
   /**
    * One active Run contributing to exhausted Target capacity. Present only when schedulingState is target-busy.
    */
@@ -1730,6 +1742,38 @@ export type ResourceRequirements = {
  */
 export type ActionIntent = "preview" | "reconcile" | "operation";
 
+export type ArtifactDeclaration = {
+  description?: string;
+  path: string;
+  mediaType?: string;
+  sensitive?: boolean;
+};
+
+export type PlanPhase = {
+  command: Array<string>;
+  artifacts?: {
+    [key: string]: ArtifactDeclaration;
+  };
+};
+
+export type ApplyInput = {
+  fromPlan: string;
+  mountPath: string;
+};
+
+export type ApplyPhase = {
+  command: Array<string>;
+  review?: string;
+  inputs?: {
+    [key: string]: ApplyInput;
+  };
+};
+
+export type ActionPhases = {
+  plan: PlanPhase;
+  apply: ApplyPhase;
+};
+
 export type ParameterArgument = {
   name?: string;
 };
@@ -1747,13 +1791,6 @@ export type Parameter = {
   argument?: ParameterArgument;
 };
 
-export type ArtifactDeclaration = {
-  description?: string;
-  path: string;
-  mediaType?: string;
-  sensitive?: boolean;
-};
-
 export type ArtifactInputSource = {
   fromAction: string;
   compatibility?: "exact-catalog-revision";
@@ -1765,10 +1802,13 @@ export type ArtifactInput = {
 };
 
 /**
- * Runs the action when a newly accepted repository head changes a path matching the containing target's watch patterns.
+ * Starts the Action for changes matching the Target watch patterns. By default the trigger delivers once per accepted head.
  */
 export type GitTrigger = {
-  [key: string]: never;
+  /**
+   * Admit every matching first-parent commit on a strict-fifo Target.
+   */
+  delivery?: "per-commit";
 };
 
 export type ScheduleTrigger = {
@@ -1806,7 +1846,8 @@ export type Action = {
   description?: string;
   documentationUrl?: string;
   intent: ActionIntent;
-  command: Array<string>;
+  command?: Array<string>;
+  phases?: ActionPhases;
   runtime?: string;
   placement?: string;
   credentials?: {
@@ -1828,6 +1869,10 @@ export type Action = {
 };
 
 export type TargetSpec = {
+  /**
+   * Admit all Target work in FIFO order through completion. Requires a maximum of one active Run.
+   */
+  queue?: "strict-fifo";
   path?: string;
   watch?: Array<string>;
   runtime?: string;
@@ -1940,6 +1985,10 @@ export type ProcessExplanation = {
   workingDirectory: ExplainedString;
   command: ExplainedStringList;
   argv: ExplainedStringList;
+  /**
+   * Apply process with resolved command arguments and same-Run plan Artifact inputs. When present, command and argv above describe the plan.
+   */
+  apply?: ApplyPhase;
   environment: {
     [key: string]: ExplainedString;
   };
@@ -2308,6 +2357,10 @@ export type RunAssignmentTarget = {
   path?: string;
 };
 
+export type ExecutionInput = {
+  mountPath: string;
+};
+
 export type RunAssignmentAction = {
   name: CatalogName;
   intent: ActionIntent;
@@ -2326,7 +2379,7 @@ export type RunAssignmentAction = {
     [key: string]: ArtifactDeclaration;
   };
   inputs?: {
-    [key: string]: ArtifactInput;
+    [key: string]: ExecutionInput;
   };
 };
 
@@ -2379,9 +2432,9 @@ export type RunAssignmentPlacement = {
   }>;
 };
 
-export type RunArtifactAccess = {
+export type ExecutionArtifactAccess = {
   /**
-   * Run-scoped bearer credential for declared outputs and inputs.
+   * Execution-scoped bearer credential for declared outputs and inputs.
    */
   token: string;
 };
@@ -3706,7 +3759,12 @@ export type RefreshRepositoryData = {
   path: {
     repositoryId: string;
   };
-  query?: never;
+  query?: {
+    /**
+     * Explicitly accept this exact branch head as a new baseline and skip admission for the intervening range.
+     */
+    rebaselineAt?: string;
+  };
   url: "/api/v1/repositories/{repositoryId}/refresh-attempts";
 };
 
@@ -5297,19 +5355,19 @@ export type ReportKargoPromotionReconciliationResponses = {
 export type ReportKargoPromotionReconciliationResponse =
   ReportKargoPromotionReconciliationResponses[keyof ReportKargoPromotionReconciliationResponses];
 
-export type ReportRunObservationData = {
+export type ReportExecutionObservationData = {
   body: RunObservation;
   path: {
     /**
-     * Run observed by this controller.
+     * Execution ID from the Controller assignment.
      */
-    runId: string;
+    executionId: string;
   };
   query?: never;
-  url: "/controller/v1/runs/{runId}/observations";
+  url: "/controller/v1/executions/{executionId}/observations";
 };
 
-export type ReportRunObservationErrors = {
+export type ReportExecutionObservationErrors = {
   /**
    * The reported observation is invalid.
    */
@@ -5340,18 +5398,18 @@ export type ReportRunObservationErrors = {
   500: Problem;
 };
 
-export type ReportRunObservationError =
-  ReportRunObservationErrors[keyof ReportRunObservationErrors];
+export type ReportExecutionObservationError =
+  ReportExecutionObservationErrors[keyof ReportExecutionObservationErrors];
 
-export type ReportRunObservationResponses = {
+export type ReportExecutionObservationResponses = {
   /**
    * The observation was recorded.
    */
   204: void;
 };
 
-export type ReportRunObservationResponse =
-  ReportRunObservationResponses[keyof ReportRunObservationResponses];
+export type ReportExecutionObservationResponse =
+  ReportExecutionObservationResponses[keyof ReportExecutionObservationResponses];
 
 export type ReportPlacementPreflightData = {
   body: PlacementPreflightReport;
@@ -5406,13 +5464,13 @@ export type ReportPlacementPreflightResponses = {
 export type ReportPlacementPreflightResponse =
   ReportPlacementPreflightResponses[keyof ReportPlacementPreflightResponses];
 
-export type AppendRunLogChunkData = {
+export type AppendExecutionLogChunkData = {
   body: Blob | File;
   path: {
     /**
-     * Run whose action output produced this chunk.
+     * Execution ID of the Job that produced this chunk.
      */
-    runId: string;
+    executionId: string;
   };
   query: {
     /**
@@ -5420,10 +5478,10 @@ export type AppendRunLogChunkData = {
      */
     offsetBytes: number;
   };
-  url: "/controller/v1/runs/{runId}/log-chunks";
+  url: "/controller/v1/executions/{executionId}/log-chunks";
 };
 
-export type AppendRunLogChunkErrors = {
+export type AppendExecutionLogChunkErrors = {
   /**
    * The chunk offset or body is invalid.
    */
@@ -5454,28 +5512,29 @@ export type AppendRunLogChunkErrors = {
   500: Problem;
 };
 
-export type AppendRunLogChunkError = AppendRunLogChunkErrors[keyof AppendRunLogChunkErrors];
+export type AppendExecutionLogChunkError =
+  AppendExecutionLogChunkErrors[keyof AppendExecutionLogChunkErrors];
 
-export type AppendRunLogChunkResponses = {
+export type AppendExecutionLogChunkResponses = {
   /**
    * The chunk was durably accepted or had already been accepted.
    */
   204: void;
 };
 
-export type AppendRunLogChunkResponse =
-  AppendRunLogChunkResponses[keyof AppendRunLogChunkResponses];
+export type AppendExecutionLogChunkResponse =
+  AppendExecutionLogChunkResponses[keyof AppendExecutionLogChunkResponses];
 
-export type GetRunLogCursorData = {
+export type GetExecutionLogCursorData = {
   body?: never;
   path: {
-    runId: string;
+    executionId: string;
   };
   query?: never;
-  url: "/controller/v1/runs/{runId}/log";
+  url: "/controller/v1/executions/{executionId}/log";
 };
 
-export type GetRunLogCursorErrors = {
+export type GetExecutionLogCursorErrors = {
   /**
    * The controller credential is missing or invalid.
    */
@@ -5494,27 +5553,29 @@ export type GetRunLogCursorErrors = {
   500: Problem;
 };
 
-export type GetRunLogCursorError = GetRunLogCursorErrors[keyof GetRunLogCursorErrors];
+export type GetExecutionLogCursorError =
+  GetExecutionLogCursorErrors[keyof GetExecutionLogCursorErrors];
 
-export type GetRunLogCursorResponses = {
+export type GetExecutionLogCursorResponses = {
   /**
    * The next durable byte offset and lifecycle state.
    */
   200: LogCursor;
 };
 
-export type GetRunLogCursorResponse = GetRunLogCursorResponses[keyof GetRunLogCursorResponses];
+export type GetExecutionLogCursorResponse =
+  GetExecutionLogCursorResponses[keyof GetExecutionLogCursorResponses];
 
-export type SealRunLogData = {
+export type SealExecutionLogData = {
   body: LogSeal;
   path: {
-    runId: string;
+    executionId: string;
   };
   query?: never;
-  url: "/controller/v1/runs/{runId}/log";
+  url: "/controller/v1/executions/{executionId}/log";
 };
 
-export type SealRunLogErrors = {
+export type SealExecutionLogErrors = {
   /**
    * The seal is invalid.
    */
@@ -5545,27 +5606,27 @@ export type SealRunLogErrors = {
   500: Problem;
 };
 
-export type SealRunLogError = SealRunLogErrors[keyof SealRunLogErrors];
+export type SealExecutionLogError = SealExecutionLogErrors[keyof SealExecutionLogErrors];
 
-export type SealRunLogResponses = {
+export type SealExecutionLogResponses = {
   /**
    * The log was sealed or already matched the seal.
    */
   204: void;
 };
 
-export type SealRunLogResponse = SealRunLogResponses[keyof SealRunLogResponses];
+export type SealExecutionLogResponse = SealExecutionLogResponses[keyof SealExecutionLogResponses];
 
-export type FailRunLogData = {
+export type FailExecutionLogData = {
   body?: never;
   path: {
-    runId: string;
+    executionId: string;
   };
   query?: never;
-  url: "/controller/v1/runs/{runId}/log/failure";
+  url: "/controller/v1/executions/{executionId}/log/failure";
 };
 
-export type FailRunLogErrors = {
+export type FailExecutionLogErrors = {
   /**
    * The failure request is invalid.
    */
@@ -5592,37 +5653,37 @@ export type FailRunLogErrors = {
   500: Problem;
 };
 
-export type FailRunLogError = FailRunLogErrors[keyof FailRunLogErrors];
+export type FailExecutionLogError = FailExecutionLogErrors[keyof FailExecutionLogErrors];
 
-export type FailRunLogResponses = {
+export type FailExecutionLogResponses = {
   /**
    * The log was failed or was already failed.
    */
   204: void;
 };
 
-export type FailRunLogResponse = FailRunLogResponses[keyof FailRunLogResponses];
+export type FailExecutionLogResponse = FailExecutionLogResponses[keyof FailExecutionLogResponses];
 
-export type UploadRunArtifactData = {
+export type UploadExecutionArtifactData = {
   body: Blob | File;
   headers: {
     "X-Slipramp-Content-SHA256": string;
   };
   path: {
-    runId: string;
+    executionId: string;
     artifactName: CatalogName;
   };
   query?: never;
-  url: "/execution/v1/runs/{runId}/artifacts/{artifactName}";
+  url: "/execution/v1/executions/{executionId}/artifacts/{artifactName}";
 };
 
-export type UploadRunArtifactErrors = {
+export type UploadExecutionArtifactErrors = {
   /**
    * The upload metadata is invalid.
    */
   400: Problem;
   /**
-   * The run-scoped credential is invalid.
+   * The execution-scoped credential is invalid.
    */
   401: Problem;
   /**
@@ -5643,31 +5704,32 @@ export type UploadRunArtifactErrors = {
   500: Problem;
 };
 
-export type UploadRunArtifactError = UploadRunArtifactErrors[keyof UploadRunArtifactErrors];
+export type UploadExecutionArtifactError =
+  UploadExecutionArtifactErrors[keyof UploadExecutionArtifactErrors];
 
-export type UploadRunArtifactResponses = {
+export type UploadExecutionArtifactResponses = {
   /**
    * The artifact was stored or already existed identically.
    */
   204: void;
 };
 
-export type UploadRunArtifactResponse =
-  UploadRunArtifactResponses[keyof UploadRunArtifactResponses];
+export type UploadExecutionArtifactResponse =
+  UploadExecutionArtifactResponses[keyof UploadExecutionArtifactResponses];
 
-export type DownloadRunInputData = {
+export type DownloadExecutionInputData = {
   body?: never;
   path: {
-    runId: string;
+    executionId: string;
     inputName: CatalogName;
   };
   query?: never;
-  url: "/execution/v1/runs/{runId}/inputs/{inputName}";
+  url: "/execution/v1/executions/{executionId}/inputs/{inputName}";
 };
 
-export type DownloadRunInputErrors = {
+export type DownloadExecutionInputErrors = {
   /**
-   * The run-scoped credential is invalid.
+   * The execution-scoped credential is invalid.
    */
   401: Problem;
   /**
@@ -5684,16 +5746,18 @@ export type DownloadRunInputErrors = {
   500: Problem;
 };
 
-export type DownloadRunInputError = DownloadRunInputErrors[keyof DownloadRunInputErrors];
+export type DownloadExecutionInputError =
+  DownloadExecutionInputErrors[keyof DownloadExecutionInputErrors];
 
-export type DownloadRunInputResponses = {
+export type DownloadExecutionInputResponses = {
   /**
    * The exact selected artifact bytes.
    */
   200: Blob | File;
 };
 
-export type DownloadRunInputResponse = DownloadRunInputResponses[keyof DownloadRunInputResponses];
+export type DownloadExecutionInputResponse =
+  DownloadExecutionInputResponses[keyof DownloadExecutionInputResponses];
 
 export type ListRunsData = {
   body?: never;

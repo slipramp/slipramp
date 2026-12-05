@@ -229,6 +229,8 @@ func TestRunPersistenceIntegration(t *testing.T) {
 		t.Errorf("claimed Run = %#v", claimed)
 	}
 
+	assertCommandExecutionLifecycle(t, database, claimed.ID)
+
 	redelivered, err := database.GetAssignedRunForCluster(ctx, "colo")
 	if err != nil {
 		t.Fatalf("GetAssignedRunForCluster() error = %v", err)
@@ -242,7 +244,7 @@ func TestRunPersistenceIntegration(t *testing.T) {
 	if err := database.ApplyRunObservation(
 		ctx,
 		run.Observation{
-			ID: record.ID, ClusterName: "colo", Phase: run.PhasePreparing,
+			ExecutionID: claimed.ExecutionID, ClusterName: "colo", Phase: run.PhasePreparing,
 			JobUID: &jobUID, ObservedAt: preparingAt,
 		},
 	); err != nil {
@@ -251,7 +253,7 @@ func TestRunPersistenceIntegration(t *testing.T) {
 	if err := database.ApplyRunObservation(
 		ctx,
 		run.Observation{
-			ID: record.ID, ClusterName: "colo", Phase: run.PhasePreparing,
+			ExecutionID: claimed.ExecutionID, ClusterName: "colo", Phase: run.PhasePreparing,
 			JobUID: &jobUID, ObservedAt: preparingAt.Add(time.Second),
 		},
 	); err != nil {
@@ -261,7 +263,7 @@ func TestRunPersistenceIntegration(t *testing.T) {
 	if err := database.ApplyRunObservation(
 		ctx,
 		run.Observation{
-			ID: record.ID, ClusterName: "colo", Phase: run.PhaseRunning,
+			ExecutionID: claimed.ExecutionID, ClusterName: "colo", Phase: run.PhaseRunning,
 			JobUID: &otherJobUID, ObservedAt: preparingAt.Add(time.Second),
 		},
 	); !errors.Is(err, run.ErrObservationConflict) {
@@ -275,7 +277,7 @@ func TestRunPersistenceIntegration(t *testing.T) {
 	if err := database.ApplyRunObservation(
 		ctx,
 		run.Observation{
-			ID: record.ID, ClusterName: "colo", Phase: run.PhaseRunning,
+			ExecutionID: claimed.ExecutionID, ClusterName: "colo", Phase: run.PhaseRunning,
 			JobUID: &jobUID,
 			Images: run.ExecutionImages{
 				Action: &actionImageID, Checkout: &checkoutImageID, Harness: &harnessImageID,
@@ -289,7 +291,7 @@ func TestRunPersistenceIntegration(t *testing.T) {
 	if err := database.ApplyRunObservation(
 		ctx,
 		run.Observation{
-			ID: record.ID, ClusterName: "colo", Phase: run.PhaseRunning,
+			ExecutionID: claimed.ExecutionID, ClusterName: "colo", Phase: run.PhaseRunning,
 			JobUID: &jobUID, Images: run.ExecutionImages{Action: &conflictingActionImageID},
 			ObservedAt: runningAt.Add(time.Second),
 		},
@@ -301,7 +303,7 @@ func TestRunPersistenceIntegration(t *testing.T) {
 	if err := database.ApplyRunObservation(
 		ctx,
 		run.Observation{
-			ID: record.ID, ClusterName: "edge", Phase: run.PhaseFinished,
+			ExecutionID: claimed.ExecutionID, ClusterName: "edge", Phase: run.PhaseFinished,
 			Outcome: &succeeded, JobUID: &jobUID, ObservedAt: runningAt.Add(time.Minute),
 		},
 	); !errors.Is(err, run.ErrRunNotFound) {
@@ -319,7 +321,7 @@ func TestRunPersistenceIntegration(t *testing.T) {
 	if err := database.ApplyRunObservation(
 		ctx,
 		run.Observation{
-			ID: record.ID, ClusterName: "colo", Phase: run.PhaseFinished,
+			ExecutionID: claimed.ExecutionID, ClusterName: "colo", Phase: run.PhaseFinished,
 			Outcome: &succeeded, JobUID: &jobUID, Reason: &completedReason,
 			ExitCode: &exitCode, ObservedAt: completedAt,
 		},
@@ -329,7 +331,7 @@ func TestRunPersistenceIntegration(t *testing.T) {
 	if err := database.ApplyRunObservation(
 		ctx,
 		run.Observation{
-			ID: record.ID, ClusterName: "colo", Phase: run.PhaseRunning,
+			ExecutionID: claimed.ExecutionID, ClusterName: "colo", Phase: run.PhaseRunning,
 			JobUID: &jobUID, ObservedAt: completedAt.Add(time.Minute),
 		},
 	); !errors.Is(err, run.ErrObservationConflict) {
@@ -340,7 +342,7 @@ func TestRunPersistenceIntegration(t *testing.T) {
 	if err := database.ApplyRunObservation(
 		ctx,
 		run.Observation{
-			ID: record.ID, ClusterName: "colo", Phase: run.PhaseFinished,
+			ExecutionID: claimed.ExecutionID, ClusterName: "colo", Phase: run.PhaseFinished,
 			Outcome: &succeeded, JobUID: &jobUID, Reason: &repeatedReason,
 			ExitCode:   &repeatedExitCode,
 			ObservedAt: completedAt.Add(time.Second),
@@ -351,7 +353,7 @@ func TestRunPersistenceIntegration(t *testing.T) {
 	if err := database.ApplyRunObservation(
 		ctx,
 		run.Observation{
-			ID: record.ID, ClusterName: "colo", Phase: run.PhaseFinished,
+			ExecutionID: claimed.ExecutionID, ClusterName: "colo", Phase: run.PhaseFinished,
 			Outcome: &succeeded, JobUID: &jobUID,
 			ObservedAt: completedAt.Add(-time.Second),
 		},
@@ -367,7 +369,7 @@ func TestRunPersistenceIntegration(t *testing.T) {
 	if err := database.pool.QueryRow(
 		ctx,
 		`SELECT phase, outcome, job_uid, outcome_reason, exit_code, last_observed_at
-		 FROM runs WHERE id = $1`,
+		 FROM run_executions WHERE run_id = $1 AND kind = 'command'`,
 		record.ID,
 	).Scan(&phase, &outcome, &storedJobUID, &storedReason, &storedExitCode, &lastObservedAt); err != nil {
 		t.Fatalf("load completed Run: %v", err)
@@ -387,6 +389,7 @@ func TestRunPersistenceIntegration(t *testing.T) {
 			lastObservedAt,
 		)
 	}
+	assertCommandExecutionLifecycle(t, database, record.ID)
 	stored, err := database.GetRun(ctx, record.ID)
 	if err != nil {
 		t.Fatalf("GetRun() with image provenance: %v", err)

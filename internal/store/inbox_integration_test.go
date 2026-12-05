@@ -95,26 +95,25 @@ func TestInboxActiveRunReadIntegration(t *testing.T) {
 		}
 	}
 	checkActivity("queued")
-	for _, phase := range []string{"assigned", "preparing", "running"} {
-		if _, err := database.pool.Exec(ctx,
-			`UPDATE runs SET phase = $2, assigned_at = $3 WHERE id = $1`, runID, phase, observedAt); err != nil {
+	if _, err := database.claimQueuedRunAt(ctx, "colo", testSchedulingCapacity(), uuid.Nil, observedAt); err != nil {
+		t.Fatal(err)
+	}
+	checkActivity("starting")
+	jobUID := "inbox-job"
+	for _, phase := range []run.Phase{run.PhasePreparing, run.PhaseRunning} {
+		if err := database.ApplyRunObservation(ctx, run.Observation{
+			ExecutionID: runID, ClusterName: "colo", Phase: phase, JobUID: &jobUID, ObservedAt: observedAt,
+		}); err != nil {
 			t.Fatal(err)
 		}
-		if phase == "running" {
+		if phase == run.PhaseRunning {
 			checkActivity("running")
 		} else {
 			checkActivity("starting")
 		}
 	}
-	if _, err := database.pool.Exec(
-		ctx,
-		`UPDATE runs
-		 SET phase = 'running', assigned_at = $2, last_observed_at = $2, cancellation_requested_at = $2
-		 WHERE id = $1`,
-		runID,
-		observedAt,
-	); err != nil {
-		t.Fatalf("set Run active: %v", err)
+	if _, err := database.CancelRun(ctx, runID, observedAt, nil); err != nil {
+		t.Fatal(err)
 	}
 	checkActivity("canceling")
 
@@ -129,12 +128,11 @@ func TestInboxActiveRunReadIntegration(t *testing.T) {
 		t.Errorf("active Runs = %#v", active)
 	}
 
-	if _, err := database.pool.Exec(
-		ctx,
-		`UPDATE runs SET phase = 'finished', outcome = 'succeeded', finished_at = $2 WHERE id = $1`,
-		runID,
-		observedAt.Add(time.Minute),
-	); err != nil {
+	outcome := run.OutcomeSucceeded
+	if err := database.ApplyRunObservation(ctx, run.Observation{
+		ExecutionID: runID, ClusterName: "colo", Phase: run.PhaseFinished, Outcome: &outcome,
+		JobUID: &jobUID, ObservedAt: observedAt.Add(time.Minute),
+	}); err != nil {
 		t.Fatalf("finish Run: %v", err)
 	}
 	checkActivity("")

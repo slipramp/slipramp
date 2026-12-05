@@ -28,16 +28,27 @@ func createGitTriggerDeliveries(
 	repositoryID pgtype.UUID,
 	revisionID pgtype.UUID,
 	result repository.RefreshResult,
+	delivery catalog.GitDelivery,
 ) error {
 	for _, target := range result.Revision.Catalog.Targets {
-		if !catalog.TargetAffected(target, result.ChangedPaths) {
+		if !target.Spec.HasGitDelivery(delivery) || !catalog.TargetAffected(target, result.ChangedPaths) {
 			continue
 		}
 
+		if delivery == catalog.DeliveryPerCommit {
+			err := queries.EnsureOrderedDeliveryTarget(ctx, storedb.EnsureOrderedDeliveryTargetParams{
+				ID: databaseUUID(uuid.New()), RepositoryID: repositoryID, Name: target.Metadata.Name,
+				CatalogRevisionID: revisionID, CommitSha: result.Revision.CommitSHA,
+				AttemptedAt: databaseTime(result.AttemptedAt),
+			})
+			if err != nil {
+				return fmt.Errorf("ensure Target for ordered Git delivery: %w", err)
+			}
+		}
 		for _, actionName := range slices.Sorted(maps.Keys(target.Spec.Actions)) {
 			action := target.Spec.Actions[actionName]
 			for _, trigger := range action.Triggers {
-				if trigger.Git == nil {
+				if !trigger.UsesGitDelivery(delivery) {
 					continue
 				}
 
@@ -65,7 +76,8 @@ func createGitTriggerDeliveries(
 						TargetName:        target.Metadata.Name,
 						ActionName:        actionName,
 						TriggerName:       trigger.Name,
-						ReviewRequired:    trigger.Review == catalog.TriggerReviewRequired,
+						PerCommit:         delivery == catalog.DeliveryPerCommit,
+						ReviewRequired:    trigger.Review == catalog.ReviewRequired,
 						Parameters:        parameters,
 						CreatedAt:         databaseTime(result.AttemptedAt),
 					},
@@ -136,6 +148,13 @@ func supersedeStaleGitRun(
 		return false, fmt.Errorf("lock Git-triggered Run target state: %w", err)
 	}
 	if targetState.ArchivedAt.Valid || targetState.DesiredCommitSha != record.CommitSHA {
+		delivery, err := queries.GetGitTriggerDelivery(ctx, databaseUUID(record.Source.Git.DeliveryID))
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return false, err
+		}
+		if delivery.PerCommit {
+			return false, nil
+		}
 		return markGitTriggerDeliverySuperseded(ctx, queries, record)
 	}
 
@@ -338,6 +357,7 @@ func gitTriggerDeliveryFromRow(row storedb.GitTriggerDelivery) (gittrigger.Deliv
 		ActionName:        row.ActionName,
 		TriggerName:       row.TriggerName,
 		ReviewRequired:    row.ReviewRequired,
+		PerCommit:         row.PerCommit,
 		Parameters:        parameters,
 		Lifecycle:         gitTriggerLifecycleFromRow(row),
 	}

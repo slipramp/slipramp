@@ -28,7 +28,7 @@ type Store interface {
 }
 
 type RefreshRunner interface {
-	RefreshRepository(ctx context.Context, repositoryID RepositoryID) (RefreshAttempt, error)
+	RefreshRepository(ctx context.Context, repositoryID RepositoryID, rebaselineAt *string) (RefreshAttempt, error)
 }
 
 type ConnectionTester interface {
@@ -137,12 +137,12 @@ func NewService(repositories Store, credentials RefreshCredentials, options ...S
 	return service
 }
 
-func (s *Service) RequestRefresh(ctx context.Context, repositoryID RepositoryID) (RefreshAttempt, error) {
+func (s *Service) RequestRefresh(ctx context.Context, repositoryID RepositoryID, rebaselineAt *string) (RefreshAttempt, error) {
 	if s.refresher == nil {
 		return RefreshAttempt{}, errors.New("repository refresher is unavailable")
 	}
 
-	return s.refresher.RefreshRepository(ctx, repositoryID)
+	return s.refresher.RefreshRepository(ctx, repositoryID, rebaselineAt)
 }
 
 func (s *Service) ListRefreshAttempts(

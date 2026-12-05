@@ -396,6 +396,7 @@ func catalogTargetResponse(
 			Runtime:           optionalString(target.Spec.Runtime),
 			Placement:         optionalString(target.Spec.Placement),
 			MaximumActiveRuns: target.Spec.MaximumActiveRuns,
+			Queue:             (*api.TargetSpecQueue)(optionalString(target.Spec.Queue)),
 			Credentials:       optionalStringMap(target.Spec.Credentials),
 			Timeout:           optionalString(target.Spec.Timeout),
 			Resources:         catalogResourceRequirementsResponse(target.Spec.Resources),
@@ -509,7 +510,8 @@ func catalogActionsResponse(actions map[string]catalog.Action) (map[string]api.A
 			Description:      optionalString(action.Description),
 			DocumentationURL: optionalString(action.DocumentationURL),
 			Intent:           api.ActionIntent(action.Intent),
-			Command:          append([]string(nil), action.Command...),
+			Command:          optionalSlice(action.Command),
+			Phases:           catalogPhasesResponse(action.Phases),
 			Runtime:          optionalString(action.Runtime),
 			Placement:        optionalString(action.Placement),
 			Credentials:      optionalStringMap(action.Credentials),
@@ -524,6 +526,22 @@ func catalogActionsResponse(actions map[string]catalog.Action) (map[string]api.A
 	}
 
 	return result, nil
+}
+
+func catalogPhasesResponse(phases *catalog.ActionPhases) *api.ActionPhases {
+	if phases == nil {
+		return nil
+	}
+	inputs := make(map[string]api.ApplyInput, len(phases.Apply.Inputs))
+	for name, input := range phases.Apply.Inputs {
+		inputs[name] = api.ApplyInput{FromPlan: input.FromPlan, MountPath: input.MountPath}
+	}
+	return &api.ActionPhases{
+		Plan: api.PlanPhase{Command: phases.Plan.Command, Artifacts: catalogArtifactsResponse(phases.Plan.Artifacts)},
+		Apply: api.ApplyPhase{
+			Command: phases.Apply.Command, Inputs: optionalMap(inputs), Review: optionalString(phases.Apply.Review),
+		},
+	}
 }
 
 func catalogTriggersResponse(triggers []catalog.Trigger) (*[]api.ActionTrigger, error) {
@@ -549,7 +567,7 @@ func catalogTriggersResponse(triggers []catalog.Trigger) (*[]api.ActionTrigger, 
 			review = &converted
 		}
 		if trigger.Git != nil {
-			git = &api.GitTrigger{}
+			git = &api.GitTrigger{Delivery: (*api.GitTriggerDelivery)(optionalString(string(trigger.Git.Delivery)))}
 		}
 		if trigger.Schedule != nil {
 			schedule = &api.ScheduleTrigger{Cron: trigger.Schedule.Cron}

@@ -20,6 +20,9 @@ SELECT md5(n::text)::uuid, phase, CASE WHEN phase = 'finished' THEN 'succeeded' 
 FROM samples
 JOIN targets ON targets.name = 'target-' || (1 + (n - 1) % 64);
 
+INSERT INTO run_executions (id, run_id, kind, phase, outcome, created_at, assigned_at, finished_at)
+SELECT id, id, 'command', phase, outcome, created_at, assigned_at, finished_at FROM runs;
+
 INSERT INTO run_gates (run_id, repository_id, gate_name, attachment_order)
 SELECT runs.id, runs.repository_id, 'network-idle', 0
 FROM generate_series(4113, 4624) AS n

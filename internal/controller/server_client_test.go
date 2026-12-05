@@ -394,7 +394,7 @@ func TestServerClientAppendsAuthenticatedRunLogChunk(t *testing.T) {
 		t.Fatalf("AppendLogChunk() error = %v", err)
 	}
 	if chunk.method != http.MethodPost ||
-		chunk.path != "/slipramp/controller/v1/runs/"+
+		chunk.path != "/slipramp/controller/v1/executions/"+
 			runID.String()+"/log-chunks" ||
 		chunk.offset != "12" ||
 		chunk.contentType != "application/octet-stream" ||
@@ -476,7 +476,7 @@ func TestServerClientFailsRunLog(t *testing.T) {
 		t.Fatalf("FailLog() error = %v", err)
 	}
 	if request.Method != http.MethodPost ||
-		request.URL.Path != "/slipramp/controller/v1/runs/"+runID.String()+"/log/failure" ||
+		request.URL.Path != "/slipramp/controller/v1/executions/"+runID.String()+"/log/failure" ||
 		request.Header.Get("Authorization") != "Bearer controller-token" {
 		t.Errorf("failure request = %s %s, headers %v", request.Method, request.URL.Path, request.Header)
 	}

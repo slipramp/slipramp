@@ -249,6 +249,15 @@ func TestCreateRunRejectsInvalidSourceMetadata(t *testing.T) {
 			want: "must not have an actor",
 		},
 		{
+			name: "manual per-commit delivery",
+			configure: func(request *CreateRequest) {
+				request.Source = Source{Type: SourceTypeManual}
+				request.CatalogRevisionID = nil
+				request.PerCommit = true
+			},
+			want: "per-commit delivery requires a Git source",
+		},
+		{
 			name: "manual revision pin",
 			configure: func(request *CreateRequest) {
 				request.Source = Source{Type: SourceTypeManual}

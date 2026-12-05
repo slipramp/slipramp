@@ -18,7 +18,7 @@ func runReviewItem(record ActiveRun) Item {
 		ID:          string(KindRunReview) + ":" + record.ID.String(),
 		Kind:        KindRunReview,
 		Title:       truncateText(title, maximumTitleLength),
-		Description: "A Git-triggered Run is waiting for an operator decision before it can be assigned.",
+		Description: "A Run is waiting for an operator decision before its next Job can start.",
 		OccurredAt:  record.CreatedAt.UTC(),
 		ActionLabel: "Review",
 		Destination: Destination{Type: DestinationRun, ID: record.ID.String()},

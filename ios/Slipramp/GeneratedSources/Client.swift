@@ -1835,7 +1835,7 @@ internal struct Client: APIProtocol {
     }
     /// Decide a Run review
     ///
-    /// Approves or rejects a queued Git-triggered Run awaiting review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
+    /// Approves or rejects a queued Run awaiting trigger or apply review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
     ///
     /// - Remark: HTTP `POST /api/v1/runs/{runId}/review`.
     /// - Remark: Generated from `#/paths//api/v1/runs/{runId}/review/post(decideRunReview)`.

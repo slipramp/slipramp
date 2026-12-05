@@ -448,10 +448,16 @@ func TestRepositoryRefreshAttemptHandlers(t *testing.T) {
 	}
 	httpHandler := newAdminTestHandler(&recordingClusterService{}, nil, repositories, nil, nil, nil, nil)
 
+	path := "/api/v1/repositories/" + repositoryID.String() + "/refresh-attempts"
+	invalid := httptest.NewRecorder()
+	httpHandler.ServeHTTP(invalid, httptest.NewRequestWithContext(t.Context(), http.MethodPost, path+"?rebaselineAt=main", nil))
+	if invalid.Code != http.StatusBadRequest || repositories.refreshID != uuid.Nil {
+		t.Fatalf("malformed rebaseline confirmation returned %d, dispatched to %s", invalid.Code, repositories.refreshID)
+	}
 	refreshRequest := httptest.NewRequestWithContext(
 		t.Context(),
 		http.MethodPost,
-		"/api/v1/repositories/"+repositoryID.String()+"/refresh-attempts",
+		path+"?rebaselineAt="+commitSHA,
 		nil,
 	)
 	refreshResponse := httptest.NewRecorder()
@@ -461,6 +467,9 @@ func TestRepositoryRefreshAttemptHandlers(t *testing.T) {
 	}
 	if repositories.refreshID != repositoryID {
 		t.Errorf("requested repository ID = %s, want %s", repositories.refreshID, repositoryID)
+	}
+	if repositories.rebaselineAt == nil || *repositories.rebaselineAt != commitSHA {
+		t.Fatalf("requested baseline = %v, want %s", repositories.rebaselineAt, commitSHA)
 	}
 	var refreshed api.RepositoryRefreshAttempt
 	if err := json.NewDecoder(refreshResponse.Body).Decode(&refreshed); err != nil {
@@ -510,6 +519,7 @@ type recordingRepositoryService struct {
 	attempt          repository.RefreshAttempt
 	attempts         repository.RefreshAttemptPage
 	refreshID        uuid.UUID
+	rebaselineAt     *string
 	refreshErr       error
 }
 
@@ -539,7 +549,9 @@ func (r *recordingRepositoryService) ListRepositories(context.Context) ([]reposi
 func (r *recordingRepositoryService) RequestRefresh(
 	_ context.Context,
 	repositoryID repository.RepositoryID,
+	rebaselineAt *string,
 ) (repository.RefreshAttempt, error) {
+	r.rebaselineAt = rebaselineAt
 	r.refreshID = repositoryID
 
 	return r.attempt, r.refreshErr

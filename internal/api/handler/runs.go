@@ -436,6 +436,7 @@ func runResponse(
 
 	return api.Run{
 		ID:                     record.ID,
+		ExecutionKind:          api.RunExecutionKind(record.ExecutionKind),
 		Phase:                  api.RunPhase(record.Phase),
 		Outcome:                apiRunOutcome(record.Outcome),
 		TargetID:               record.TargetID,
@@ -599,6 +600,7 @@ func (h *Handler) runResponses(ctx context.Context, records []run.Run) ([]api.Ru
 			state := api.RunSchedulingState(detail.State)
 			body.SchedulingState = &state
 			body.BlockingRunID = detail.BlockingRunID
+			body.BlockingDeliveryID = detail.BlockingDeliveryID
 			body.QueueAgeSeconds = new(int64(detail.QueueAge / time.Second))
 			body.EligiblePosition = detail.EligiblePosition
 			body.SchedulingSnapshotAt = &detail.SnapshotAt
@@ -636,7 +638,7 @@ func runArtifactConsumers(snapshot run.Snapshot) map[string][]api.RunArtifactCon
 			if input.Artifact.FromAction != snapshot.Action.Name {
 				continue
 			}
-			if _, declared := snapshot.Action.Artifacts[inputName]; !declared {
+			if _, declared := snapshot.Action.OutputArtifacts()[inputName]; !declared {
 				continue
 			}
 
@@ -671,7 +673,7 @@ func runInputResponse(
 		description := ""
 		declaration := snapshot.Action.Inputs[name]
 		if producer, found := snapshot.Target.Spec.Actions[declaration.Artifact.FromAction]; found {
-			description = producer.Artifacts[name].Description
+			description = producer.OutputArtifacts()[name].Description
 		}
 		result[name] = api.RunArtifactInput{
 			ArtifactID:        value.ArtifactID,

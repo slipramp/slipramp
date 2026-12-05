@@ -1,12 +1,13 @@
--- name: GetArtifactRunClusterName :one
-SELECT cluster_name
-FROM runs
-WHERE id = sqlc.arg(run_id);
+-- name: GetArtifactExecution :one
+SELECT r.id AS run_id, e.kind, r.cluster_name
+FROM runs r JOIN run_executions e ON e.run_id = r.id
+WHERE e.id = sqlc.arg(execution_id);
 
 -- name: CreateArtifact :one
 INSERT INTO artifacts (
     id,
     run_id,
+    execution_kind,
     name,
     kind,
     state,
@@ -21,6 +22,7 @@ INSERT INTO artifacts (
 ) VALUES (
     sqlc.arg(id),
     sqlc.arg(run_id),
+    sqlc.arg(execution_kind),
     sqlc.arg(name),
     sqlc.arg(kind),
     sqlc.arg(state),
@@ -73,15 +75,21 @@ FROM runs
 WHERE id = sqlc.arg(run_id);
 
 -- name: GetRunArtifactContext :one
-SELECT cluster_name, snapshot
+SELECT current_execution_kind, cluster_name, (snapshot -> 'action')::jsonb AS action
 FROM runs
 WHERE id = sqlc.arg(run_id);
 
--- name: GetRunInputArtifact :one
+-- name: GetExecutionArtifactContext :one
+SELECT r.id AS run_id, e.kind, r.cluster_name, (r.snapshot -> 'action')::jsonb AS action
+FROM runs r
+JOIN run_executions e ON e.run_id = r.id WHERE e.id = sqlc.arg(execution_id);
+
+-- name: GetExecutionInputArtifact :one
 SELECT artifacts.*
 FROM run_artifact_inputs
 JOIN artifacts ON artifacts.id = run_artifact_inputs.artifact_id
-WHERE run_artifact_inputs.run_id = sqlc.arg(run_id)
+JOIN run_executions e ON e.run_id = run_artifact_inputs.run_id AND e.kind = run_artifact_inputs.execution_kind
+WHERE e.id = sqlc.arg(execution_id) AND artifacts.sha256 = run_artifact_inputs.sha256
   AND run_artifact_inputs.input_name = sqlc.arg(input_name);
 
 -- name: CreateArtifactLogChunk :one

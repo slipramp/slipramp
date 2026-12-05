@@ -13,9 +13,9 @@ import type {
   AcknowledgeInboxProblemsData,
   AcknowledgeInboxProblemsErrors,
   AcknowledgeInboxProblemsResponses,
-  AppendRunLogChunkData,
-  AppendRunLogChunkErrors,
-  AppendRunLogChunkResponses,
+  AppendExecutionLogChunkData,
+  AppendExecutionLogChunkErrors,
+  AppendExecutionLogChunkResponses,
   BeginNativeOidcLoginData,
   BeginNativeOidcLoginErrors,
   BeginOidcLoginData,
@@ -58,9 +58,9 @@ import type {
   DownloadArtifactData,
   DownloadArtifactErrors,
   DownloadArtifactResponses,
-  DownloadRunInputData,
-  DownloadRunInputErrors,
-  DownloadRunInputResponses,
+  DownloadExecutionInputData,
+  DownloadExecutionInputErrors,
+  DownloadExecutionInputResponses,
   EnrollControllerData,
   EnrollControllerErrors,
   EnrollControllerResponses,
@@ -70,9 +70,9 @@ import type {
   ExplainTargetActionData,
   ExplainTargetActionErrors,
   ExplainTargetActionResponses,
-  FailRunLogData,
-  FailRunLogErrors,
-  FailRunLogResponses,
+  FailExecutionLogData,
+  FailExecutionLogErrors,
+  FailExecutionLogResponses,
   GetApiKeyData,
   GetApiKeyErrors,
   GetApiKeyResponses,
@@ -94,6 +94,9 @@ import type {
   GetCurrentPrincipalData,
   GetCurrentPrincipalErrors,
   GetCurrentPrincipalResponses,
+  GetExecutionLogCursorData,
+  GetExecutionLogCursorErrors,
+  GetExecutionLogCursorResponses,
   GetGlobalGateScopeData,
   GetGlobalGateScopeErrors,
   GetGlobalGateScopeResponses,
@@ -126,9 +129,6 @@ import type {
   GetRepositoryCatalogResponses,
   GetRunData,
   GetRunErrors,
-  GetRunLogCursorData,
-  GetRunLogCursorErrors,
-  GetRunLogCursorResponses,
   GetRunResponses,
   GetStageGateScopeData,
   GetStageGateScopeErrors,
@@ -241,6 +241,9 @@ import type {
   ReplaceKargoStageSnapshotData,
   ReplaceKargoStageSnapshotErrors,
   ReplaceKargoStageSnapshotResponses,
+  ReportExecutionObservationData,
+  ReportExecutionObservationErrors,
+  ReportExecutionObservationResponses,
   ReportKargoPromotionDispatchData,
   ReportKargoPromotionDispatchErrors,
   ReportKargoPromotionDispatchResponses,
@@ -250,9 +253,6 @@ import type {
   ReportPlacementPreflightData,
   ReportPlacementPreflightErrors,
   ReportPlacementPreflightResponses,
-  ReportRunObservationData,
-  ReportRunObservationErrors,
-  ReportRunObservationResponses,
   RerunRunData,
   RerunRunErrors,
   RerunRunResponses,
@@ -271,9 +271,9 @@ import type {
   RotateApiKeyData,
   RotateApiKeyErrors,
   RotateApiKeyResponses,
-  SealRunLogData,
-  SealRunLogErrors,
-  SealRunLogResponses,
+  SealExecutionLogData,
+  SealExecutionLogErrors,
+  SealExecutionLogResponses,
   SearchResourcesData,
   SearchResourcesErrors,
   SearchResourcesResponses,
@@ -317,9 +317,9 @@ import type {
   UpdateRepositoryData,
   UpdateRepositoryErrors,
   UpdateRepositoryResponses,
-  UploadRunArtifactData,
-  UploadRunArtifactErrors,
-  UploadRunArtifactResponses,
+  UploadExecutionArtifactData,
+  UploadExecutionArtifactErrors,
+  UploadExecutionArtifactResponses,
 } from "./types.gen";
 
 export type Options<
@@ -1628,14 +1628,18 @@ export const reportKargoPromotionReconciliation = <ThrowOnError extends boolean 
 /**
  * Report a Run observation
  *
- * Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the Run's execution cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
+ * Records the phase, terminal outcome, and diagnostic details observed by the authenticated controller managing the execution's Cluster. Repeating the current observation refreshes its freshness timestamp. An accepted observation also refreshes the cluster's connection status.
  */
-export const reportRunObservation = <ThrowOnError extends boolean = false>(
-  options: Options<ReportRunObservationData, ThrowOnError>,
-): RequestResult<ReportRunObservationResponses, ReportRunObservationErrors, ThrowOnError> =>
+export const reportExecutionObservation = <ThrowOnError extends boolean = false>(
+  options: Options<ReportExecutionObservationData, ThrowOnError>,
+): RequestResult<
+  ReportExecutionObservationResponses,
+  ReportExecutionObservationErrors,
+  ThrowOnError
+> =>
   (options.client ?? client).post<
-    ReportRunObservationResponses,
-    ReportRunObservationErrors,
+    ReportExecutionObservationResponses,
+    ReportExecutionObservationErrors,
     ThrowOnError
   >({
     security: [
@@ -1645,7 +1649,7 @@ export const reportRunObservation = <ThrowOnError extends boolean = false>(
         type: "http",
       },
     ],
-    url: "/controller/v1/runs/{runId}/observations",
+    url: "/controller/v1/executions/{executionId}/observations",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -1684,14 +1688,14 @@ export const reportPlacementPreflight = <ThrowOnError extends boolean = false>(
 /**
  * Append a Run log chunk
  *
- * Durably stores a log chunk for a Run managed by the authenticated controller. Repeating the same bytes at the same offset is idempotent.
+ * Durably stores a log chunk for an execution managed by the authenticated controller. Repeating the same bytes at the same offset is idempotent.
  */
-export const appendRunLogChunk = <ThrowOnError extends boolean = false>(
-  options: Options<AppendRunLogChunkData, ThrowOnError>,
-): RequestResult<AppendRunLogChunkResponses, AppendRunLogChunkErrors, ThrowOnError> =>
+export const appendExecutionLogChunk = <ThrowOnError extends boolean = false>(
+  options: Options<AppendExecutionLogChunkData, ThrowOnError>,
+): RequestResult<AppendExecutionLogChunkResponses, AppendExecutionLogChunkErrors, ThrowOnError> =>
   (options.client ?? client).post<
-    AppendRunLogChunkResponses,
-    AppendRunLogChunkErrors,
+    AppendExecutionLogChunkResponses,
+    AppendExecutionLogChunkErrors,
     ThrowOnError
   >({
     bodySerializer: null,
@@ -1702,7 +1706,7 @@ export const appendRunLogChunk = <ThrowOnError extends boolean = false>(
         type: "http",
       },
     ],
-    url: "/controller/v1/runs/{runId}/log-chunks",
+    url: "/controller/v1/executions/{executionId}/log-chunks",
     ...options,
     headers: {
       "Content-Type": "application/octet-stream",
@@ -1711,12 +1715,16 @@ export const appendRunLogChunk = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Get the durable Run log cursor
+ * Get the durable execution log cursor
  */
-export const getRunLogCursor = <ThrowOnError extends boolean = false>(
-  options: Options<GetRunLogCursorData, ThrowOnError>,
-): RequestResult<GetRunLogCursorResponses, GetRunLogCursorErrors, ThrowOnError> =>
-  (options.client ?? client).get<GetRunLogCursorResponses, GetRunLogCursorErrors, ThrowOnError>({
+export const getExecutionLogCursor = <ThrowOnError extends boolean = false>(
+  options: Options<GetExecutionLogCursorData, ThrowOnError>,
+): RequestResult<GetExecutionLogCursorResponses, GetExecutionLogCursorErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetExecutionLogCursorResponses,
+    GetExecutionLogCursorErrors,
+    ThrowOnError
+  >({
     security: [
       {
         key: "ControllerBearer",
@@ -1724,17 +1732,17 @@ export const getRunLogCursor = <ThrowOnError extends boolean = false>(
         type: "http",
       },
     ],
-    url: "/controller/v1/runs/{runId}/log",
+    url: "/controller/v1/executions/{executionId}/log",
     ...options,
   });
 
 /**
- * Seal the durable Run log
+ * Seal the durable execution log
  */
-export const sealRunLog = <ThrowOnError extends boolean = false>(
-  options: Options<SealRunLogData, ThrowOnError>,
-): RequestResult<SealRunLogResponses, SealRunLogErrors, ThrowOnError> =>
-  (options.client ?? client).post<SealRunLogResponses, SealRunLogErrors, ThrowOnError>({
+export const sealExecutionLog = <ThrowOnError extends boolean = false>(
+  options: Options<SealExecutionLogData, ThrowOnError>,
+): RequestResult<SealExecutionLogResponses, SealExecutionLogErrors, ThrowOnError> =>
+  (options.client ?? client).post<SealExecutionLogResponses, SealExecutionLogErrors, ThrowOnError>({
     security: [
       {
         key: "ControllerBearer",
@@ -1742,7 +1750,7 @@ export const sealRunLog = <ThrowOnError extends boolean = false>(
         type: "http",
       },
     ],
-    url: "/controller/v1/runs/{runId}/log",
+    url: "/controller/v1/executions/{executionId}/log",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -1751,14 +1759,14 @@ export const sealRunLog = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Mark the durable Run log as failed
+ * Mark the durable execution log as failed
  *
- * Closes an incomplete log for a Run managed by the authenticated controller when its Kubernetes source has disappeared. Durable chunks remain available for partial viewing. Repeating the failure is idempotent.
+ * Closes an incomplete log for an execution managed by the authenticated controller when its Kubernetes source has disappeared. Durable chunks remain available for partial viewing. Repeating the failure is idempotent.
  */
-export const failRunLog = <ThrowOnError extends boolean = false>(
-  options: Options<FailRunLogData, ThrowOnError>,
-): RequestResult<FailRunLogResponses, FailRunLogErrors, ThrowOnError> =>
-  (options.client ?? client).post<FailRunLogResponses, FailRunLogErrors, ThrowOnError>({
+export const failExecutionLog = <ThrowOnError extends boolean = false>(
+  options: Options<FailExecutionLogData, ThrowOnError>,
+): RequestResult<FailExecutionLogResponses, FailExecutionLogErrors, ThrowOnError> =>
+  (options.client ?? client).post<FailExecutionLogResponses, FailExecutionLogErrors, ThrowOnError>({
     security: [
       {
         key: "ControllerBearer",
@@ -1766,50 +1774,56 @@ export const failRunLog = <ThrowOnError extends boolean = false>(
         type: "http",
       },
     ],
-    url: "/controller/v1/runs/{runId}/log/failure",
+    url: "/controller/v1/executions/{executionId}/log/failure",
     ...options,
   });
 
 /**
  * Upload one declared artifact from the Run harness
  */
-export const uploadRunArtifact = <ThrowOnError extends boolean = false>(
-  options: Options<UploadRunArtifactData, ThrowOnError>,
-): RequestResult<UploadRunArtifactResponses, UploadRunArtifactErrors, ThrowOnError> =>
-  (options.client ?? client).put<UploadRunArtifactResponses, UploadRunArtifactErrors, ThrowOnError>(
-    {
-      bodySerializer: null,
-      security: [
-        {
-          key: "RunArtifactBearer",
-          scheme: "bearer",
-          type: "http",
-        },
-      ],
-      url: "/execution/v1/runs/{runId}/artifacts/{artifactName}",
-      ...options,
-      headers: {
-        "Content-Type": "application/octet-stream",
-        ...options.headers,
-      },
-    },
-  );
-
-/**
- * Download one explicitly bound input for the Run harness
- */
-export const downloadRunInput = <ThrowOnError extends boolean = false>(
-  options: Options<DownloadRunInputData, ThrowOnError>,
-): RequestResult<DownloadRunInputResponses, DownloadRunInputErrors, ThrowOnError> =>
-  (options.client ?? client).get<DownloadRunInputResponses, DownloadRunInputErrors, ThrowOnError>({
+export const uploadExecutionArtifact = <ThrowOnError extends boolean = false>(
+  options: Options<UploadExecutionArtifactData, ThrowOnError>,
+): RequestResult<UploadExecutionArtifactResponses, UploadExecutionArtifactErrors, ThrowOnError> =>
+  (options.client ?? client).put<
+    UploadExecutionArtifactResponses,
+    UploadExecutionArtifactErrors,
+    ThrowOnError
+  >({
+    bodySerializer: null,
     security: [
       {
-        key: "RunArtifactBearer",
+        key: "ExecutionArtifactBearer",
         scheme: "bearer",
         type: "http",
       },
     ],
-    url: "/execution/v1/runs/{runId}/inputs/{inputName}",
+    url: "/execution/v1/executions/{executionId}/artifacts/{artifactName}",
+    ...options,
+    headers: {
+      "Content-Type": "application/octet-stream",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Download one explicitly bound input for the Run harness
+ */
+export const downloadExecutionInput = <ThrowOnError extends boolean = false>(
+  options: Options<DownloadExecutionInputData, ThrowOnError>,
+): RequestResult<DownloadExecutionInputResponses, DownloadExecutionInputErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    DownloadExecutionInputResponses,
+    DownloadExecutionInputErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "ExecutionArtifactBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/execution/v1/executions/{executionId}/inputs/{inputName}",
     ...options,
   });
 
@@ -2001,7 +2015,7 @@ export const rerunRun = <ThrowOnError extends boolean = false>(
 /**
  * Decide a Run review
  *
- * Approves or rejects a queued Git-triggered Run awaiting review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
+ * Approves or rejects a queued Run awaiting trigger or apply review. Approval makes the existing Run eligible for ordinary FIFO assignment. Rejection finishes it as canceled. An optional comment is recorded immutably with the decision.
  */
 export const decideRunReview = <ThrowOnError extends boolean = false>(
   options: Options<DecideRunReviewData, ThrowOnError>,

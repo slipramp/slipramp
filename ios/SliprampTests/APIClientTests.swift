@@ -24,7 +24,7 @@ final class APIClientTests: XCTestCase {
                 """
                 {
                   "serverVersion": "test-version",
-                  "productApiContract": 6,
+                  "productApiContract": 7,
                   "authenticationMethods": ["api-key"],
                   "kargoEnabled": false
                 }
@@ -39,14 +39,14 @@ final class APIClientTests: XCTestCase {
 
         let incompatible = ServerCompatibility(
             serverVersion: "older-version",
-            productApiContract: 5,
+            productApiContract: 6,
             authenticationMethods: ["api-key"],
             kargoEnabled: false
         )
         XCTAssertThrowsError(try ClientCompatibilityPolicy.validate(incompatible)) { error in
             XCTAssertEqual(
                 error as? SliprampAPIError,
-                .incompatibleProductAPIContract(server: 5)
+                .incompatibleProductAPIContract(server: 6)
             )
         }
     }
@@ -958,6 +958,7 @@ final class APIClientTests: XCTestCase {
             """
             {
               "id": "\(id)",
+              "executionKind": "command",
               "phase": "\(phase)"\(outcomeField)\(rerunFields),
               "cancellation": {"state": "not-requested"},
               "targetId": "929e7e9d-102a-43d0-9ca6-fc4d53dfbb14",

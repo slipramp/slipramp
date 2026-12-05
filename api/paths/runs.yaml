@@ -572,7 +572,7 @@ decideRunReview:
     operationId: decideRunReview
     summary: Decide a Run review
     description: >-
-      Approves or rejects a queued Git-triggered Run awaiting review. Approval
+      Approves or rejects a queued Run awaiting trigger or apply review. Approval
       makes the existing Run eligible for ordinary FIFO assignment. Rejection
       finishes it as canceled. An optional comment is recorded immutably with
       the decision.

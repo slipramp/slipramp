@@ -7,6 +7,7 @@ INSERT INTO git_trigger_deliveries (
     target_name,
     action_name,
     trigger_name,
+    per_commit,
     review_required,
     parameters,
     created_at,
@@ -19,6 +20,7 @@ INSERT INTO git_trigger_deliveries (
     sqlc.arg(target_name),
     sqlc.arg(action_name),
     sqlc.arg(trigger_name),
+    sqlc.arg(per_commit),
     sqlc.arg(review_required),
     sqlc.arg(parameters),
     sqlc.arg(created_at),
@@ -26,7 +28,9 @@ INSERT INTO git_trigger_deliveries (
 FROM targets
 WHERE targets.repository_id = sqlc.arg(repository_id)
   AND targets.name = sqlc.arg(target_name)
-  AND targets.archived_at IS NULL;
+  AND (sqlc.arg(per_commit) OR targets.archived_at IS NULL)
+ON CONFLICT (repository_id, catalog_revision_id, target_id, action_name, trigger_name) WHERE per_commit
+DO NOTHING;
 
 -- name: GetEligibleGitTriggerDelivery :one
 SELECT *
@@ -36,7 +40,7 @@ WHERE run_id IS NULL
   AND superseded_at IS NULL
   AND failed_at IS NULL
   AND next_attempt_at <= sqlc.arg(attempted_at)
-ORDER BY created_at, id
+ORDER BY created_at, queue_order, id
 LIMIT 1;
 
 -- name: GetGitTriggerDelivery :one
@@ -102,6 +106,7 @@ WHERE id = sqlc.arg(id)
 UPDATE git_trigger_deliveries AS delivery
 SET superseded_at = sqlc.arg(superseded_at)
 WHERE delivery.target_id = ANY(sqlc.arg(target_ids)::uuid[])
+  AND NOT delivery.per_commit
   AND delivery.run_id IS NULL
   AND delivery.superseded_at IS NULL
   AND delivery.failed_at IS NULL;
@@ -113,14 +118,23 @@ WHERE id = sqlc.arg(target_id)
 FOR UPDATE;
 
 -- name: FinishSupersededQueuedGitRuns :exec
-UPDATE runs
-SET phase = 'finished',
-    outcome = 'canceled',
-    finished_at = sqlc.arg(finished_at),
-    outcome_reason = 'SupersededByGitChange'
-FROM targets
-WHERE runs.target_id = targets.id
-  AND targets.id = ANY(sqlc.arg(target_ids)::uuid[])
-  AND runs.phase = 'queued'
-  AND runs.source->>'type' = 'git'
-  AND (targets.archived_at IS NOT NULL OR runs.commit_sha <> targets.desired_commit_sha);
+WITH superseded AS (
+    UPDATE runs
+    SET phase = 'finished',
+        outcome = 'canceled',
+        finished_at = sqlc.arg(finished_at),
+        outcome_reason = 'SupersededByGitChange'
+    FROM targets
+    WHERE runs.target_id = targets.id
+      AND targets.id = ANY(sqlc.arg(target_ids)::uuid[])
+      AND runs.phase = 'queued'
+      AND runs.source->>'type' = 'git'
+      AND NOT EXISTS (SELECT FROM git_trigger_deliveries d WHERE d.run_id = runs.id AND d.per_commit)
+      AND (targets.archived_at IS NOT NULL OR runs.commit_sha <> targets.desired_commit_sha)
+    RETURNING runs.id, runs.current_execution_kind, runs.outcome, runs.outcome_reason, runs.finished_at
+)
+UPDATE run_executions e
+SET phase = 'finished', outcome = superseded.outcome, outcome_reason = superseded.outcome_reason,
+    finished_at = superseded.finished_at
+FROM superseded
+WHERE e.run_id = superseded.id AND e.kind = superseded.current_execution_kind;

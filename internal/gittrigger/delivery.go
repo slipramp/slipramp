@@ -166,6 +166,7 @@ type Delivery struct {
 	TargetName        string
 	ActionName        string
 	TriggerName       string
+	PerCommit         bool
 	ReviewRequired    bool
 	Parameters        map[string]any
 	Lifecycle         Lifecycle

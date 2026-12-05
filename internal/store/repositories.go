@@ -113,6 +113,7 @@ func (d *Database) ListRepositories(ctx context.Context) ([]repository.Repositor
 				row.CommitHistoryFailureReason,
 			),
 			ActiveCatalogCommitSHA: row.ActiveCatalogCommitSha,
+			PerCommitGit:           row.PerCommitGit,
 		})
 	}
 
@@ -156,6 +157,7 @@ func (d *Database) GetRepository(ctx context.Context, repositoryID uuid.UUID) (r
 			row.CommitHistoryFailureReason,
 		),
 		ActiveCatalogCommitSHA: row.ActiveCatalogCommitSha,
+		PerCommitGit:           row.PerCommitGit,
 	}, nil
 }
 

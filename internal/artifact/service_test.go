@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/slipramp/slipramp/internal/catalog"
 	"github.com/slipramp/slipramp/internal/objectstore"
 	"github.com/slipramp/slipramp/internal/runreport"
 	"github.com/slipramp/slipramp/internal/runreport/infrastructure"
@@ -29,12 +30,17 @@ type serviceMetadataStore struct {
 	reportErr  error
 }
 
-func (s *serviceMetadataStore) GetRunClusterName(_ context.Context, _ uuid.UUID) (string, error) {
+func (s *serviceMetadataStore) GetArtifactExecution(_ context.Context, id uuid.UUID) (Execution, error) {
 	if s.runCluster == "" {
-		return "", ErrNotFound
+		return Execution{}, ErrNotFound
 	}
+	return Execution{RunID: id, Kind: "command", ClusterName: s.runCluster}, nil
+}
 
-	return s.runCluster, nil
+func (s *serviceMetadataStore) GetExecutionArtifactContext(ctx context.Context, id uuid.UUID) (RunContext, error) {
+	result, err := s.GetRunArtifactContext(ctx, id)
+	result.RunID = id
+	return result, err
 }
 
 func (s *serviceMetadataStore) CreateArtifact(_ context.Context, record Artifact) (Artifact, error) {
@@ -134,7 +140,7 @@ func (s *serviceMetadataStore) GetRunArtifactContext(context.Context, uuid.UUID)
 	return s.context, nil
 }
 
-func (s *serviceMetadataStore) GetRunInputArtifact(context.Context, uuid.UUID, string) (Artifact, error) {
+func (s *serviceMetadataStore) GetExecutionInputArtifact(context.Context, uuid.UUID, string) (Artifact, error) {
 	return Artifact{}, ErrNotFound
 }
 
@@ -232,9 +238,9 @@ func TestServiceListsArtifactDescriptionsFromFrozenDeclarations(t *testing.T) {
 
 	metadata := &serviceMetadataStore{
 		runCluster: "colo",
-		context: RunContext{Artifacts: map[string]Declaration{
+		context: RunContext{Action: catalog.EffectiveAction{Artifacts: map[string]catalog.Artifact{
 			"plan": {Description: "Binary execution plan."},
-		}},
+		}}},
 		record: &Artifact{Name: "plan", Kind: KindOutput},
 	}
 	service := newTestService(metadata, &serviceContentStore{})
@@ -343,7 +349,7 @@ func TestServiceAppendsLogChunkDurably(t *testing.T) {
 	runID := uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1501")
 
 	err := service.AppendLogChunk(context.Background(), AppendLogChunkRequest{
-		RunID:       runID,
+		ExecutionID: runID,
 		ClusterName: "colo",
 		OffsetBytes: 0,
 		Contents:    []byte("hello logs\n"),
@@ -381,7 +387,7 @@ func TestServiceTreatsRepeatedLogChunkAsIdempotent(t *testing.T) {
 	contents := &serviceContentStore{}
 	service := newTestService(metadata, contents)
 	request := AppendLogChunkRequest{
-		RunID:       uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1501"),
+		ExecutionID: uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1501"),
 		ClusterName: "colo",
 		OffsetBytes: 12,
 		Contents:    []byte("hello logs\n"),
@@ -417,7 +423,7 @@ func TestServiceRejectsLogChunkFromWrongCluster(t *testing.T) {
 	service := newTestService(metadata, contents)
 
 	err := service.AppendLogChunk(context.Background(), AppendLogChunkRequest{
-		RunID:       uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1501"),
+		ExecutionID: uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1501"),
 		ClusterName: "colo",
 		Contents:    []byte("hello logs\n"),
 	})
@@ -434,7 +440,7 @@ func TestServiceRejectsOversizedLogChunk(t *testing.T) {
 
 	service := newTestService(&serviceMetadataStore{chunks: map[int64]LogChunk{}}, &serviceContentStore{})
 	err := service.AppendLogChunk(context.Background(), AppendLogChunkRequest{
-		RunID:       uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1501"),
+		ExecutionID: uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1501"),
 		ClusterName: "colo",
 		Contents:    make([]byte, MaxLogChunkSizeBytes+1),
 	})
@@ -455,8 +461,8 @@ func TestServiceSealsAndReconnectsToDurableLog(t *testing.T) {
 	runID := uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1501")
 
 	for _, request := range []AppendLogChunkRequest{
-		{RunID: runID, ClusterName: "colo", Contents: []byte("hello ")},
-		{RunID: runID, ClusterName: "colo", OffsetBytes: 6, Contents: []byte("logs\n")},
+		{ExecutionID: runID, ClusterName: "colo", Contents: []byte("hello ")},
+		{ExecutionID: runID, ClusterName: "colo", OffsetBytes: 6, Contents: []byte("logs\n")},
 	} {
 		if err := service.AppendLogChunk(context.Background(), request); err != nil {
 			t.Fatalf("AppendLogChunk() error = %v", err)
@@ -464,7 +470,7 @@ func TestServiceSealsAndReconnectsToDurableLog(t *testing.T) {
 	}
 
 	if err := service.SealLog(context.Background(), SealLogRequest{
-		RunID:       runID,
+		ExecutionID: runID,
 		ClusterName: "colo",
 		SizeBytes:   11,
 		SHA256:      "ec07a7212eb62510e184d9312aadc99e0d8cfaac439de3ea65f8e19eb7a74661",
@@ -472,7 +478,7 @@ func TestServiceSealsAndReconnectsToDurableLog(t *testing.T) {
 		t.Fatalf("SealLog() error = %v", err)
 	}
 	if err := service.SealLog(context.Background(), SealLogRequest{
-		RunID:       runID,
+		ExecutionID: runID,
 		ClusterName: "colo",
 		SizeBytes:   11,
 		SHA256:      "ec07a7212eb62510e184d9312aadc99e0d8cfaac439de3ea65f8e19eb7a74661",
@@ -480,7 +486,7 @@ func TestServiceSealsAndReconnectsToDurableLog(t *testing.T) {
 		t.Fatalf("repeated SealLog() error = %v", err)
 	}
 	if err := service.FailLog(context.Background(), FailLogRequest{
-		RunID: runID, ClusterName: "colo",
+		ExecutionID: runID, ClusterName: "colo",
 	}); !errors.Is(err, ErrSealConflict) {
 		t.Fatalf("FailLog() after seal error = %v, want conflict", err)
 	}
@@ -543,7 +549,7 @@ func TestServiceBoundsCoalescedHistoricalLogChunks(t *testing.T) {
 	runID := uuid.New()
 	for offset := range int64(maximumLogStreamSourceReads + 2) {
 		if err := service.AppendLogChunk(context.Background(), AppendLogChunkRequest{
-			RunID: runID, ClusterName: "colo", OffsetBytes: offset, Contents: []byte("x"),
+			ExecutionID: runID, ClusterName: "colo", OffsetBytes: offset, Contents: []byte("x"),
 		}); err != nil {
 			t.Fatalf("AppendLogChunk(%d) error = %v", offset, err)
 		}
@@ -577,12 +583,12 @@ func TestServiceFailsIncompleteLogIdempotently(t *testing.T) {
 	runID := uuid.New()
 	prefix := []byte("durable prefix\n")
 	if err := service.AppendLogChunk(context.Background(), AppendLogChunkRequest{
-		RunID: runID, ClusterName: "colo", Contents: prefix,
+		ExecutionID: runID, ClusterName: "colo", Contents: prefix,
 	}); err != nil {
 		t.Fatalf("AppendLogChunk() error = %v", err)
 	}
 
-	request := FailLogRequest{RunID: runID, ClusterName: "colo"}
+	request := FailLogRequest{ExecutionID: runID, ClusterName: "colo"}
 	if err := service.FailLog(context.Background(), request); err != nil {
 		t.Fatalf("FailLog() error = %v", err)
 	}
@@ -597,7 +603,7 @@ func TestServiceFailsIncompleteLogIdempotently(t *testing.T) {
 		t.Errorf("failed cursor = %#v", cursor)
 	}
 	if err := service.AppendLogChunk(context.Background(), AppendLogChunkRequest{
-		RunID: runID, ClusterName: "colo", OffsetBytes: int64(len(prefix)), Contents: []byte("late"),
+		ExecutionID: runID, ClusterName: "colo", OffsetBytes: int64(len(prefix)), Contents: []byte("late"),
 	}); !errors.Is(err, ErrLogClosed) {
 		t.Errorf("AppendLogChunk() error = %v, want closed log", err)
 	}
@@ -631,7 +637,7 @@ func TestServiceLogStreamFollowsAppendAndCloseCancelsRead(t *testing.T) {
 		t.Fatalf("StreamLog() error = %v", err)
 	}
 	defer func() { _ = stream.Close() }()
-	request := AppendLogChunkRequest{RunID: runID, ClusterName: "colo", Contents: []byte("live")}
+	request := AppendLogChunkRequest{ExecutionID: runID, ClusterName: "colo", Contents: []byte("live")}
 	if err := service.AppendLogChunk(context.Background(), request); err != nil {
 		t.Fatalf("AppendLogChunk() error = %v", err)
 	}
@@ -691,9 +697,9 @@ func TestServiceUploadsDeclaredArtifactIdempotently(t *testing.T) {
 
 			metadata := &serviceMetadataStore{
 				runCluster: "colo",
-				context: RunContext{Artifacts: map[string]Declaration{
+				context: RunContext{Action: catalog.EffectiveAction{Artifacts: map[string]catalog.Artifact{
 					"plan": {MediaType: "application/octet-stream", Sensitive: true},
-				}},
+				}}},
 			}
 			firstUploadStarted := make(chan struct{})
 			resumeFirstUpload := make(chan struct{})
@@ -710,7 +716,7 @@ func TestServiceUploadsDeclaredArtifactIdempotently(t *testing.T) {
 			service := newTestService(metadata, contents)
 			digest := "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 			request := UploadRequest{
-				RunID: uuid.New(), Name: "plan", SizeBytes: 3, SHA256: digest,
+				ExecutionID: uuid.New(), Name: "plan", SizeBytes: 3, SHA256: digest,
 				Body: strings.NewReader(concurrentContents),
 			}
 			concurrentResult := make(chan error, 1)
@@ -768,13 +774,13 @@ func TestServiceRejectsUnsafeRunReportArtifactDeclarations(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		declaration Declaration
+		declaration catalog.Artifact
 		sizeBytes   int64
 		wantError   string
 	}{
 		{
 			name: "not sensitive",
-			declaration: Declaration{
+			declaration: catalog.Artifact{
 				MediaType: infrastructure.TerraformPlanMediaType,
 			},
 			sizeBytes: 2,
@@ -782,7 +788,7 @@ func TestServiceRejectsUnsafeRunReportArtifactDeclarations(t *testing.T) {
 		},
 		{
 			name: "too large",
-			declaration: Declaration{
+			declaration: catalog.Artifact{
 				MediaType: infrastructure.TerraformPlanMediaType,
 				Sensitive: true,
 			},
@@ -797,18 +803,18 @@ func TestServiceRejectsUnsafeRunReportArtifactDeclarations(t *testing.T) {
 
 			metadata := &serviceMetadataStore{
 				runCluster: "colo",
-				context: RunContext{Artifacts: map[string]Declaration{
+				context: RunContext{Action: catalog.EffectiveAction{Artifacts: map[string]catalog.Artifact{
 					"plan-report": test.declaration,
-				}},
+				}}},
 			}
 			contents := &serviceContentStore{}
 			service := newTestService(metadata, contents)
 			err := service.Upload(context.Background(), UploadRequest{
-				RunID:     uuid.New(),
-				Name:      "plan-report",
-				Body:      strings.NewReader("{}"),
-				SizeBytes: test.sizeBytes,
-				SHA256:    strings.Repeat("a", 64),
+				ExecutionID: uuid.New(),
+				Name:        "plan-report",
+				Body:        strings.NewReader("{}"),
+				SizeBytes:   test.sizeBytes,
+				SHA256:      strings.Repeat("a", 64),
 			})
 			if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), test.wantError) {
 				t.Fatalf("Upload() error = %v, want invalid containing %q", err, test.wantError)

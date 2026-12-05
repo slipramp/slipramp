@@ -48,7 +48,7 @@ enum MascotActivityResolver {
                 return MascotActivity(
                     animation: .waiting,
                     title: "Waiting for approval",
-                    description: "This Git-triggered Run needs an operator's approval before assignment."
+                    description: "This Run is waiting for an operator’s approval."
                 )
             }
             return MascotActivity(

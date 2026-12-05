@@ -71,10 +71,24 @@ filtering requires a source that carries a named automatic trigger, currently
 `git` or `schedule`. This allows `limit=1` to select the exact latest Run for one
 named trigger without maintaining a separate latest-result projection.
 
-The Run domain owns allowed observation transitions. Persistence locks the Run,
-validates the new observation, and writes the current phase plus its stable
-lifecycle timestamps in one transaction. Duplicate terminal reports are
-idempotent and cannot move a Run or Target checkpoint backward.
+Run creation inserts a queued `command` or `plan` execution. The Run references its
+current execution by kind. A command execution uses the Run UUID so a
+Controller can recover an existing Job by its deterministic name. The
+execution owns the Job UID, container image identities, observation timestamps,
+exit code, and diagnostic message.
+
+For plan/apply Runs, successful plan completion atomically
+binds each declared apply input to a sealed plan Artifact ID and digest and
+queues a distinct apply execution. Each Job has its own UUID, observations
+and log Artifact. The Run retains its Target slot through review and apply
+while the Cluster and Placement can serve other Targets between Jobs.
+[Phased catalog example](./catalog.md#action-resolution-and-parameters)
+
+Assignment, observations, and terminal decisions update the execution and the
+public Run lifecycle in one PostgreSQL transaction. The Run domain validates
+Controller transitions under locks on both records. A queued cancellation,
+review rejection, or Git supersession finishes the execution before assignment.
+Duplicate terminal reports preserve the first completion time and result.
 
 ## Operator cancellation
 
@@ -161,17 +175,24 @@ static parameters with the ordinary Run rules.
 
 After initial indexing, an accepted changed head atomically activates the
 catalog, updates Targets, and creates durable deliveries for matching triggers.
-Delivery is per accepted head rather than per commit in a multi-commit fetch.
+By default Git triggers deliver once per matching accepted head. On a Target
+with `queue: strict-fifo`, a trigger can set `git.delivery: per-commit` to
+reserve one position per matching first-parent commit, even when several
+commits arrive between refreshes.
 Each delivery freezes revision, parameters, and review requirement.
 
-Automatic Git work uses Target-scoped latest-wins coalescing. When desired
+Default Git deliveries use Target-scoped latest-wins coalescing. When desired
 relevance advances or a Target is archived, older undispatched deliveries are
 superseded and older queued Git Runs finish as canceled. Active Git Runs finish
 normally. Manual, API, MCP, schedule, and Promotion Runs are never superseded.
 
 Dispatch pins creation to the delivery revision and uses the delivery UUID as
 the idempotency key. Run insertion locks current Target state and refuses work
-whose commit is no longer desired, closing the refresh/dispatch race.
+whose commit is no longer desired for latest-wins deliveries. Per-commit
+Runs inherit their delivery’s position and frozen revision. A pending
+delivery, plan, apply review, or running apply holds the strict Target queue
+until the delivery fails terminally or its Run finishes. Other Targets can
+continue. [Ordered delivery](./plan-apply-runs.md#per-commit-delivery-and-target-fifo)
 
 Delivery state is derived from the existing `run_id`, `superseded_at`,
 `failed_at`, `failure_count`, and `next_attempt_at` fields; no persisted status
@@ -230,20 +251,22 @@ leader election, Kubernetes scheduling, notifications, or retention behavior.
 
 ## Optional Run review
 
-A review-required Git Run remains queued and ineligible while its review state
-is `pending`. Review state is orthogonal to execution lifecycle:
+Git triggers can request review before their first Job. A phased Action can
+request review with `phases.apply.review: required`. After the plan output
+is bound, apply stays queued until an operator approves it. The review states are
 `not-required`, `pending`, `approved`, or `rejected`.
 
 Approval records one immutable Principal-attributed decision and makes the
 existing Run eligible for normal scheduling. It does not assign the Run.
-Rejection records the decision and finishes the undispatched Run as canceled.
+Rejection records the decision and finishes the Run as canceled.
 An optional normalized comment is part of the immutable decision.
 
 Decisions are accepted only for queued pending Runs. Repeating the same decision
 by the same Principal is idempotent; conflicting content or a decision after
 another lifecycle transition is rejected. Supersession applies equally to
 pending and approved-but-still-queued Git Runs. Exact and latest reruns are
-ordinary new requests and do not inherit review requirements.
+new requests. A phased rerun starts with a fresh plan and uses the apply
+review setting from its selected definition.
 
 Repository-controlled review is a voluntary operational guard. A repository
 maintainer can remove it, so it is not a Server-owned security policy,

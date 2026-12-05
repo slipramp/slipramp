@@ -134,15 +134,16 @@ func (s *Service) Scheduling(
 			SnapshotAt:       at,
 		}
 		switch {
-		case record.Review.State == ReviewStatePending:
+		case !snapshot.WaitingForHead && record.Review.State == ReviewStatePending:
 			detail.State = SchedulingStateAwaitingReview
 			detail.EligiblePosition = nil
-		case !snapshot.GatesReady:
+		case !snapshot.WaitingForHead && !snapshot.GatesReady:
 			detail.State = SchedulingStateAwaitingGates
 			detail.EligiblePosition = nil
-		case snapshot.BlockingRunID != nil:
+		case snapshot.BlockingRunID != nil || snapshot.BlockingDeliveryID != nil:
 			detail.State = SchedulingStateTargetBusy
 			detail.BlockingRunID = snapshot.BlockingRunID
+			detail.BlockingDeliveryID = snapshot.BlockingDeliveryID
 			detail.EligiblePosition = nil
 		case !connectedClusters[record.ClusterName]:
 			detail.State = SchedulingStateClusterUnreachable

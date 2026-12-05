@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/slipramp/slipramp/internal/catalog"
 	"github.com/slipramp/slipramp/internal/runreport/ansible"
 	"github.com/slipramp/slipramp/internal/runreport/infrastructure"
 	"github.com/slipramp/slipramp/internal/runreport/model"
@@ -61,7 +62,7 @@ func TestServiceProjectsRunReportArtifactIdempotently(t *testing.T) {
 		t.Errorf("stored projection = %q", projection)
 	}
 
-	records, err := service.List(context.Background(), request.RunID)
+	records, err := service.List(context.Background(), request.ExecutionID)
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
 	}
@@ -110,7 +111,7 @@ func TestServiceProjectsOpenTofuPlanReport(t *testing.T) {
 	}`)
 	request := reportUploadRequest(source)
 	metadata := reportTestMetadata()
-	metadata.context.Artifacts[request.Name] = Declaration{
+	metadata.context.Action.Artifacts[request.Name] = catalog.Artifact{
 		MediaType: infrastructure.OpenTofuPlanMediaType,
 		Sensitive: true,
 	}
@@ -162,7 +163,7 @@ func TestServiceProjectsPyinfraDeployReport(t *testing.T) {
 	}`)
 	request := reportUploadRequest(source)
 	metadata := reportTestMetadata()
-	metadata.context.Artifacts[request.Name] = Declaration{
+	metadata.context.Action.Artifacts[request.Name] = catalog.Artifact{
 		MediaType: pyinfra.DeployMediaType,
 		Sensitive: true,
 	}
@@ -196,7 +197,7 @@ func TestServiceProjectsAnsiblePlaybookReport(t *testing.T) {
 	source := ansibleReportSource()
 	request := reportUploadRequest(source)
 	metadata := reportTestMetadata()
-	metadata.context.Artifacts[request.Name] = Declaration{
+	metadata.context.Action.Artifacts[request.Name] = catalog.Artifact{
 		MediaType: ansible.PlaybookMediaType,
 		Sensitive: true,
 	}
@@ -251,7 +252,7 @@ func TestServiceLeavesReportObjectsForReconciliationAfterFailure(t *testing.T) {
 			name:   "malformed Ansible source",
 			source: []byte(`{"schemaVersion":2`),
 			configure: func(metadata *serviceMetadataStore, _ *serviceContentStore) {
-				metadata.context.Artifacts["plan-report"] = Declaration{
+				metadata.context.Action.Artifacts["plan-report"] = catalog.Artifact{
 					MediaType: ansible.PlaybookMediaType,
 					Sensitive: true,
 				}
@@ -313,12 +314,12 @@ func TestServiceLeavesReportObjectsForReconciliationAfterFailure(t *testing.T) {
 func reportTestMetadata() *serviceMetadataStore {
 	return &serviceMetadataStore{
 		runCluster: "colo",
-		context: RunContext{Artifacts: map[string]Declaration{
+		context: RunContext{Action: catalog.EffectiveAction{Artifacts: map[string]catalog.Artifact{
 			"plan-report": {
 				MediaType: infrastructure.TerraformPlanMediaType,
 				Sensitive: true,
 			},
-		}},
+		}}},
 	}
 }
 
@@ -326,11 +327,11 @@ func reportUploadRequest(source []byte) UploadRequest {
 	digest := sha256.Sum256(source)
 
 	return UploadRequest{
-		RunID:     uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1510"),
-		Name:      "plan-report",
-		Body:      bytes.NewReader(source),
-		SizeBytes: int64(len(source)),
-		SHA256:    hex.EncodeToString(digest[:]),
+		ExecutionID: uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1510"),
+		Name:        "plan-report",
+		Body:        bytes.NewReader(source),
+		SizeBytes:   int64(len(source)),
+		SHA256:      hex.EncodeToString(digest[:]),
 	}
 }
 

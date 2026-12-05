@@ -53,7 +53,7 @@ func ControllerAuthentication(authenticator ControllerAuthenticator) api.StrictM
 						)
 					},
 				)
-			case api.AppendRunLogChunkRequestObject:
+			case api.AppendExecutionLogChunkRequestObject:
 				return authenticateControllerRequest(
 					ctx,
 					writer,
@@ -62,35 +62,35 @@ func ControllerAuthentication(authenticator ControllerAuthenticator) api.StrictM
 					authenticator,
 					next,
 					func() any {
-						return api.AppendRunLogChunk401ApplicationProblemPlusJSONResponse(
+						return api.AppendExecutionLogChunk401ApplicationProblemPlusJSONResponse(
 							controllerUnauthorizedProblem(),
 						)
 					},
 				)
-			case api.GetRunLogCursorRequestObject:
+			case api.GetExecutionLogCursorRequestObject:
 				return authenticateControllerRequest(
 					ctx, writer, request, value, authenticator, next,
 					func() any {
-						return api.GetRunLogCursor401ApplicationProblemPlusJSONResponse(
+						return api.GetExecutionLogCursor401ApplicationProblemPlusJSONResponse(
 							controllerUnauthorizedProblem(),
 						)
 					},
 				)
-			case api.SealRunLogRequestObject:
+			case api.SealExecutionLogRequestObject:
 				return authenticateControllerRequest(
 					ctx, writer, request, value, authenticator, next,
 					func() any {
-						return api.SealRunLog401ApplicationProblemPlusJSONResponse(controllerUnauthorizedProblem())
+						return api.SealExecutionLog401ApplicationProblemPlusJSONResponse(controllerUnauthorizedProblem())
 					},
 				)
-			case api.FailRunLogRequestObject:
+			case api.FailExecutionLogRequestObject:
 				return authenticateControllerRequest(
 					ctx, writer, request, value, authenticator, next,
 					func() any {
-						return api.FailRunLog401ApplicationProblemPlusJSONResponse(controllerUnauthorizedProblem())
+						return api.FailExecutionLog401ApplicationProblemPlusJSONResponse(controllerUnauthorizedProblem())
 					},
 				)
-			case api.ReportRunObservationRequestObject:
+			case api.ReportExecutionObservationRequestObject:
 				return authenticateControllerRequest(
 					ctx,
 					writer,
@@ -99,7 +99,7 @@ func ControllerAuthentication(authenticator ControllerAuthenticator) api.StrictM
 					authenticator,
 					next,
 					func() any {
-						return api.ReportRunObservation401ApplicationProblemPlusJSONResponse(
+						return api.ReportExecutionObservation401ApplicationProblemPlusJSONResponse(
 							controllerUnauthorizedProblem(),
 						)
 					},
@@ -157,15 +157,15 @@ func ControllerAuthentication(authenticator ControllerAuthenticator) api.StrictM
 						}
 					},
 				)
-			case api.UploadRunArtifactRequestObject:
+			case api.UploadExecutionArtifactRequestObject:
 				return attachExecutionRequest(ctx, writer, request, value, next, func() any {
-					return api.UploadRunArtifact401ApplicationProblemPlusJSONResponse(
+					return api.UploadExecutionArtifact401ApplicationProblemPlusJSONResponse(
 						NewProblem(http.StatusUnauthorized, "The Run artifact credential is invalid."),
 					)
 				})
-			case api.DownloadRunInputRequestObject:
+			case api.DownloadExecutionInputRequestObject:
 				return attachExecutionRequest(ctx, writer, request, value, next, func() any {
-					return api.DownloadRunInput401ApplicationProblemPlusJSONResponse(
+					return api.DownloadExecutionInput401ApplicationProblemPlusJSONResponse(
 						NewProblem(http.StatusUnauthorized, "The Run artifact credential is invalid."),
 					)
 				})

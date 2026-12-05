@@ -58,6 +58,15 @@ retain resources for diagnosis.
 
 ## Job contract
 
+The assignment includes `executionId` for the Job and `runId` for the owning Run.
+The Controller uses the execution ID for the Job name, cancellation, and the
+observation and log endpoints under `/controller/v1/executions/{executionId}`.
+The Harness transfers Artifacts under `/execution/v1/executions/{executionId}`.
+A phased Job also carries its execution UUID in
+`slipramp.com/execution-id` and its public Run UUID in `slipramp.com/run-id`.
+When upgrading from the Run-scoped endpoints, let active Jobs finish before
+deploying the Server, Controllers, and Harness together.
+
 Each execution uses a deterministically named Job with:
 
 - stable Run and Cluster labels;
@@ -104,7 +113,7 @@ The Harness checks cancellation before starting the Action, including after
 downloading input Artifacts, and skips execution when cancellation is already
 requested.
 
-The Run-scoped transfer credential is removed from the child environment.
+The execution-scoped transfer credential is removed from the child environment.
 Artifact transfer failure makes an otherwise successful execution fail and
 never hides a nonzero child exit code. Output uploads retry transient transport
 failures and retryable Server responses with bounded exponential backoff; they

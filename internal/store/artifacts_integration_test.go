@@ -65,11 +65,11 @@ func TestArtifactTransferIntegration(t *testing.T) {
 	digest := sha256.Sum256(contents)
 	encodedDigest := hex.EncodeToString(digest[:])
 	upload := artifact.UploadRequest{
-		RunID:     runID,
-		Name:      "plan",
-		Body:      bytes.NewReader(contents),
-		SizeBytes: int64(len(contents)),
-		SHA256:    encodedDigest,
+		ExecutionID: runID,
+		Name:        "plan",
+		Body:        bytes.NewReader(contents),
+		SizeBytes:   int64(len(contents)),
+		SHA256:      encodedDigest,
 	}
 	if err := service.Upload(ctx, upload); err != nil {
 		t.Fatalf("Upload() error = %v", err)
@@ -125,11 +125,11 @@ func TestArtifactTransferIntegration(t *testing.T) {
 	}`)
 	reportDigest := sha256.Sum256(reportSource)
 	reportUpload := artifact.UploadRequest{
-		RunID:     runID,
-		Name:      "plan-report",
-		Body:      bytes.NewReader(reportSource),
-		SizeBytes: int64(len(reportSource)),
-		SHA256:    hex.EncodeToString(reportDigest[:]),
+		ExecutionID: runID,
+		Name:        "plan-report",
+		Body:        bytes.NewReader(reportSource),
+		SizeBytes:   int64(len(reportSource)),
+		SHA256:      hex.EncodeToString(reportDigest[:]),
 	}
 	if err := service.Upload(ctx, reportUpload); err != nil {
 		t.Fatalf("Upload(report) error = %v", err)
@@ -163,7 +163,7 @@ func TestArtifactTransferIntegration(t *testing.T) {
 
 	logContents := []byte("first line\nsecond line\n")
 	if err := service.AppendLogChunk(ctx, artifact.AppendLogChunkRequest{
-		RunID:       runID,
+		ExecutionID: runID,
 		ClusterName: "colo",
 		OffsetBytes: 0,
 		Contents:    logContents,
@@ -173,7 +173,7 @@ func TestArtifactTransferIntegration(t *testing.T) {
 	logDigest := sha256.Sum256(logContents)
 	encodedLogDigest := hex.EncodeToString(logDigest[:])
 	if err := service.SealLog(ctx, artifact.SealLogRequest{
-		RunID:       runID,
+		ExecutionID: runID,
 		ClusterName: "colo",
 		SizeBytes:   int64(len(logContents)),
 		SHA256:      encodedLogDigest,
@@ -631,18 +631,19 @@ func TestArtifactPersistenceIntegration(t *testing.T) {
 
 	createdAt := time.Date(2026, time.October, 17, 12, 0, 0, 0, time.UTC)
 	runID := createArtifactTestRun(t, ctx, database, createdAt)
-	clusterName, err := database.GetRunClusterName(ctx, runID)
+	execution, err := database.GetArtifactExecution(ctx, runID)
 	if err != nil {
-		t.Fatalf("GetRunClusterName() error = %v", err)
+		t.Fatalf("GetArtifactExecution() error = %v", err)
 	}
-	if clusterName != "colo" {
-		t.Errorf("Run cluster name = %q, want colo", clusterName)
+	if execution.ClusterName != "colo" {
+		t.Errorf("Run cluster name = %q, want colo", execution.ClusterName)
 	}
 
 	artifactID := uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1403")
 	record := artifact.Artifact{
 		ID:             artifactID,
 		RunID:          runID,
+		ExecutionKind:  "command",
 		Name:           "log",
 		Kind:           artifact.KindLog,
 		State:          artifact.StateOpen,
@@ -738,9 +739,9 @@ func TestArtifactPersistenceIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create artifact-consuming Run: %v", err)
 	}
-	bound, err := database.GetRunInputArtifact(ctx, consumerID, "plan")
+	bound, err := database.GetExecutionInputArtifact(ctx, consumerID, "plan")
 	if err != nil || bound.ID != output.ID {
-		t.Fatalf("GetRunInputArtifact() = %#v, error = %v", bound, err)
+		t.Fatalf("GetExecutionInputArtifact() = %#v, error = %v", bound, err)
 	}
 	consumers, err := database.ListRuns(
 		ctx,

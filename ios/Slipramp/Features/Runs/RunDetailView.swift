@@ -267,6 +267,9 @@ struct RunDetailView: View {
                     symbol: statusSymbol(run)
                 )
             }
+            if run.executionKind != .command {
+                LabeledContent("Execution", value: display(run.executionKind.rawValue))
+            }
             if let state = run.schedulingState {
                 if let blockingRunID = run.blockingRunId {
                     NavigationLink {
@@ -278,6 +281,8 @@ struct RunDetailView: View {
                     } label: {
                         LabeledContent("Scheduling", value: display(state.rawValue))
                     }
+                } else if run.blockingDeliveryId != nil {
+                    LabeledContent("Scheduling", value: "Waiting for earlier Git delivery")
                 } else {
                     LabeledContent("Scheduling", value: display(state.rawValue))
                 }
@@ -606,13 +611,13 @@ struct RunDetailView: View {
         case .notRequired:
             "This Run did not require a review."
         case .pending where run.phase == .queued:
-            "This Git-triggered Run stays queued until an operator approves or rejects it."
+            "This Run is waiting for an operator to approve or reject it."
         case .pending:
             "No review decision was recorded before this Run left the queue."
         case .approved:
-            "Approval made this Run eligible for assignment; it does not indicate execution succeeded."
+            "Approval released this Run to the scheduler."
         case .rejected:
-            "Rejection canceled this Run before assignment."
+            "Rejection canceled this Run."
         }
     }
 
@@ -753,7 +758,7 @@ private struct RunReviewDecisionSheet: View {
         if decision == .approved {
             return "Approval makes this Run eligible for ordinary assignment."
         }
-        return "Rejection cancels this Run before assignment and cannot be undone."
+        return "Rejection permanently cancels this Run."
     }
 }
 

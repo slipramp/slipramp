@@ -32,11 +32,9 @@ private final class RunLogViewModel: ObservableObject {
     }
 
     func follow() async {
-        visibleData.removeAll(keepingCapacity: true)
-        contents = AttributedString()
-        contentsRevision = 0
-        omittedBytes = 0
+        resetContents()
         status = .connecting
+        var finishedPlanLog = false
 
         while !Task.isCancelled {
             let run: Run
@@ -56,6 +54,15 @@ private final class RunLogViewModel: ObservableObject {
                 continue
             }
 
+            if finishedPlanLog {
+                if run.executionKind == .plan {
+                    guard run.phase != .finished, await waitForRefresh() else { return }
+                    continue
+                }
+                resetContents()
+                finishedPlanLog = false
+            }
+
             if run.phase == .queued {
                 status = .waitingForJob
                 guard await waitForRefresh() else {
@@ -67,7 +74,8 @@ private final class RunLogViewModel: ObservableObject {
             status = .connecting
             do {
                 try await followAvailableLog()
-                return
+                guard run.executionKind == .plan, run.phase != .finished else { return }
+                finishedPlanLog = true
             } catch is CancellationError {
                 return
             } catch let SliprampAPIError.http(httpStatus, _, _) where httpStatus == 404 {
@@ -88,6 +96,13 @@ private final class RunLogViewModel: ObservableObject {
                 return
             }
         }
+    }
+
+    private func resetContents() {
+        visibleData.removeAll(keepingCapacity: true)
+        contents = AttributedString()
+        contentsRevision = 0
+        omittedBytes = 0
     }
 
     private func followAvailableLog() async throws {

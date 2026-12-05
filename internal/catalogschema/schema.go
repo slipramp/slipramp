@@ -82,6 +82,22 @@ func configurePresentationMetadata(resource *jsonschema.Schema) {
 	maximumActiveRuns.Minimum = &minimumActiveRuns
 
 	action := resource.Properties["spec"].Properties["actions"].AdditionalProperties
+	action.OneOf = []*jsonschema.Schema{
+		{Required: []string{"command"}, Not: &jsonschema.Schema{Required: []string{"phases"}}},
+		{Required: []string{"phases"}, Properties: map[string]*jsonschema.Schema{
+			"intent": {Enum: []any{catalog.ActionIntentReconcile, catalog.ActionIntentOperation}},
+			"triggers": {Items: &jsonschema.Schema{
+				Required: []string{"git"}, Not: &jsonschema.Schema{Required: []string{"review"}},
+				Properties: map[string]*jsonschema.Schema{"git": {Required: []string{"delivery"}}},
+			}},
+		}, Not: &jsonschema.Schema{AnyOf: []*jsonschema.Schema{
+			{Required: []string{"command"}}, {Required: []string{"artifacts"}}, {Required: []string{"inputs"}},
+		}}},
+	}
+	phases := action.Properties["phases"]
+	phases.Types = nil
+	phases.Type = "object"
+	phases.Properties["apply"].Properties["review"].Enum = []any{catalog.ReviewRequired}
 	action.Properties["intent"].Enum = []any{
 		catalog.ActionIntentPreview,
 		catalog.ActionIntentReconcile,
@@ -111,6 +127,22 @@ func configurePresentationMetadata(resource *jsonschema.Schema) {
 	boundedString(artifact.Properties["description"], catalog.PresentationDescriptionMaxLength)
 
 	trigger := action.Properties["triggers"].Items
+	spec := resource.Properties["spec"]
+	spec.Properties["queue"].Enum = []any{catalog.QueueStrictFIFO}
+	spec.If = &jsonschema.Schema{Required: []string{"queue"}}
+	spec.Then = &jsonschema.Schema{Properties: map[string]*jsonschema.Schema{
+		"maximumActiveRuns": {Enum: []any{1}},
+	}}
+	// An omitted queue policy permits only head-based Git delivery.
+	defaultTrigger := &jsonschema.Schema{Properties: map[string]*jsonschema.Schema{
+		"git": {Not: &jsonschema.Schema{Required: []string{"delivery"}}},
+	}}
+	spec.Else = &jsonschema.Schema{Properties: map[string]*jsonschema.Schema{
+		"actions": {AdditionalProperties: &jsonschema.Schema{Properties: map[string]*jsonschema.Schema{
+			"triggers": {Items: defaultTrigger},
+		}}},
+	}}
+	trigger.Properties["git"].Properties["delivery"].Enum = []any{catalog.DeliveryPerCommit}
 	trigger.OneOf = []*jsonschema.Schema{
 		{
 			Required: []string{"git"},
@@ -126,7 +158,7 @@ func configurePresentationMetadata(resource *jsonschema.Schema) {
 	}
 	trigger.Properties["review"].Description =
 		"Requires an operator decision before a Git-triggered Run becomes eligible for assignment."
-	trigger.Properties["review"].Enum = []any{catalog.TriggerReviewRequired}
+	trigger.Properties["review"].Enum = []any{catalog.ReviewRequired}
 	schedule := trigger.Properties["schedule"]
 	schedule.Description = "Runs the Action on a five-field cron expression evaluated in UTC."
 	schedule.Properties["cron"].Description = "Five-field UTC cron expression: minute hour day-of-month month day-of-week."

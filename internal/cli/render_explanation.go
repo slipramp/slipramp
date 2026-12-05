@@ -27,7 +27,16 @@ func renderExplanationText(output io.Writer, explanation catalog.Explanation) er
 	addExplanationValue(&lines, "Runtime working directory", explanation.Runtime.WorkingDirectory)
 	addExplanationValue(&lines, "Effective process directory", explanation.Process.WorkingDirectory)
 	addExplanationValue(&lines, "Base command", explanation.Process.Command)
-	addExplanationValue(&lines, "Final argv", explanation.Process.Argv)
+	if apply := explanation.Process.Apply; apply != nil {
+		addExplanationValue(&lines, "Plan argv", explanation.Process.Argv)
+		lines = append(lines, "Apply argv: "+explanationJSON(apply.Command))
+		for _, name := range slices.Sorted(maps.Keys(apply.Inputs)) {
+			input := apply.Inputs[name]
+			lines = append(lines, fmt.Sprintf("Apply input %s: %s from plan output %s", name, input.MountPath, input.FromPlan))
+		}
+	} else {
+		addExplanationValue(&lines, "Final argv", explanation.Process.Argv)
+	}
 	addExplanationValue(&lines, "Runtime", explanation.Runtime.Name)
 	addExplanationValue(&lines, "Image", explanation.Runtime.Image)
 	for _, name := range slices.Sorted(maps.Keys(explanation.Process.Environment)) {

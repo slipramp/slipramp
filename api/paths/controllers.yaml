@@ -381,11 +381,11 @@ promotionReconciliation:
 
 runObservations:
   post:
-    operationId: reportRunObservation
+    operationId: reportExecutionObservation
     summary: Report a Run observation
     description: >-
       Records the phase, terminal outcome, and diagnostic details observed by
-      the authenticated controller managing the Run's execution cluster.
+      the authenticated controller managing the execution's Cluster.
       Repeating the current observation refreshes its freshness timestamp. An
       accepted observation also refreshes the cluster's connection status.
     security:
@@ -393,10 +393,10 @@ runObservations:
     tags:
       - Controllers
     parameters:
-      - name: runId
+      - name: executionId
         in: path
         required: true
-        description: Run observed by this controller.
+        description: Execution ID from the Controller assignment.
         schema:
           type: string
           format: uuid
@@ -515,20 +515,20 @@ placementPreflightReport:
 
 runLogChunks:
   post:
-    operationId: appendRunLogChunk
+    operationId: appendExecutionLogChunk
     summary: Append a Run log chunk
     description: >-
-      Durably stores a log chunk for a Run managed by the authenticated
+      Durably stores a log chunk for an execution managed by the authenticated
       controller. Repeating the same bytes at the same offset is idempotent.
     security:
       - ControllerBearer: []
     tags:
       - Controllers
     parameters:
-      - name: runId
+      - name: executionId
         in: path
         required: true
-        description: Run whose action output produced this chunk.
+        description: Execution ID of the Job that produced this chunk.
         schema:
           type: string
           format: uuid
@@ -597,13 +597,13 @@ runLogChunks:
 
 runLog:
   get:
-    operationId: getRunLogCursor
-    summary: Get the durable Run log cursor
+    operationId: getExecutionLogCursor
+    summary: Get the durable execution log cursor
     security:
       - ControllerBearer: []
     tags: [Controllers]
     parameters:
-      - name: runId
+      - name: executionId
         in: path
         required: true
         schema: { type: string, format: uuid }
@@ -639,13 +639,13 @@ runLog:
             schema:
               $ref: ../components/common.yaml#/Problem
   post:
-    operationId: sealRunLog
-    summary: Seal the durable Run log
+    operationId: sealExecutionLog
+    summary: Seal the durable execution log
     security:
       - ControllerBearer: []
     tags: [Controllers]
     parameters:
-      - name: runId
+      - name: executionId
         in: path
         required: true
         schema: { type: string, format: uuid }
@@ -698,10 +698,10 @@ runLog:
 
 runLogFailure:
   post:
-    operationId: failRunLog
-    summary: Mark the durable Run log as failed
+    operationId: failExecutionLog
+    summary: Mark the durable execution log as failed
     description: >-
-      Closes an incomplete log for a Run managed by the authenticated
+      Closes an incomplete log for an execution managed by the authenticated
       controller when its Kubernetes source has disappeared. Durable chunks
       remain available for partial viewing. Repeating the failure is
       idempotent.
@@ -709,7 +709,7 @@ runLogFailure:
       - ControllerBearer: []
     tags: [Controllers]
     parameters:
-      - name: runId
+      - name: executionId
         in: path
         required: true
         schema: { type: string, format: uuid }

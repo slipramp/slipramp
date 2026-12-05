@@ -145,7 +145,7 @@ func TestRunCancellationRaceWithTerminalObservationIntegration(t *testing.T) {
 	go func() {
 		<-start
 		observationResult <- database.ApplyRunObservation(ctx, run.Observation{
-			ID: record.ID, ClusterName: "colo", Phase: run.PhaseFinished,
+			ExecutionID: record.ExecutionID, ClusterName: "colo", Phase: run.PhaseFinished,
 			Outcome: &succeeded, ObservedAt: at,
 		})
 	}()
@@ -205,6 +205,7 @@ func TestQueuedRunCancellationIsAtomicAndIdempotentIntegration(t *testing.T) {
 		first.FinishedAt == nil || !first.FinishedAt.Equal(at) {
 		t.Errorf("queued cancellation = %#v, state %q", first, state)
 	}
+	assertCommandExecutionLifecycle(t, database, record.ID)
 	if _, err := database.GetRunToCancelForCluster(ctx, "colo"); !errors.Is(err, run.ErrNoRunToCancel) {
 		t.Errorf("queued cancellation command error = %v, want no command", err)
 	}
@@ -221,7 +222,7 @@ func TestActiveRunCancellationSurvivesDatabaseReopenIntegration(t *testing.T) {
 	}
 	canceled := run.OutcomeCanceled
 	if err := database.ApplyRunObservation(ctx, run.Observation{
-		ID: record.ID, ClusterName: "colo", Phase: run.PhaseFinished,
+		ExecutionID: record.ExecutionID, ClusterName: "colo", Phase: run.PhaseFinished,
 		Outcome: &canceled, ObservedAt: assignedAt.Add(time.Minute),
 	}); !errors.Is(err, run.ErrObservationConflict) {
 		t.Fatalf("unrequested canceled observation error = %v, want conflict", err)
@@ -260,7 +261,7 @@ func TestActiveRunCancellationSurvivesDatabaseReopenIntegration(t *testing.T) {
 
 	finishedAt := requestedAt.Add(2 * time.Minute)
 	observation := run.Observation{
-		ID: record.ID, ClusterName: "colo", Phase: run.PhaseFinished,
+		ExecutionID: record.ExecutionID, ClusterName: "colo", Phase: run.PhaseFinished,
 		Outcome: &canceled, Reason: new(run.ReasonCancelRequested), ObservedAt: finishedAt,
 	}
 	if err := reopened.ApplyRunObservation(ctx, observation); err != nil {

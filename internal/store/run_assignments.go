@@ -85,7 +85,8 @@ func (d *Database) claimQueuedRun(
 		return run.Run{}, err
 	}
 
-	mutating := record.Snapshot.Action.Intent != catalog.ActionIntentPreview
+	action := record.ExecutionSpec()
+	mutating := action.Intent != catalog.ActionIntentPreview
 	var scopes []storedb.ServerGateScope
 	if mutating {
 		scopes, err = queries.ShareRunGateScopes(ctx, candidate.TargetID)
@@ -93,7 +94,7 @@ func (d *Database) claimQueuedRun(
 			return run.Run{}, fmt.Errorf("lock Run Gate scopes: %w", err)
 		}
 	}
-	if len(record.Snapshot.Action.Gates) > 0 {
+	if len(action.Gates) > 0 {
 		if _, err := queries.LockRunGateRepository(ctx, candidate.RepositoryID); errors.Is(err, pgx.ErrNoRows) {
 			return run.Run{}, run.ErrNoRunAssignment
 		} else if err != nil {
@@ -140,11 +141,11 @@ func (d *Database) claimQueuedRun(
 	if err != nil {
 		return run.Run{}, fmt.Errorf("release Run Gates: %w", err)
 	}
-	if released != int64(len(record.Snapshot.Action.Gates)) {
+	if released != int64(len(action.Gates)) {
 		return run.Run{}, run.ErrNoRunAssignment
 	}
 
-	if candidate.ActionName == "sync" {
+	if record.ExecutionKind != run.ExecutionPlan && candidate.ActionName == "sync" {
 		updated, err := queries.RecordTargetSyncAttempt(
 			ctx,
 			storedb.RecordTargetSyncAttemptParams{

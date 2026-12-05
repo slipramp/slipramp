@@ -333,7 +333,10 @@ export default function RunDetail({ actionData, loaderData }: Route.ComponentPro
 
   const run = loaderData.run;
   const applySelection = findArtifactConsumer(loaderData.artifacts, run.artifactConsumers, "apply");
-  const logArtifact = loaderData.artifacts.find((artifact) => artifact.kind === "log");
+  const logName = run.executionKind !== "command" ? `${run.executionKind}-log` : "log";
+  const logArtifact = loaderData.artifacts.find(
+    (artifact) => artifact.kind === "log" && artifact.name === logName,
+  );
   const artifactCanBeApplied =
     run.outcome === "succeeded" &&
     applySelection?.artifact.state === "sealed" &&
@@ -434,7 +437,14 @@ export default function RunDetail({ actionData, loaderData }: Route.ComponentPro
           ) : null
         }
         back={<PageBackLink label="Back to run history" to="/runs" />}
-        badges={<RunStatusBadge run={run} />}
+        badges={
+          <>
+            <RunStatusBadge run={run} />
+            {run.executionKind !== "command" ? (
+              <Badge variant="light">{run.executionKind}</Badge>
+            ) : null}
+          </>
+        }
         description={
           run.actionDescription || run.actionDocumentationUrl ? (
             <Text c="dimmed">
@@ -684,7 +694,7 @@ function RunWorkspace({
               artifact={logArtifact}
               embedded
               initialSearchQuery={searchParams.get(runDetailSearchParamNames.logQuery) ?? ""}
-              key={`${run.id}:${searchParams.get(runDetailSearchParamNames.logQuery) ?? ""}`}
+              key={`${run.id}:${run.executionKind}:${searchParams.get(runDetailSearchParamNames.logQuery) ?? ""}`}
               runFinished={run.phase === "finished"}
               runId={run.id}
             />
@@ -835,13 +845,16 @@ function RunStatusBadge({ run }: Readonly<{ run: Run }>) {
 function runQueueExplanation(run: Run): ReactNode {
   switch (run.schedulingState) {
     case "awaiting-review":
-      return "This Run must be approved before it can enter the eligible FIFO queue.";
+      return "This Run is waiting for approval before assignment.";
     case "awaiting-gates":
       return gateWaitExplanation(run.gates.requirements, "Run");
     case "target-busy":
+      if (run.blockingDeliveryId) {
+        return `Waiting for earlier Git delivery ${shortIdentifier(run.blockingDeliveryId)} on this Target.`;
+      }
       return run.blockingRunId ? (
         <>
-          The Target is at capacity behind active Run{" "}
+          Waiting for Target Run{" "}
           <Anchor component={Link} to={`/runs/${run.blockingRunId}`}>
             {shortIdentifier(run.blockingRunId)}
           </Anchor>
@@ -902,8 +915,9 @@ function RunReviewDetails({ canReview, run }: Readonly<{ canReview: boolean; run
 
       {pending && run.phase === "queued" ? (
         <Text size="sm">
-          This Git-triggered Run will stay queued and cannot be assigned to a Controller until an
-          operator approves it.
+          {run.executionKind === "apply"
+            ? "Review the saved plan before approving apply."
+            : "This Run stays queued until an operator approves it."}
         </Text>
       ) : pending ? (
         <Text size="sm">
@@ -915,7 +929,7 @@ function RunReviewDetails({ canReview, run }: Readonly<{ canReview: boolean; run
           execution succeeded.
         </Text>
       ) : (
-        <Text size="sm">Rejection canceled this Run before it was assigned.</Text>
+        <Text size="sm">Rejection canceled this Run.</Text>
       )}
 
       {run.review.comment ? (

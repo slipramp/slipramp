@@ -342,7 +342,7 @@ const listWaitingSubjectGateScopes = `-- name: ListWaitingSubjectGateScopes :man
 WITH waiting AS (
     SELECT id, target_id, NULL::uuid AS stage_id FROM runs
     WHERE id = ANY($2::uuid[]) AND phase = 'queued'
-      AND snapshot #>> '{action,Intent}' IN ('operation','reconcile')
+      AND current_execution_kind <> 'plan' AND snapshot #>> '{action,Intent}' IN ('operation','reconcile')
     UNION ALL
     SELECT id, NULL::uuid, stage_id FROM waiting_promotion_gate_subjects
     WHERE id = ANY($3::uuid[])

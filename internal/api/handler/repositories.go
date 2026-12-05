@@ -19,7 +19,7 @@ type RepositoryService interface {
 		cfg repository.ConnectionConfig,
 	) (repository.ConnectionTestResult, error)
 	ListRepositories(ctx context.Context) ([]repository.Repository, error)
-	RequestRefresh(ctx context.Context, repositoryID repository.RepositoryID) (repository.RefreshAttempt, error)
+	RequestRefresh(ctx context.Context, repositoryID repository.RepositoryID, rebaselineAt *string) (repository.RefreshAttempt, error)
 	ListRefreshAttempts(
 		ctx context.Context,
 		repositoryID repository.RepositoryID,
@@ -98,7 +98,12 @@ func (h *Handler) RefreshRepository(
 	ctx context.Context,
 	request api.RefreshRepositoryRequestObject,
 ) (api.RefreshRepositoryResponseObject, error) {
-	attempt, err := h.repositories.RequestRefresh(ctx, request.RepositoryID)
+	if sha := request.Params.RebaselineAt; sha != nil && !repository.ValidCommitSHA(*sha) {
+		return api.RefreshRepository400ApplicationProblemPlusJSONResponse(
+			NewProblem(http.StatusBadRequest, "rebaselineAt must be a full Git commit SHA."),
+		), nil
+	}
+	attempt, err := h.repositories.RequestRefresh(ctx, request.RepositoryID, request.Params.RebaselineAt)
 	if errors.Is(err, repository.ErrNotFound) {
 		return api.RefreshRepository404ApplicationProblemPlusJSONResponse(
 			NewProblem(http.StatusNotFound, "The active repository does not exist."),

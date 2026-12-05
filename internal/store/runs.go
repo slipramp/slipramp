@@ -29,7 +29,11 @@ var (
 )
 
 func (d *Database) GetRun(ctx context.Context, runID uuid.UUID) (run.Run, error) {
-	row, err := d.queries.GetRun(ctx, databaseUUID(runID))
+	return getRun(ctx, d.queries, databaseUUID(runID))
+}
+
+func getRun(ctx context.Context, queries *storedb.Queries, id pgtype.UUID) (run.Run, error) {
+	row, err := queries.GetRun(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return run.Run{}, run.ErrRunNotFound
 	}
@@ -262,9 +266,14 @@ func (d *Database) CreateRun(
 			return run.Run{}, run.ErrGitRunSuperseded
 		}
 	}
-	row, err := queries.CreateRun(
+	kind := run.ExecutionCommand
+	if record.Snapshot.Action.Phases != nil {
+		kind = run.ExecutionPlan
+	}
+	id, err := queries.CreateRun(
 		ctx,
 		storedb.CreateRunParams{
+			CurrentExecutionKind:     string(kind),
 			ID:                       databaseUUID(record.ID),
 			Phase:                    string(record.Phase),
 			TargetID:                 databaseUUID(record.TargetID),
@@ -299,14 +308,13 @@ func (d *Database) CreateRun(
 		return run.Run{}, fmt.Errorf("insert run: %w", err)
 	}
 
-	for index, gateName := range record.Snapshot.Action.Gates {
-		if err := queries.CreateRunGate(ctx, storedb.CreateRunGateParams{
-			RunID:           databaseUUID(record.ID),
-			RepositoryID:    databaseUUID(record.RepositoryID),
-			GateName:        gateName,
-			AttachmentOrder: int32(index),
-		}); err != nil {
-			return run.Run{}, fmt.Errorf("record Run Gate %q: %w", gateName, err)
+	if err := queries.CreateInitialExecution(ctx, id); err != nil {
+		return run.Run{}, fmt.Errorf("create initial Run execution: %w", err)
+	}
+
+	if kind == run.ExecutionCommand {
+		if err := attachRunGates(ctx, queries, id, databaseUUID(record.RepositoryID), record.Snapshot.Action.Gates); err != nil {
+			return run.Run{}, err
 		}
 	}
 
@@ -349,13 +357,12 @@ func (d *Database) CreateRun(
 		}
 	}
 
-	if err := transaction.Commit(ctx); err != nil {
-		return run.Run{}, fmt.Errorf("commit run transaction: %w", err)
-	}
-
-	created, err := runFromRow(row)
+	created, err := getRun(ctx, queries, id)
 	if err != nil {
 		return run.Run{}, err
+	}
+	if err := transaction.Commit(ctx); err != nil {
+		return run.Run{}, fmt.Errorf("commit run transaction: %w", err)
 	}
 
 	return created, nil
@@ -409,7 +416,7 @@ func existingIdempotentRun(
 	return existing, nil
 }
 
-func runFromRow(row storedb.Run) (run.Run, error) {
+func runFromRow(row storedb.RunDetail) (run.Run, error) {
 	var parameters map[string]any
 	if err := json.Unmarshal(row.Parameters, &parameters); err != nil {
 		return run.Run{}, fmt.Errorf("decode run parameters: %w", err)
@@ -439,6 +446,8 @@ func runFromRow(row storedb.Run) (run.Run, error) {
 	}
 
 	record := run.Run{
+		ExecutionID:              uuid.UUID(row.ExecutionID.Bytes),
+		ExecutionKind:            run.ExecutionKind(row.CurrentExecutionKind),
 		ID:                       uuid.UUID(row.ID.Bytes),
 		Phase:                    run.Phase(row.Phase),
 		Outcome:                  runOutcome(row.Outcome),

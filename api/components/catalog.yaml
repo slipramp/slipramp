@@ -301,6 +301,9 @@ ProcessExplanation:
       $ref: "#/ExplainedStringList"
     argv:
       $ref: "#/ExplainedStringList"
+    apply:
+      description: Apply process with resolved command arguments and same-Run plan Artifact inputs. When present, command and argv above describe the plan.
+      $ref: "#/ApplyPhase"
     environment:
       type: object
       additionalProperties:
@@ -1050,6 +1053,10 @@ TargetSpec:
   required:
     - actions
   properties:
+    queue:
+      type: string
+      enum: [strict-fifo]
+      description: Admit all Target work in FIFO order through completion. Requires a maximum of one active Run.
     path:
       type: string
       minLength: 1
@@ -1095,7 +1102,6 @@ Action:
   type: object
   required:
     - intent
-    - command
   properties:
     title:
       type: string
@@ -1119,6 +1125,8 @@ Action:
       minItems: 1
       items:
         type: string
+    phases:
+      $ref: "#/ActionPhases"
     runtime:
       type: string
       minLength: 1
@@ -1156,6 +1164,54 @@ Action:
       items:
         $ref: ./runs.yaml#/CatalogName
 
+ActionPhases:
+  type: object
+  required: [plan, apply]
+  properties:
+    plan:
+      $ref: "#/PlanPhase"
+    apply:
+      $ref: "#/ApplyPhase"
+
+PlanPhase:
+  type: object
+  required: [command]
+  properties:
+    command:
+      type: array
+      minItems: 1
+      items:
+        type: string
+    artifacts:
+      type: object
+      additionalProperties:
+        $ref: "#/ArtifactDeclaration"
+
+ApplyPhase:
+  type: object
+  required: [command]
+  properties:
+    command:
+      type: array
+      minItems: 1
+      items:
+        type: string
+    review:
+      type: string
+    inputs:
+      type: object
+      additionalProperties:
+        $ref: "#/ApplyInput"
+
+ApplyInput:
+  type: object
+  required: [fromPlan, mountPath]
+  properties:
+    fromPlan:
+      type: string
+    mountPath:
+      type: string
+
 ActionTrigger:
   type: object
   additionalProperties: false
@@ -1187,9 +1243,14 @@ ActionTrigger:
 GitTrigger:
   type: object
   additionalProperties: false
+  properties:
+    delivery:
+      type: string
+      enum: [per-commit]
+      description: Admit every matching first-parent commit on a strict-fifo Target.
   description: >-
-    Runs the action when a newly accepted repository head changes a path
-    matching the containing target's watch patterns.
+    Starts the Action for changes matching the Target watch patterns. By default
+    the trigger delivers once per accepted head.
 
 ScheduleTrigger:
   type: object

@@ -51,7 +51,7 @@ func cancelRunInTransaction(
 		return run.Run{}, fmt.Errorf("encode Run canceler: %w", err)
 	}
 
-	current, err := queries.GetRunForCancel(ctx, databaseUUID(runID))
+	current, err := queries.GetRunForUpdate(ctx, databaseUUID(runID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return run.Run{}, run.ErrRunNotFound
 	}
@@ -71,7 +71,7 @@ func cancelRunInTransaction(
 		return currentRecord, nil
 	}
 
-	var updated storedb.Run
+	var updated int64
 	switch transition.Operation {
 	case run.CancellationOperationRequestActive:
 		updated, err = queries.RequestActiveRunCancellation(ctx, storedb.RequestActiveRunCancellationParams{
@@ -94,14 +94,19 @@ func cancelRunInTransaction(
 			transition.Operation,
 		)
 	}
-	if errors.Is(err, pgx.ErrNoRows) {
-		return run.Run{}, run.ErrInvalidCancellation
-	}
 	if err != nil {
 		return run.Run{}, fmt.Errorf("cancel Run: %w", err)
 	}
+	if updated != 1 {
+		return run.Run{}, run.ErrInvalidCancellation
+	}
+	if transition.Operation == run.CancellationOperationFinishQueued {
+		if err := finishQueuedExecution(ctx, queries, current.ID); err != nil {
+			return run.Run{}, err
+		}
+	}
 
-	return runFromRow(updated)
+	return getRun(ctx, queries, current.ID)
 }
 
 func (d *Database) GetRunToCancelForCluster(ctx context.Context, clusterName string) (run.Run, error) {

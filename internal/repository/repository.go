@@ -38,6 +38,7 @@ type Repository struct {
 	CreatedAt              time.Time
 	Refresh                RefreshState
 	CommitHistoryIndex     *CommitHistoryIndex
+	PerCommitGit           bool
 	ActiveCatalogCommitSHA *string
 }
 

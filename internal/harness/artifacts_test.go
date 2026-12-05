@@ -29,12 +29,12 @@ func TestArtifactTransfersDownloadInputsAndRetryUploads(t *testing.T) {
 		}
 
 		switch request.URL.Path {
-		case "/execution/v1/runs/run-1/inputs/plan":
+		case "/execution/v1/executions/run-1/inputs/plan":
 			contents := []byte("saved plan")
 			digest := sha256.Sum256(contents)
 			headers.Set("Digest", "sha-256="+hex.EncodeToString(digest[:]))
 			body = string(contents)
-		case "/execution/v1/runs/run-1/artifacts/result":
+		case "/execution/v1/executions/run-1/artifacts/result":
 			attempt := uploadAttempts.Add(1)
 			if attempt == 1 {
 				status = http.StatusServiceUnavailable
@@ -58,9 +58,9 @@ func TestArtifactTransfersDownloadInputsAndRetryUploads(t *testing.T) {
 	inputPath := filepath.Join(directory, "inputs", "plan.tfplan")
 	outputPath := filepath.Join(directory, "artifacts", "reports", "result.txt")
 	config := ArtifactConfig{
-		ServerURL: "https://slipramp.test",
-		RunID:     "run-1",
-		Token:     "run-token",
+		ServerURL:   "https://slipramp.test",
+		ExecutionID: "run-1",
+		Token:       "run-token",
 		Artifacts: map[string]ArtifactDeclaration{
 			"result": {Path: outputPath},
 		},
@@ -127,9 +127,9 @@ func TestArtifactTransfersUploadEmptyArtifactWithKnownLength(t *testing.T) {
 		t.Fatalf("write empty output fixture: %v", err)
 	}
 	config := ArtifactConfig{
-		ServerURL: server.URL,
-		RunID:     "run-1",
-		Token:     "run-token",
+		ServerURL:   server.URL,
+		ExecutionID: "run-1",
+		Token:       "run-token",
 		Artifacts: map[string]ArtifactDeclaration{
 			"result": {Path: outputPath},
 		},
@@ -173,9 +173,9 @@ func TestArtifactTransferErrorsIncludeResponseBodies(t *testing.T) {
 		t.Fatalf("write output fixture: %v", err)
 	}
 	config := ArtifactConfig{
-		ServerURL: "https://slipramp.test",
-		RunID:     "run-1",
-		Token:     "run-token",
+		ServerURL:   "https://slipramp.test",
+		ExecutionID: "run-1",
+		Token:       "run-token",
 		Artifacts: map[string]ArtifactDeclaration{
 			"result": {Path: outputPath},
 		},
@@ -221,9 +221,9 @@ func TestArtifactUploadExhaustsBoundedRetryBudget(t *testing.T) {
 		t.Fatalf("write output fixture: %v", err)
 	}
 	config := ArtifactConfig{
-		ServerURL: "https://slipramp.test",
-		RunID:     "run-1",
-		Token:     "run-token",
+		ServerURL:   "https://slipramp.test",
+		ExecutionID: "run-1",
+		Token:       "run-token",
 		Artifacts: map[string]ArtifactDeclaration{
 			"result": {Path: outputPath},
 		},
@@ -334,7 +334,7 @@ func TestActionEnvironmentRemovesRunCredential(t *testing.T) {
 	filtered := actionEnvironment([]string{
 		"PATH=/bin",
 		ArtifactTokenEnvironment + "=secret",
-		RunIDEnvironment + "=run-1",
+		ExecutionIDEnvironment + "=run-1",
 	})
 	if len(filtered) != 1 || filtered[0] != "PATH=/bin" {
 		t.Errorf("filtered environment = %v", filtered)

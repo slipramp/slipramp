@@ -278,13 +278,13 @@ runLogs:
 
 executionArtifact:
   put:
-    operationId: uploadRunArtifact
+    operationId: uploadExecutionArtifact
     summary: Upload one declared artifact from the Run harness
     security:
-      - RunArtifactBearer: []
+      - ExecutionArtifactBearer: []
     tags: [Artifacts]
     parameters:
-      - name: runId
+      - name: executionId
         in: path
         required: true
         schema: { type: string, format: uuid }
@@ -311,7 +311,7 @@ executionArtifact:
             schema:
               $ref: ../components/common.yaml#/Problem
       "401":
-        description: The run-scoped credential is invalid.
+        description: The execution-scoped credential is invalid.
         content:
           application/problem+json:
             schema:
@@ -343,13 +343,13 @@ executionArtifact:
 
 executionInput:
   get:
-    operationId: downloadRunInput
+    operationId: downloadExecutionInput
     summary: Download one explicitly bound input for the Run harness
     security:
-      - RunArtifactBearer: []
+      - ExecutionArtifactBearer: []
     tags: [Artifacts]
     parameters:
-      - name: runId
+      - name: executionId
         in: path
         required: true
         schema: { type: string, format: uuid }
@@ -368,7 +368,7 @@ executionInput:
           application/octet-stream:
             schema: { type: string, format: binary }
       "401":
-        description: The run-scoped credential is invalid.
+        description: The execution-scoped credential is invalid.
         content:
           application/problem+json:
             schema:

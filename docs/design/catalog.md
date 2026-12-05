@@ -34,8 +34,9 @@ per-Repository path:
 4. Normalize the persisted Runtime, Target, and Gate definitions and create or reuse
    their content-addressed catalog snapshot.
 5. Create or reuse the immutable catalog revision for that commit.
-6. Atomically activate the revision, update Targets, and enqueue matching Git
-   trigger deliveries.
+6. Evaluate each intermediate first-parent commit against its own catalog for
+   per-commit triggers. Atomically save matching revisions and deliveries,
+   activate the head revision, and update Targets.
 7. Remove the temporary checkout.
 
 Repository contents, archives, and source bundles are never persisted in
@@ -102,7 +103,10 @@ Target with its last accepted definition and never destroys infrastructure.
 Accepting a changed head compares paths between accepted revisions against each
 Target's `watch` patterns. Affected, new, and reactivated Targets advance their
 desired relevance commit. An unaffected Target may therefore retain a desired
-commit older than the active catalog revision. Watch patterns update relevance;
+commit older than the active catalog revision. For per-commit Targets the
+last matching commit supplies that marker, including when a later commit
+reverts the change. A matching latest-wins trigger uses the accepted head.
+Watch patterns update relevance;
 they do not execute an Action by themselves.
 
 Catalog revision reads resolve immutable definitions through the revision's
@@ -119,6 +123,42 @@ or produce a plan, `reconcile` to converge infrastructure on the repository's
 desired state, and `operation` for other changes such as a restart or upgrade.
 The Action name and command are independent of intent. A preview may still
 declare Artifacts and repository Gates.
+
+An Action with `reconcile` or `operation` intent can define a fixed plan and
+apply pair for manual, API, and per-commit Git Runs. Put both commands in
+`phases`. The plan declares the output and each apply input names its source
+with `fromPlan`. The input name can differ from the output name.
+
+```yaml
+actions:
+  sync:
+    intent: reconcile
+    phases:
+      plan:
+        command: [./slipramp.sh, preview]
+        artifacts:
+          saved-plan:
+            path: /slipramp/artifacts/plan.tfplan
+            sensitive: true
+      apply:
+        command: [./slipramp.sh, apply]
+        review: required
+        inputs:
+          reviewed:
+            fromPlan: saved-plan
+            mountPath: /slipramp/inputs/plan.tfplan
+```
+
+Both Jobs use the frozen Runtime, Placement, parameters, and Git revision.
+The example uses the [RustFS stack wrapper](../../examples/infrastructure-ops/terraform/environments/rustfs/slipramp.sh), which initializes Terraform in each fresh checkout. Omit `review` to release apply after planning. A missing
+required output fails the Run before apply can start. The Server selects
+the sealed Artifact from the same Run and the Harness verifies its digest
+before starting the apply command. [Run lifecycle](./plan-apply-runs.md)
+
+A Target can set `queue: strict-fifo` with an effective `maximumActiveRuns`
+of one. Set `git.delivery: per-commit` on a named Git trigger to admit each
+matching commit. This delivery policy requires strict FIFO. For a phased
+Action, place optional review on apply. [Ordered delivery](./plan-apply-runs.md#per-commit-delivery-and-target-fifo)
 
 Target defaults supply Runtime, Placement, timeout, credentials, and resources.
 `maximumActiveRuns` is a positive Target scheduling limit and defaults to one;

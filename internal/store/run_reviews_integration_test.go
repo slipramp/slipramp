@@ -159,6 +159,8 @@ func TestRunReviewGitTriggerLifecycleIntegration(t *testing.T) {
 		t.Fatalf("repeat identical rejection: %v", err)
 	}
 
+	assertCommandExecutionLifecycle(t, database, rejected.ID)
+
 	// Latest-wins supersedes both pending and approved-but-still-queued Git Runs.
 	pendingSuperseded := dispatchRunReviewHead(
 		t, database, dispatcher, repositoryID, "d", baseTime.Add(14*time.Minute), reviewCatalog,
@@ -247,7 +249,7 @@ func gitTriggeredCatalogWithReview() catalog.Catalog {
 	result := gitTriggeredCatalog()
 	target := result.Targets[0]
 	action := target.Spec.Actions["sync"]
-	action.Triggers[0].Review = catalog.TriggerReviewRequired
+	action.Triggers[0].Review = catalog.ReviewRequired
 	target.Spec.Actions["sync"] = action
 	result.Targets[0] = target
 
@@ -351,7 +353,7 @@ func finishAssignedRun(t *testing.T, database *Database, record run.Run, finishe
 	failed := run.OutcomeFailed
 	reason := "ExecutionFailed"
 	if err := database.ApplyRunObservation(t.Context(), run.Observation{
-		ID: record.ID, ClusterName: record.ClusterName, Phase: run.PhaseFinished,
+		ExecutionID: record.ExecutionID, ClusterName: record.ClusterName, Phase: run.PhaseFinished,
 		Outcome: &failed, Reason: &reason, ObservedAt: finishedAt,
 	}); err != nil {
 		t.Fatalf("finish assigned Run %s: %v", record.ID, err)
@@ -376,4 +378,5 @@ func assertSupersededReviewRun(
 		record.Review.State != wantReviewState {
 		t.Errorf("superseded review Run = %#v", record)
 	}
+	assertCommandExecutionLifecycle(t, database, runID)
 }

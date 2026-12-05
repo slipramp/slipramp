@@ -19,6 +19,7 @@ func recordRepositoryRefreshAttempt(
 	queries *storedb.Queries,
 	repositoryID pgtype.UUID,
 	result repository.RefreshResult,
+	rangePosition int64,
 ) error {
 	attempt := result.Attempt(uuid.UUID(repositoryID.Bytes))
 	params := storedb.CreateChangedRepositoryRefreshAttemptParams{
@@ -26,6 +27,7 @@ func recordRepositoryRefreshAttempt(
 		RepositoryID:         repositoryID,
 		Source:               string(attempt.Source),
 		Outcome:              string(attempt.Outcome),
+		RangePosition:        rangePosition,
 		StartedAt:            databaseTime(attempt.StartedAt),
 		DurationMilliseconds: attempt.Duration.Milliseconds(),
 		CommitSha:            attempt.CommitSHA,

@@ -21,10 +21,11 @@ type ContentStore interface {
 }
 
 type RunStore interface {
-	GetRunClusterName(ctx context.Context, runID uuid.UUID) (string, error)
+	GetArtifactExecution(ctx context.Context, executionID uuid.UUID) (Execution, error)
+	GetExecutionArtifactContext(ctx context.Context, executionID uuid.UUID) (RunContext, error)
 	GetArtifactProvenance(ctx context.Context, runID uuid.UUID) (Provenance, error)
 	GetRunArtifactContext(ctx context.Context, runID uuid.UUID) (RunContext, error)
-	GetRunInputArtifact(ctx context.Context, runID uuid.UUID, inputName string) (Artifact, error)
+	GetExecutionInputArtifact(ctx context.Context, executionID uuid.UUID, inputName string) (Artifact, error)
 }
 
 type ArtifactStore interface {
@@ -94,15 +95,15 @@ func NewService(dependencies Dependencies) *Service {
 	}
 }
 
-func (s *Service) RunToken(runID uuid.UUID) string {
+func (s *Service) ExecutionToken(executionID uuid.UUID) string {
 	mac := hmac.New(sha256.New, s.tokenKey)
-	_, _ = mac.Write([]byte(runID.String()))
+	_, _ = mac.Write([]byte(executionID.String()))
 
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
-func (s *Service) AuthenticateRunToken(runID uuid.UUID, token string) bool {
-	want := s.RunToken(runID)
+func (s *Service) AuthenticateExecutionToken(executionID uuid.UUID, token string) bool {
+	want := s.ExecutionToken(executionID)
 
 	return hmac.Equal([]byte(want), []byte(token))
 }

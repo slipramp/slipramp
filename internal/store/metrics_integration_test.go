@@ -115,21 +115,26 @@ func TestMetricsSnapshotUsesDispatchEligibilityIntegration(t *testing.T) {
 	pendingReviewID := uuid.New()
 	pendingDeliveryID := uuid.New()
 	_, err = database.pool.Exec(ctx, `
-        INSERT INTO runs (
-            id, phase, target_id, repository_id, catalog_revision_id, commit_sha,
-            target_name, action_name, parameters, placement_name, cluster_name,
-            source, idempotency_key, request_digest, snapshot, review_state, created_at
+        WITH created AS (
+            INSERT INTO runs (
+                id, phase, target_id, repository_id, catalog_revision_id, commit_sha,
+                target_name, action_name, parameters, placement_name, cluster_name,
+                source, idempotency_key, request_digest, snapshot, review_state, created_at
+            )
+            SELECT
+                $1, 'queued', target_id, repository_id, catalog_revision_id, commit_sha,
+                target_name, action_name, parameters, placement_name, cluster_name,
+                jsonb_build_object(
+                    'type', 'git',
+                    'git', jsonb_build_object('triggerName', 'reviewed', 'deliveryId', $2::text)
+                ),
+                $2::text, $3, snapshot, 'pending', $4
+            FROM runs
+            WHERE id = $5
+            RETURNING id, phase, created_at
         )
-        SELECT
-            $1, 'queued', target_id, repository_id, catalog_revision_id, commit_sha,
-            target_name, action_name, parameters, placement_name, cluster_name,
-            jsonb_build_object(
-                'type', 'git',
-                'git', jsonb_build_object('triggerName', 'reviewed', 'deliveryId', $2::text)
-            ),
-            $2::text, $3, snapshot, 'pending', $4
-        FROM runs
-        WHERE id = $5`,
+        INSERT INTO run_executions (id, run_id, kind, phase, created_at)
+        SELECT id, id, 'command', phase, created_at FROM created`,
 		pendingReviewID,
 		pendingDeliveryID,
 		strings.Repeat("e", 64),

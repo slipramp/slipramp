@@ -115,16 +115,25 @@ struct ActionDetailView: View {
                 LabeledContent("Timeout", value: timeout)
             }
 
-            VStack(alignment: .leading, spacing: SliprampTheme.Space.small) {
-                Text("Command")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Text(action.command.joined(separator: " "))
-                    .font(.subheadline.monospaced())
-                    .textSelection(.enabled)
+            if let phases = action.phases {
+                commandView("Plan", phases.plan.command)
+                commandView("Apply", phases.apply.command)
+            } else if let command = action.command {
+                commandView("Command", command)
             }
-            .padding(.vertical, SliprampTheme.Space.xSmall)
         }
+    }
+
+    private func commandView(_ label: String, _ command: [String]) -> some View {
+        VStack(alignment: .leading, spacing: SliprampTheme.Space.small) {
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text(command.joined(separator: " "))
+                .font(.subheadline.monospaced())
+                .textSelection(.enabled)
+        }
+        .padding(.vertical, SliprampTheme.Space.xSmall)
     }
 
     @ViewBuilder
@@ -148,7 +157,7 @@ struct ActionDetailView: View {
     @ViewBuilder
     private var artifactsSection: some View {
         let inputs = action.inputs?.additionalProperties ?? [:]
-        let outputs = action.artifacts?.additionalProperties ?? [:]
+        let outputs = action.phases?.plan.artifacts?.additionalProperties ?? action.artifacts?.additionalProperties ?? [:]
 
         if !inputs.isEmpty {
             Section("Artifact inputs") {

@@ -121,6 +121,7 @@ Run:
   type: object
   required:
     - id
+    - executionKind
     - phase
     - targetId
     - repositoryId
@@ -140,6 +141,11 @@ Run:
     - cancellation
     - createdAt
   properties:
+    executionKind:
+      type: string
+      enum: [command, plan, apply]
+      x-enum-varnames: [RunExecutionKindCommand, RunExecutionKindPlan, RunExecutionKindApply]
+      description: Kind of Job currently queued, active, or finished for this Run.
     id:
       type: string
       format: uuid
@@ -168,6 +174,11 @@ Run:
         phase is queued and derived from a point-in-time scheduling snapshot.
         For awaiting-gates, the first blocking, unavailable, or unevaluated
         requirement without a matching override is the primary Gate blocker.
+    blockingDeliveryId:
+      type: string
+      format: uuid
+      x-go-name: BlockingDeliveryID
+      description: Earlier undispatched Git delivery holding this Target queue.
     blockingRunId:
       type: string
       format: uuid

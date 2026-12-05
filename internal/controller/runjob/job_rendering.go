@@ -10,9 +10,10 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/google/uuid"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
+
+	"github.com/google/uuid"
 
 	"github.com/slipramp/slipramp/internal/api"
 	"github.com/slipramp/slipramp/internal/catalog"
@@ -39,6 +40,7 @@ const (
 	cancellationFilePath                = runStateMountPath + "/" + cancellationFileName
 	cancellationAcknowledgementFilePath = "/dev/termination-log"
 	gitCredentialMountPath              = "/slipramp/git-credential"
+	executionIDLabel                    = "slipramp.com/execution-id"
 	runIDLabel                          = "slipramp.com/run-id"
 	cancellationAnnotation              = "slipramp.com/cancellation-requested"
 )
@@ -76,12 +78,16 @@ func renderJob(config Config, assignment api.RunAssignment) (*batchv1.Job, error
 
 	labels := map[string]string{
 		jobpolicy.ManagedByLabel: jobpolicy.ManagedByLabelValue,
-		runIDLabel:               assignment.ID.String(),
+		runIDLabel:               assignment.RunID.String(),
 		jobpolicy.ClusterLabel:   config.ClusterName,
+	}
+	if assignment.RunID != assignment.ExecutionID {
+		labels[executionIDLabel] = assignment.ExecutionID.String()
 	}
 	if template.Labels == nil {
 		template.Labels = map[string]string{}
 	}
+	delete(template.Labels, executionIDLabel)
 	maps.Copy(template.Labels, labels)
 	if template.Annotations == nil {
 		template.Annotations = map[string]string{}
@@ -159,7 +165,7 @@ func renderJob(config Config, assignment api.RunAssignment) (*batchv1.Job, error
 	}
 
 	backoffLimit := int32(0)
-	jobName := runJobName(assignment.ID)
+	jobName := runJobName(assignment.ExecutionID)
 
 	return &batchv1.Job{
 		APIVersion: "batch/v1",
@@ -175,8 +181,8 @@ func renderJob(config Config, assignment api.RunAssignment) (*batchv1.Job, error
 	}, nil
 }
 
-func runJobName(runID uuid.UUID) string {
-	return "slipramp-run-" + runID.String()
+func runJobName(executionID uuid.UUID) string {
+	return "slipramp-run-" + executionID.String()
 }
 
 func kubernetesObjectsFromAPI[T any](subject string, encoded *[]map[string]any) ([]T, error) {
@@ -350,7 +356,7 @@ func assignmentArtifactEnvironment(config Config, assignment api.RunAssignment) 
 
 	return []corev1.EnvVar{
 		{Name: harness.ServerURLEnvironment, Value: config.ServerURL},
-		{Name: harness.RunIDEnvironment, Value: assignment.ID.String()},
+		{Name: harness.ExecutionIDEnvironment, Value: assignment.ExecutionID.String()},
 		{Name: harness.ArtifactTokenEnvironment, Value: assignment.ArtifactAccess.Token},
 		{Name: harness.ArtifactsEnvironment, Value: string(artifacts)},
 		{Name: harness.ArtifactInputsEnvironment, Value: string(inputs)},

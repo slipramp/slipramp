@@ -1,6 +1,7 @@
 -- name: CreateRun :one
 INSERT INTO runs (
     id,
+    current_execution_kind,
     phase,
     target_id,
     repository_id,
@@ -24,6 +25,7 @@ INSERT INTO runs (
     created_at
 ) VALUES (
     sqlc.arg(id),
+    sqlc.arg(current_execution_kind),
     sqlc.arg(phase),
     sqlc.arg(target_id),
     sqlc.arg(repository_id),
@@ -47,7 +49,12 @@ INSERT INTO runs (
     sqlc.arg(created_at)
 )
 ON CONFLICT DO NOTHING
-RETURNING *;
+RETURNING id;
+
+-- name: CreateInitialExecution :exec
+INSERT INTO run_executions (id, run_id, kind, phase, created_at)
+SELECT CASE WHEN r.current_execution_kind = 'command' THEN r.id ELSE gen_random_uuid() END,
+       r.id, r.current_execution_kind, r.phase, r.created_at FROM runs r WHERE r.id = sqlc.arg(run_id);
 
 -- name: CreateRunGate :exec
 INSERT INTO run_gates (
@@ -64,7 +71,7 @@ INSERT INTO run_gates (
 
 -- name: GetRunByIdempotencyKey :one
 SELECT *
-FROM runs
+FROM run_details
 WHERE idempotency_key = sqlc.arg(idempotency_key)
   AND (
       (
@@ -80,12 +87,12 @@ WHERE idempotency_key = sqlc.arg(idempotency_key)
 
 -- name: GetRun :one
 SELECT *
-FROM runs
+FROM run_details
 WHERE id = sqlc.arg(id);
 
 -- name: ListRuns :many
 SELECT *
-FROM runs
+FROM run_details
 WHERE (
     sqlc.narg(repository_id)::uuid IS NULL
     OR repository_id = sqlc.narg(repository_id)
@@ -99,7 +106,7 @@ AND (
     OR EXISTS (
         SELECT 1
         FROM run_artifact_inputs
-        WHERE run_artifact_inputs.run_id = runs.id
+        WHERE run_artifact_inputs.run_id = run_details.id
           AND run_artifact_inputs.artifact_id = sqlc.narg(input_artifact_id)
     )
 )
@@ -233,20 +240,19 @@ FROM runs AS queued
 JOIN targets AS target_state
   ON target_state.id = queued.target_id
 WHERE queued.phase = 'queued'
+  AND NOT EXISTS (SELECT FROM strict_target_heads h
+                      WHERE h.target_id = queued.target_id AND h.run_id IS DISTINCT FROM queued.id)
   AND queued.review_state IN ('not-required', 'approved')
   AND queued.id NOT IN (
       SELECT run_id FROM runs_awaiting_gates(sqlc.arg(evaluator_process_id)::uuid, sqlc.arg(checked_at)::timestamptz)
   )
-  AND (
-      SELECT count(*)
-      FROM runs AS active
-      WHERE active.target_id = queued.target_id
-        AND active.phase IN ('assigned', 'preparing', 'running')
-  ) < target_state.maximum_active_runs;
+  AND (queued.current_execution_kind = 'apply' OR (
+      SELECT count(*) FROM target_run_occupants occupied WHERE occupied.target_id = queued.target_id
+  ) < target_state.maximum_active_runs);
 
 -- name: CreateRunArtifactInput :execrows
-INSERT INTO run_artifact_inputs (run_id, input_name, artifact_id)
-SELECT sqlc.arg(run_id), sqlc.arg(input_name), artifacts.id
+INSERT INTO run_artifact_inputs (run_id, input_name, artifact_id, sha256)
+SELECT sqlc.arg(run_id), sqlc.arg(input_name), artifacts.id, artifacts.sha256
 FROM artifacts
 WHERE artifacts.id = sqlc.arg(artifact_id)
   AND artifacts.state = 'sealed'
@@ -275,19 +281,13 @@ FROM artifacts
 JOIN runs ON runs.id = artifacts.run_id
 WHERE artifacts.id = sqlc.arg(artifact_id);
 
--- name: GetRunForCancel :one
+-- name: GetRunForUpdate :one
 SELECT *
-FROM runs
+FROM run_details
 WHERE id = sqlc.arg(id)
 FOR UPDATE;
 
--- name: GetRunForReview :one
-SELECT *
-FROM runs
-WHERE id = sqlc.arg(id)
-FOR UPDATE;
-
--- name: DecideRunReview :one
+-- name: DecideRunReview :execrows
 UPDATE runs
 SET review_state = sqlc.arg(review_state),
     review_decided_by_principal_id = sqlc.arg(review_decided_by_principal_id),
@@ -310,20 +310,18 @@ SET review_state = sqlc.arg(review_state),
         WHEN sqlc.arg(review_state)::text = 'rejected' THEN 'ReviewRejected'
         ELSE outcome_reason
     END
-WHERE id = sqlc.arg(id)
-RETURNING *;
+WHERE id = sqlc.arg(id);
 
--- name: RequestActiveRunCancellation :one
+-- name: RequestActiveRunCancellation :execrows
 UPDATE runs
 SET cancellation_requested_at = sqlc.arg(requested_at),
     canceled_by_principal_id = sqlc.narg(canceled_by_principal_id),
     canceled_by_snapshot = sqlc.narg(canceled_by_snapshot)
 WHERE id = sqlc.arg(id)
   AND phase IN ('assigned', 'preparing', 'running')
-  AND cancellation_requested_at IS NULL
-RETURNING *;
+  AND cancellation_requested_at IS NULL;
 
--- name: FinishQueuedRunCancellation :one
+-- name: FinishQueuedRunCancellation :execrows
 UPDATE runs
 SET cancellation_requested_at = sqlc.arg(requested_at),
     canceled_by_principal_id = sqlc.narg(canceled_by_principal_id),
@@ -334,39 +332,37 @@ SET cancellation_requested_at = sqlc.arg(requested_at),
     outcome_reason = 'CancelRequested'
 WHERE id = sqlc.arg(id)
   AND phase = 'queued'
-  AND cancellation_requested_at IS NULL
-RETURNING *;
+  AND cancellation_requested_at IS NULL;
+
+-- name: FinishQueuedExecution :execrows
+UPDATE run_executions e
+SET phase = r.phase, outcome = r.outcome, finished_at = r.finished_at, outcome_reason = r.outcome_reason
+FROM runs r
+WHERE r.id = sqlc.arg(run_id) AND r.phase = 'finished'
+  AND e.run_id = r.id AND e.kind = r.current_execution_kind AND e.phase = 'queued';
 
 -- name: GetRunToCancelForCluster :one
 SELECT *
-FROM runs
+FROM run_details
 WHERE cluster_name = sqlc.arg(cluster_name)
   AND cancellation_requested_at IS NOT NULL
   AND phase IN ('assigned', 'preparing', 'running')
 ORDER BY cancellation_requested_at, id
 LIMIT 1;
 
--- name: GetRunObservationStateForUpdate :one
-SELECT target_id,
-       action_name,
-       phase,
-       outcome,
-       outcome_reason,
-       created_at,
-       finished_at,
-       job_uid,
-       action_image_id,
-       checkout_image_id,
-       harness_image_id,
-       cancellation_requested_at,
-       canceled_by_principal_id
-FROM runs
-WHERE id = sqlc.arg(id)
-  AND cluster_name = sqlc.arg(cluster_name)
-FOR UPDATE;
+-- name: GetExecutionObservationStateForUpdate :one
+SELECT r.id AS run_id, r.repository_id, (r.snapshot -> 'action')::jsonb AS action,
+       r.current_execution_kind, e.kind, r.target_id, r.action_name, r.created_at,
+       r.cancellation_requested_at, r.canceled_by_principal_id,
+       e.id AS execution_id, e.phase, e.outcome, e.outcome_reason, e.finished_at, e.job_uid,
+       e.action_image_id, e.checkout_image_id, e.harness_image_id
+FROM runs r
+JOIN run_executions e ON e.run_id = r.id
+WHERE e.id = sqlc.arg(execution_id) AND r.cluster_name = sqlc.arg(cluster_name)
+FOR UPDATE OF r, e;
 
--- name: UpdateRunObservation :exec
-UPDATE runs
+-- name: UpdateExecutionObservation :exec
+UPDATE run_executions
 SET phase = sqlc.arg(phase),
     outcome = sqlc.narg(outcome),
     job_uid = COALESCE(job_uid, sqlc.narg(job_uid)),
@@ -405,7 +401,15 @@ SET phase = sqlc.arg(phase),
             THEN COALESCE(exit_code, sqlc.narg(exit_code))
         ELSE exit_code
     END
-WHERE id = sqlc.arg(id);
+WHERE id = sqlc.arg(execution_id);
+
+-- name: UpdateRunFromExecution :exec
+UPDATE runs r
+SET phase = e.phase, outcome = e.outcome, finished_at = e.finished_at, outcome_reason = e.outcome_reason
+FROM run_executions e
+WHERE e.id = sqlc.arg(execution_id) AND r.id = e.run_id AND r.current_execution_kind = e.kind
+  AND (r.phase, r.outcome, r.finished_at, r.outcome_reason)
+      IS DISTINCT FROM (e.phase, e.outcome, e.finished_at, e.outcome_reason);
 
 -- name: RecordTargetSyncAttempt :execrows
 UPDATE targets
@@ -419,14 +423,14 @@ WHERE id = sqlc.arg(target_id);
 
 -- name: GetAssignedRunForCluster :one
 SELECT *
-FROM runs
+FROM run_details
 WHERE cluster_name = sqlc.arg(cluster_name)
   AND phase = 'assigned'
 ORDER BY assigned_at, id
 LIMIT 1;
 
 -- name: LockRunAssignmentCandidate :one
-SELECT queued.* FROM runs queued JOIN targets ON targets.id = queued.target_id
+SELECT queued.* FROM run_details queued JOIN targets ON targets.id = queued.target_id
 WHERE queued.phase = 'queued' AND queued.id IN (
     SELECT run_id FROM assignable_cluster_runs(sqlc.arg(cluster_name)::text, sqlc.arg(cluster_maximum_active_runs)::integer,
         sqlc.arg(placement_maximum_active_runs)::jsonb, sqlc.arg(evaluator_process_id)::uuid, sqlc.arg(checked_at)::timestamptz)
@@ -436,11 +440,19 @@ FOR NO KEY UPDATE OF queued, targets SKIP LOCKED
 LIMIT 1;
 
 -- name: AssignEligibleRun :execrows
-UPDATE runs SET phase = 'assigned', assigned_at = sqlc.arg(checked_at), server_gate_release_evidence = sqlc.narg(evidence)
-WHERE id = sqlc.arg(id) AND phase = 'queued' AND id IN (
-    SELECT run_id FROM assignable_cluster_runs(sqlc.arg(cluster_name)::text, sqlc.arg(cluster_maximum_active_runs)::integer,
-        sqlc.arg(placement_maximum_active_runs)::jsonb, sqlc.arg(evaluator_process_id)::uuid, sqlc.arg(checked_at)::timestamptz)
-);
+WITH assigned AS (
+    UPDATE runs SET phase = 'assigned', assigned_at = sqlc.arg(checked_at)::timestamptz,
+        server_gate_release_evidence = sqlc.narg(evidence)::jsonb
+    WHERE runs.id = sqlc.arg(id) AND runs.phase = 'queued' AND runs.id IN (
+        SELECT run_id FROM assignable_cluster_runs(sqlc.arg(cluster_name)::text, sqlc.arg(cluster_maximum_active_runs)::integer,
+            sqlc.arg(placement_maximum_active_runs)::jsonb, sqlc.arg(evaluator_process_id)::uuid, sqlc.arg(checked_at)::timestamptz)
+    )
+    RETURNING runs.id, runs.current_execution_kind, runs.assigned_at
+)
+UPDATE run_executions e
+SET phase = 'assigned', assigned_at = assigned.assigned_at
+FROM assigned
+WHERE e.run_id = assigned.id AND e.kind = assigned.current_execution_kind AND e.phase = 'queued';
 
 -- name: GetRunSchedulingSnapshots :many
 WITH active AS (
@@ -450,7 +462,7 @@ WITH active AS (
 ), target_activity AS (
     -- A Target shares one capacity limit across all Clusters.
     SELECT target_id, count(*) AS total, (array_agg(id ORDER BY assigned_at, id))[1] AS first_run_id
-    FROM active
+    FROM target_run_occupants
     GROUP BY target_id
 ), cluster_activity AS (
     SELECT cluster_name, count(*) AS total
@@ -471,13 +483,20 @@ WITH active AS (
            (queued.id NOT IN (
                SELECT run_id FROM runs_awaiting_gates(sqlc.arg(evaluator_process_id)::uuid, sqlc.arg(checked_at)::timestamptz)
            ))::boolean AS gates_ready,
-           CASE WHEN target_load.total >= target.maximum_active_runs THEN target_load.first_run_id END AS blocking_run_id,
+           (head.target_id IS NOT NULL AND head.run_id IS DISTINCT FROM queued.id)::boolean AS waiting_for_head,
+           CASE
+               WHEN head.run_id <> queued.id THEN head.run_id
+               WHEN queued.current_execution_kind <> 'apply' AND target_load.total >= target.maximum_active_runs
+               THEN target_load.first_run_id
+           END AS blocking_run_id,
+           head.delivery_id AS blocking_delivery_id,
            coalesce(cluster_load.total, 0)::bigint AS cluster_active_runs,
            coalesce(placement_load.total, 0)::bigint AS placement_active_runs
     FROM runs AS queued
     JOIN requested_clusters AS requested ON requested.cluster_name = queued.cluster_name
                                         AND queued.created_at <= requested.latest_requested_at
     JOIN targets AS target ON target.id = queued.target_id
+    LEFT JOIN strict_target_heads AS head ON head.target_id = queued.target_id
     LEFT JOIN target_activity AS target_load ON target_load.target_id = queued.target_id
     LEFT JOIN cluster_activity AS cluster_load ON cluster_load.cluster_name = queued.cluster_name
     LEFT JOIN placement_activity AS placement_load ON placement_load.cluster_name = queued.cluster_name
@@ -485,7 +504,7 @@ WITH active AS (
     WHERE queued.phase = 'queued'
 ), eligibility AS (
     SELECT queue.*,
-           review_state IN ('not-required', 'approved') AND gates_ready AND blocking_run_id IS NULL
+           review_state IN ('not-required', 'approved') AND gates_ready AND blocking_run_id IS NULL AND blocking_delivery_id IS NULL
            AND cluster_active_runs < (sqlc.arg(cluster_maximum_active_runs)::jsonb ->> cluster_name)::bigint
            AND (NOT (sqlc.arg(placement_maximum_active_runs)::jsonb ? placement_name)
                 OR placement_active_runs < (sqlc.arg(placement_maximum_active_runs)::jsonb ->> placement_name)::bigint)
@@ -496,7 +515,7 @@ WITH active AS (
            count(*) FILTER (WHERE eligible) OVER (PARTITION BY cluster_name ORDER BY created_at, id) AS position
     FROM eligibility
 )
-SELECT id, gates_ready, blocking_run_id::uuid, cluster_active_runs, placement_active_runs,
+SELECT id, gates_ready, waiting_for_head, blocking_run_id::uuid, blocking_delivery_id::uuid, cluster_active_runs, placement_active_runs,
        (CASE WHEN eligible THEN position ELSE 0 END)::integer AS eligible_position
 FROM ranked
 WHERE id = ANY(sqlc.arg(run_ids)::uuid[]);

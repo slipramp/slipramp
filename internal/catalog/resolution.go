@@ -1,6 +1,9 @@
 package catalog
 
-import "maps"
+import (
+	"maps"
+	"slices"
+)
 
 // EffectiveAction is an action with its target-level execution defaults
 // applied. Maps and slices are copied so callers can safely freeze or modify a
@@ -11,6 +14,7 @@ type EffectiveAction struct {
 	Description      string
 	DocumentationURL string
 	Intent           ActionIntent
+	Phases           *ActionPhases `json:",omitempty"`
 	Command          []string
 	Runtime          string
 	Placement        string
@@ -22,6 +26,10 @@ type EffectiveAction struct {
 	Inputs           map[string]Input
 	Triggers         []Trigger
 	Gates            []string
+}
+
+func (a EffectiveAction) OutputArtifacts() map[string]Artifact {
+	return outputArtifacts(a.Artifacts, a.Phases)
 }
 
 func (t Target) EffectiveAction(name string) (EffectiveAction, bool) {
@@ -57,6 +65,7 @@ func (t Target) EffectiveAction(name string) (EffectiveAction, bool) {
 		Description:      action.Description,
 		DocumentationURL: action.DocumentationURL,
 		Intent:           action.Intent,
+		Phases:           cloneActionPhases(action.Phases),
 		Command:          append([]string(nil), action.Command...),
 		Runtime:          runtimeName,
 		Placement:        placementName,
@@ -81,7 +90,8 @@ func cloneTriggers(input []Trigger) []Trigger {
 		cloned[index] = trigger
 		cloned[index].Parameters = maps.Clone(trigger.Parameters)
 		if trigger.Git != nil {
-			cloned[index].Git = &GitTrigger{}
+			git := *trigger.Git
+			cloned[index].Git = &git
 		}
 		if trigger.Schedule != nil {
 			schedule := *trigger.Schedule
@@ -125,4 +135,16 @@ func cloneInputs(input map[string]Input) map[string]Input {
 	}
 
 	return cloned
+}
+
+func cloneActionPhases(phases *ActionPhases) *ActionPhases {
+	if phases == nil {
+		return nil
+	}
+	result := *phases
+	result.Plan.Command = slices.Clone(phases.Plan.Command)
+	result.Plan.Artifacts = maps.Clone(phases.Plan.Artifacts)
+	result.Apply.Command = slices.Clone(phases.Apply.Command)
+	result.Apply.Inputs = maps.Clone(phases.Apply.Inputs)
+	return &result
 }

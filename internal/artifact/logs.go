@@ -24,15 +24,15 @@ const (
 )
 
 type AppendLogChunkRequest struct {
-	RunID       uuid.UUID
+	ExecutionID uuid.UUID
 	ClusterName string
 	OffsetBytes int64
 	Contents    []byte
 }
 
 func (r AppendLogChunkRequest) Validate() error {
-	if r.RunID == uuid.Nil {
-		return invalid("Run ID is required")
+	if r.ExecutionID == uuid.Nil {
+		return invalid("execution ID is required")
 	}
 
 	if err := cluster.ValidateName(r.ClusterName); err != nil {
@@ -61,14 +61,14 @@ type LogCursor struct {
 }
 
 type SealLogRequest struct {
-	RunID       uuid.UUID
+	ExecutionID uuid.UUID
 	ClusterName string
 	SizeBytes   int64
 	SHA256      string
 }
 
 type FailLogRequest struct {
-	RunID       uuid.UUID
+	ExecutionID uuid.UUID
 	ClusterName string
 }
 
@@ -77,16 +77,7 @@ func (s *Service) AppendLogChunk(ctx context.Context, request AppendLogChunkRequ
 		return err
 	}
 
-	clusterName, err := s.runs.GetRunClusterName(ctx, request.RunID)
-	if errors.Is(err, ErrNotFound) ||
-		(err == nil && clusterName != request.ClusterName) {
-		return ErrNotFound
-	}
-	if err != nil {
-		return fmt.Errorf("get log Run cluster: %w", err)
-	}
-
-	record, err := s.ensureLogArtifact(ctx, request.RunID)
+	record, err := s.executionLog(ctx, request.ExecutionID, request.ClusterName)
 	if err != nil {
 		return err
 	}
@@ -99,7 +90,7 @@ func (s *Service) AppendLogChunk(ctx context.Context, request AppendLogChunkRequ
 
 	digest := sha256.Sum256(request.Contents)
 	encodedDigest := hex.EncodeToString(digest[:])
-	objectKey := logChunkObjectKey(request.RunID, request.OffsetBytes, encodedDigest)
+	objectKey := logChunkObjectKey(request.ExecutionID, request.OffsetBytes, encodedDigest)
 	chunk := LogChunk{
 		ArtifactID:  record.ID,
 		OffsetBytes: request.OffsetBytes,
@@ -147,19 +138,15 @@ func (s *Service) AppendLogChunk(ctx context.Context, request AppendLogChunkRequ
 	return nil
 }
 
-func (s *Service) GetLogCursor(ctx context.Context, runID uuid.UUID, clusterName string) (LogCursor, error) {
-	if runID == uuid.Nil {
-		return LogCursor{}, invalid("Run ID is required")
+func (s *Service) GetLogCursor(ctx context.Context, executionID uuid.UUID, clusterName string) (LogCursor, error) {
+	if executionID == uuid.Nil {
+		return LogCursor{}, invalid("execution ID is required")
 	}
 	if err := cluster.ValidateName(clusterName); err != nil {
 		return LogCursor{}, invalid("%s", err)
 	}
 
-	if err := s.authorizeClusterRun(ctx, runID, clusterName); err != nil {
-		return LogCursor{}, err
-	}
-
-	record, err := s.ensureLogArtifact(ctx, runID)
+	record, err := s.executionLog(ctx, executionID, clusterName)
 	if err != nil {
 		return LogCursor{}, err
 	}
@@ -172,18 +159,14 @@ func (s *Service) GetLogCursor(ctx context.Context, runID uuid.UUID, clusterName
 }
 
 func (s *Service) SealLog(ctx context.Context, request SealLogRequest) error {
-	if request.RunID == uuid.Nil || request.SizeBytes < 0 ||
+	if request.ExecutionID == uuid.Nil || request.SizeBytes < 0 ||
 		!sha256Pattern.MatchString(request.SHA256) {
-		return invalid("Run ID, nonnegative size, and SHA-256 digest are required")
+		return invalid("execution ID, nonnegative size, and SHA-256 digest are required")
 	}
 	if err := cluster.ValidateName(request.ClusterName); err != nil {
 		return invalid("%s", err)
 	}
-	if err := s.authorizeClusterRun(ctx, request.RunID, request.ClusterName); err != nil {
-		return err
-	}
-
-	record, err := s.ensureLogArtifact(ctx, request.RunID)
+	record, err := s.executionLog(ctx, request.ExecutionID, request.ClusterName)
 	if err != nil {
 		return err
 	}
@@ -218,17 +201,13 @@ func (s *Service) SealLog(ctx context.Context, request SealLogRequest) error {
 }
 
 func (s *Service) FailLog(ctx context.Context, request FailLogRequest) error {
-	if request.RunID == uuid.Nil {
-		return invalid("Run ID is required")
+	if request.ExecutionID == uuid.Nil {
+		return invalid("execution ID is required")
 	}
 	if err := cluster.ValidateName(request.ClusterName); err != nil {
 		return invalid("%s", err)
 	}
-	if err := s.authorizeClusterRun(ctx, request.RunID, request.ClusterName); err != nil {
-		return err
-	}
-
-	record, err := s.ensureLogArtifact(ctx, request.RunID)
+	record, err := s.executionLog(ctx, request.ExecutionID, request.ClusterName)
 	if err != nil {
 		return err
 	}
@@ -250,8 +229,15 @@ func (s *Service) FailLog(ctx context.Context, request FailLogRequest) error {
 	return nil
 }
 
-func (s *Service) ensureLogArtifact(ctx context.Context, runID uuid.UUID) (Artifact, error) {
-	record, err := s.artifacts.GetArtifactByRunAndName(ctx, runID, logArtifactName)
+func (s *Service) executionLog(ctx context.Context, executionID uuid.UUID, clusterName string) (Artifact, error) {
+	execution, err := s.runs.GetArtifactExecution(ctx, executionID)
+	if err != nil {
+		return Artifact{}, err
+	}
+	if execution.ClusterName != clusterName {
+		return Artifact{}, ErrNotFound
+	}
+	record, err := s.artifacts.GetArtifactByRunAndName(ctx, execution.RunID, execution.LogName())
 	if err == nil {
 		return record, nil
 	}
@@ -261,8 +247,9 @@ func (s *Service) ensureLogArtifact(ctx context.Context, runID uuid.UUID) (Artif
 
 	record = Artifact{
 		ID:             s.newID(),
-		RunID:          runID,
-		Name:           logArtifactName,
+		RunID:          execution.RunID,
+		ExecutionKind:  execution.Kind,
+		Name:           execution.LogName(),
 		Kind:           KindLog,
 		State:          StateOpen,
 		MediaType:      logMediaType,
@@ -271,7 +258,7 @@ func (s *Service) ensureLogArtifact(ctx context.Context, runID uuid.UUID) (Artif
 	}
 	created, err := s.artifacts.CreateArtifact(ctx, record)
 	if errors.Is(err, ErrAlreadyExists) {
-		existing, getErr := s.artifacts.GetArtifactByRunAndName(ctx, runID, logArtifactName)
+		existing, getErr := s.artifacts.GetArtifactByRunAndName(ctx, execution.RunID, execution.LogName())
 		if getErr != nil {
 			return Artifact{}, fmt.Errorf("get concurrently created Run log artifact: %w", getErr)
 		}
@@ -295,11 +282,11 @@ func compareLogChunks(existing, candidate LogChunk) error {
 	return ErrChunkConflict
 }
 
-func logChunkObjectKey(runID uuid.UUID, offsetBytes int64, digest string) string {
+func logChunkObjectKey(executionID uuid.UUID, offsetBytes int64, digest string) string {
 	return strings.Join(
 		[]string{
 			"runs",
-			runID.String(),
+			executionID.String(),
 			"artifacts",
 			logArtifactName,
 			"chunks",
@@ -307,19 +294,6 @@ func logChunkObjectKey(runID uuid.UUID, offsetBytes int64, digest string) string
 		},
 		"/",
 	)
-}
-
-func (s *Service) authorizeClusterRun(ctx context.Context, runID uuid.UUID, clusterName string) error {
-	assignedCluster, err := s.runs.GetRunClusterName(ctx, runID)
-	if errors.Is(err, ErrNotFound) ||
-		(err == nil && assignedCluster != clusterName) {
-		return ErrNotFound
-	}
-	if err != nil {
-		return fmt.Errorf("get log Run cluster: %w", err)
-	}
-
-	return nil
 }
 
 func (s *Service) copyLogContents(ctx context.Context, artifactID uuid.UUID, destination io.Writer) (int64, error) {

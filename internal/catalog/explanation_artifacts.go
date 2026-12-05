@@ -18,10 +18,11 @@ func (b explanationBuilder) inputCompatibility(actionName, inputName string) Exp
 }
 
 func (b explanationBuilder) explainArtifacts(result *Explanation) {
-	for _, name := range slices.Sorted(maps.Keys(b.action.Artifacts)) {
+	outputs := b.action.OutputArtifacts()
+	for _, name := range slices.Sorted(maps.Keys(outputs)) {
 		output := OutputExplanation{
 			Name: name, ProducerAction: b.action.Name,
-			Artifact:  explained(b.action.Artifacts[name], b.actionOrigin(".artifacts."+name)),
+			Artifact:  b.explainedOutput(b.action.Name, name),
 			Consumers: []ArtifactConsumer{},
 		}
 		for _, actionName := range slices.Sorted(maps.Keys(b.target.Spec.Actions)) {
@@ -37,14 +38,22 @@ func (b explanationBuilder) explainArtifacts(result *Explanation) {
 	}
 	for _, name := range slices.Sorted(maps.Keys(b.action.Inputs)) {
 		input := b.action.Inputs[name]
-		producer := b.target.Spec.Actions[input.Artifact.FromAction].Artifacts[name]
-		origin := b.targetOrigin("spec.actions." + input.Artifact.FromAction + ".artifacts." + name)
-		origin.Kind = "action-declaration"
-		origin.Name = b.target.Metadata.Name + "/" + input.Artifact.FromAction
 		result.Inputs = append(result.Inputs, InputExplanation{
 			Name: name, Input: explained(input, b.actionOrigin(".inputs."+name)),
 			Compatibility: b.inputCompatibility(b.action.Name, name),
-			Producer:      explained(producer, origin),
+			Producer:      b.explainedOutput(input.Artifact.FromAction, name),
 		})
 	}
+}
+
+func (b explanationBuilder) explainedOutput(actionName, name string) ExplainedValue[Artifact] {
+	action := b.target.Spec.Actions[actionName]
+	field := ".artifacts."
+	if action.Phases != nil {
+		field = ".phases.plan.artifacts."
+	}
+	origin := b.targetOrigin("spec.actions." + actionName + field + name)
+	origin.Kind = "action-declaration"
+	origin.Name = b.target.Metadata.Name + "/" + actionName
+	return explained(action.OutputArtifacts()[name], origin)
 }

@@ -66,8 +66,10 @@ func (d *Database) GetRunSchedulingSnapshots(
 		}
 		snapshots = append(snapshots, run.SchedulingSnapshot{
 			RunID:               uuid.UUID(row.ID.Bytes),
+			WaitingForHead:      row.WaitingForHead,
 			GatesReady:          row.GatesReady,
 			BlockingRunID:       applicationUUID(row.BlockingRunID),
+			BlockingDeliveryID:  applicationUUID(row.BlockingDeliveryID),
 			ClusterActiveRuns:   row.ClusterActiveRuns,
 			PlacementActiveRuns: row.PlacementActiveRuns,
 			EligiblePosition:    eligiblePosition,

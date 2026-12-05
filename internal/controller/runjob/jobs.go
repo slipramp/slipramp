@@ -42,11 +42,11 @@ func (r *Manager) RequestCancellation(
 	command api.CancelRunCommand,
 ) (CancellationResult, error) {
 	jobs := r.jobs.Jobs(string(command.JobNamespace))
-	name := runJobName(command.ID)
+	name := runJobName(command.ExecutionID)
 	handle := Handle{
-		RunID:     command.ID,
-		Namespace: string(command.JobNamespace),
-		Name:      name,
+		ExecutionID: command.ExecutionID,
+		Namespace:   string(command.JobNamespace),
+		Name:        name,
 	}
 	if command.JobUID != nil {
 		handle.UID = *command.JobUID
@@ -138,10 +138,10 @@ func (o Observation) Terminal() bool {
 }
 
 type Handle struct {
-	RunID     uuid.UUID
-	Namespace string
-	Name      string
-	UID       string
+	ExecutionID uuid.UUID
+	Namespace   string
+	Name        string
+	UID         string
 }
 
 type Ensured struct {
@@ -181,14 +181,14 @@ func (r *Manager) Ensure(ctx context.Context, assignment api.RunAssignment) (Ens
 			"execution namespace %q is not owned by this Controller", assignment.Placement.JobNamespace,
 		))
 	}
-	if assignment.ID == uuid.Nil {
+	if assignment.RunID == uuid.Nil || assignment.ExecutionID == uuid.Nil {
 		//nolint:staticcheck // This operator-facing diagnostic begins with the Run domain name.
-		return Ensured{}, permanentMaterialization(errors.New("Run ID is required"))
+		return Ensured{}, permanentMaterialization(errors.New("Run and execution IDs are required"))
 	}
 	handle := Handle{
-		RunID:     assignment.ID,
-		Namespace: string(assignment.Placement.JobNamespace),
-		Name:      runJobName(assignment.ID),
+		ExecutionID: assignment.ExecutionID,
+		Namespace:   string(assignment.Placement.JobNamespace),
+		Name:        runJobName(assignment.ExecutionID),
 	}
 	job, err := renderJob(r.config, assignment)
 	if err != nil {
@@ -203,7 +203,7 @@ func (r *Manager) Ensure(ctx context.Context, assignment api.RunAssignment) (Ens
 		}
 
 		return Ensured{
-			Handle:  handleFromJob(created, assignment.ID),
+			Handle:  handleFromJob(created, assignment.ExecutionID),
 			Created: true,
 		}, nil
 	}
@@ -221,8 +221,19 @@ func (r *Manager) Ensure(ctx context.Context, assignment api.RunAssignment) (Ens
 	}
 
 	return Ensured{
-		Handle: handleFromJob(existing, assignment.ID),
+		Handle: handleFromJob(existing, assignment.ExecutionID),
 	}, nil
+}
+
+// Single-command Jobs use their Run ID as the execution ID.
+func jobExecutionID(labels map[string]string) string {
+	if id, found := labels[executionIDLabel]; found {
+		if _, err := uuid.Parse(labels[runIDLabel]); err != nil {
+			return ""
+		}
+		return id
+	}
+	return labels[runIDLabel]
 }
 
 func (r *Manager) Recover(ctx context.Context) ([]Handle, error) {
@@ -239,18 +250,18 @@ func (r *Manager) Recover(ctx context.Context) ([]Handle, error) {
 
 		for index := range jobs.Items {
 			job := &jobs.Items[index]
-			runID, parseErr := uuid.Parse(job.Labels[runIDLabel])
+			executionID, parseErr := uuid.Parse(jobExecutionID(job.Labels))
 			// A partial or copied label set does not establish Slipramp ownership.
 			// Ignore it rather than letting one malformed Job block all recovery.
 			if parseErr != nil {
 				continue
 			}
-			handle := Handle{RunID: runID, Namespace: namespace, Name: runJobName(runID)}
+			handle := Handle{ExecutionID: executionID, Namespace: namespace, Name: runJobName(executionID)}
 			if err := r.validateJobIdentity(handle, job); err != nil {
 				continue
 			}
 
-			handles = append(handles, handleFromJob(job, runID))
+			handles = append(handles, handleFromJob(job, executionID))
 		}
 	}
 
@@ -556,8 +567,8 @@ func (r *Manager) validateJobHandle(handle Handle) error {
 			handle.Namespace,
 		)
 	}
-	if handle.RunID == uuid.Nil || handle.Name != runJobName(handle.RunID) {
-		return fmt.Errorf("%w: Job name %q does not match Run %s", ErrRunJobIdentityMismatch, handle.Name, handle.RunID)
+	if handle.ExecutionID == uuid.Nil || handle.Name != runJobName(handle.ExecutionID) {
+		return fmt.Errorf("%w: Job name %q does not match execution %s", ErrRunJobIdentityMismatch, handle.Name, handle.ExecutionID)
 	}
 
 	return nil
@@ -571,7 +582,7 @@ func (r *Manager) validateJobIdentity(handle Handle, job *batchv1.Job) error {
 	}
 	if job.Namespace != handle.Namespace || job.Name != handle.Name ||
 		job.Labels[jobpolicy.ManagedByLabel] != jobpolicy.ManagedByLabelValue ||
-		job.Labels[runIDLabel] != handle.RunID.String() ||
+		jobExecutionID(job.Labels) != handle.ExecutionID.String() ||
 		job.Labels[jobpolicy.ClusterLabel] != r.config.ClusterName {
 		return fmt.Errorf("%w: Job %s/%s does not have the expected Run identity",
 			ErrRunJobIdentityMismatch, job.Namespace, job.Name)
@@ -595,7 +606,6 @@ func (r *Manager) executionPods(ctx context.Context, handle Handle) ([]corev1.Po
 		batchv1.JobNameLabel:       handle.Name,
 		batchv1.ControllerUidLabel: handle.UID,
 		jobpolicy.ManagedByLabel:   jobpolicy.ManagedByLabelValue,
-		runIDLabel:                 handle.RunID.String(),
 		jobpolicy.ClusterLabel:     r.config.ClusterName,
 	}
 	podSelector := selector.AsSelector()
@@ -606,7 +616,8 @@ func (r *Manager) executionPods(ctx context.Context, handle Handle) ([]corev1.Po
 	for index := range pods.Items {
 		pod := &pods.Items[index]
 		owner := metav1.GetControllerOf(pod)
-		if pod.Namespace != handle.Namespace || !podSelector.Matches(labels.Set(pod.Labels)) ||
+		if jobExecutionID(pod.Labels) != handle.ExecutionID.String() || pod.Namespace != handle.Namespace ||
+			!podSelector.Matches(labels.Set(pod.Labels)) ||
 			owner == nil || owner.APIVersion != "batch/v1" || owner.Kind != "Job" ||
 			owner.Name != handle.Name || string(owner.UID) != handle.UID {
 			return nil, fmt.Errorf("%w: Pod %s/%s is not controlled by Job %s with UID %q",
@@ -659,12 +670,12 @@ func terminalJobObservation(
 	return nil
 }
 
-func handleFromJob(job *batchv1.Job, runID uuid.UUID) Handle {
+func handleFromJob(job *batchv1.Job, executionID uuid.UUID) Handle {
 	return Handle{
-		RunID:     runID,
-		Namespace: job.Namespace,
-		Name:      job.Name,
-		UID:       string(job.UID),
+		ExecutionID: executionID,
+		Namespace:   job.Namespace,
+		Name:        job.Name,
+		UID:         string(job.UID),
 	}
 }
 

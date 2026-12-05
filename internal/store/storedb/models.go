@@ -40,6 +40,7 @@ type Artifact struct {
 	RetentionState   string
 	CreatedAt        pgtype.Timestamptz
 	SealedAt         pgtype.Timestamptz
+	ExecutionKind    string
 }
 
 type ArtifactLogChunk struct {
@@ -173,12 +174,21 @@ type GitTriggerDelivery struct {
 	SupersededAt      pgtype.Timestamptz
 	TargetID          pgtype.UUID
 	ReviewRequired    bool
+	PerCommit         bool
+	StrictFifo        bool
+	QueueOrder        int64
 }
 
 type InboxProblemAcknowledgement struct {
 	PrincipalID    pgtype.UUID
 	ProblemID      string
 	AcknowledgedAt pgtype.Timestamptz
+}
+
+type InitialTargetQueue struct {
+	ID       pgtype.UUID
+	IsRun    bool
+	Position int64
 }
 
 type KargoStageSnapshot struct {
@@ -419,6 +429,7 @@ type Repository struct {
 	CommitUrlTemplate       *string
 	CommitIndexingMode      string
 	RefreshFailureStartedAt pgtype.Timestamptz
+	PerCommitGit            bool
 }
 
 type RepositoryCommit struct {
@@ -450,6 +461,7 @@ type RepositoryRefreshAttempt struct {
 	DurationMilliseconds int64
 	CommitSha            *string
 	Diagnostic           *string
+	RangePosition        int64
 }
 
 type RepositoryTrackedBranchCommit struct {
@@ -475,15 +487,9 @@ type Run struct {
 	Snapshot                   []byte
 	CreatedAt                  pgtype.Timestamptz
 	AssignedAt                 pgtype.Timestamptz
-	PreparingAt                pgtype.Timestamptz
-	StartedAt                  pgtype.Timestamptz
 	FinishedAt                 pgtype.Timestamptz
-	LastObservedAt             pgtype.Timestamptz
 	CancellationRequestedAt    pgtype.Timestamptz
-	JobUid                     *string
 	OutcomeReason              *string
-	OutcomeMessage             *string
-	ExitCode                   *int32
 	CreatedByPrincipalID       pgtype.UUID
 	CreatedBySnapshot          []byte
 	CanceledByPrincipalID      pgtype.UUID
@@ -497,16 +503,87 @@ type Run struct {
 	ReviewDecidedBySnapshot    []byte
 	ReviewDecidedAt            pgtype.Timestamptz
 	ReviewComment              *string
-	ActionImageID              *string
-	CheckoutImageID            *string
-	HarnessImageID             *string
 	ServerGateReleaseEvidence  []byte
+	CurrentExecutionKind       string
+	StrictFifo                 bool
+	QueueOrder                 int64
 }
 
 type RunArtifactInput struct {
-	RunID      pgtype.UUID
-	InputName  string
-	ArtifactID pgtype.UUID
+	RunID         pgtype.UUID
+	InputName     string
+	ArtifactID    pgtype.UUID
+	ExecutionKind string
+	Sha256        string
+}
+
+type RunDetail struct {
+	ID                         pgtype.UUID
+	Phase                      string
+	Outcome                    *string
+	RepositoryID               pgtype.UUID
+	CatalogRevisionID          pgtype.UUID
+	CommitSha                  string
+	TargetName                 string
+	ActionName                 string
+	Parameters                 []byte
+	PlacementName              string
+	ClusterName                string
+	Source                     []byte
+	IdempotencyKey             *string
+	RequestDigest              string
+	Snapshot                   []byte
+	CreatedAt                  pgtype.Timestamptz
+	AssignedAt                 pgtype.Timestamptz
+	FinishedAt                 pgtype.Timestamptz
+	CancellationRequestedAt    pgtype.Timestamptz
+	OutcomeReason              *string
+	CreatedByPrincipalID       pgtype.UUID
+	CreatedBySnapshot          []byte
+	CanceledByPrincipalID      pgtype.UUID
+	CanceledBySnapshot         []byte
+	RerunOfRunID               pgtype.UUID
+	RerunMode                  *string
+	TargetID                   pgtype.UUID
+	TargetRelevanceCommitSha   *string
+	ReviewState                string
+	ReviewDecidedByPrincipalID pgtype.UUID
+	ReviewDecidedBySnapshot    []byte
+	ReviewDecidedAt            pgtype.Timestamptz
+	ReviewComment              *string
+	ServerGateReleaseEvidence  []byte
+	CurrentExecutionKind       string
+	PreparingAt                pgtype.Timestamptz
+	StartedAt                  pgtype.Timestamptz
+	LastObservedAt             pgtype.Timestamptz
+	JobUid                     *string
+	ActionImageID              *string
+	CheckoutImageID            *string
+	HarnessImageID             *string
+	OutcomeMessage             *string
+	ExitCode                   *int32
+	ExecutionID                pgtype.UUID
+}
+
+type RunExecution struct {
+	ID              pgtype.UUID
+	RunID           pgtype.UUID
+	Kind            string
+	Phase           string
+	Outcome         *string
+	CreatedAt       pgtype.Timestamptz
+	AssignedAt      pgtype.Timestamptz
+	PreparingAt     pgtype.Timestamptz
+	StartedAt       pgtype.Timestamptz
+	FinishedAt      pgtype.Timestamptz
+	LastObservedAt  pgtype.Timestamptz
+	JobUid          *string
+	ActionImageID   *string
+	CheckoutImageID *string
+	HarnessImageID  *string
+	OutcomeReason   *string
+	OutcomeMessage  *string
+	ExitCode        *int32
 }
 
 type RunGate struct {
@@ -584,6 +661,12 @@ type ServerGateScopeEvent struct {
 	WindowDigest     *string
 }
 
+type StrictTargetHead struct {
+	TargetID   pgtype.UUID
+	RunID      pgtype.UUID
+	DeliveryID pgtype.UUID
+}
+
 type SubjectGateEvaluationDemand struct {
 	SubjectType       string
 	SubjectID         pgtype.UUID
@@ -623,6 +706,13 @@ type Target struct {
 	LastAttemptedSyncRunID  pgtype.UUID
 	LastSuccessfulSyncRunID pgtype.UUID
 	MaximumActiveRuns       int32
+	StrictFifo              bool
+}
+
+type TargetRunOccupant struct {
+	ID         pgtype.UUID
+	TargetID   pgtype.UUID
+	AssignedAt pgtype.Timestamptz
 }
 
 type WaitingGateRequirement struct {

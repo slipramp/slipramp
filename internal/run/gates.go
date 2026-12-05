@@ -22,7 +22,8 @@ func (s *Service) GateSummaries(
 ) (map[uuid.UUID]gate.Summary, error) {
 	ids := make([]uuid.UUID, 0, len(records))
 	for _, record := range records {
-		if record.Snapshot.Action.Intent != catalog.ActionIntentPreview || len(record.Snapshot.Action.Gates) > 0 {
+		action := record.ExecutionSpec()
+		if action.Intent != catalog.ActionIntentPreview || len(action.Gates) > 0 {
 			ids = append(ids, record.ID)
 		}
 	}

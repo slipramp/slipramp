@@ -40,7 +40,7 @@ func (d *Database) RecordGateOverride(ctx context.Context, request gate.Override
 	id := databaseUUID(request.SubjectID)
 	// Serialize with assignment, Promotion release, cancellation and other decisions.
 	if request.Subject == gate.RunSubject {
-		_, err = queries.GetRunForCancel(ctx, id)
+		_, err = queries.GetRunForUpdate(ctx, id)
 	} else {
 		_, err = queries.LockPromotion(ctx, id)
 	}
