@@ -32,7 +32,7 @@ export default function RepositoryRefreshAttempts({ loaderData }: Route.Componen
   return (
     <Stack gap="md">
       <SectionHeader
-        description={`The latest ${repositoryDetailListLimit} periodic and requested attempts, newest first.`}
+        description="Shows the initial result and changes in outcome, commit, or diagnostic."
         title="Refresh attempts"
       />
       <Paper withBorder>

@@ -438,9 +438,13 @@ func TestRepositoryRefreshAttemptHandlers(t *testing.T) {
 		CommitSHA:    &commitSHA,
 		Diagnostic:   &diagnostic,
 	}
+	retained := attempt
+	retained.ID = uuid.New()
+	retained.Source = repository.RefreshSourcePeriodic
+	retained.StartedAt = startedAt.Add(-time.Minute)
 	repositories := &recordingRepositoryService{
 		attempt:  attempt,
-		attempts: repository.RefreshAttemptPage{Items: []repository.RefreshAttempt{attempt}, Total: 1},
+		attempts: repository.RefreshAttemptPage{Items: []repository.RefreshAttempt{retained}, Total: 1},
 	}
 	httpHandler := newAdminTestHandler(&recordingClusterService{}, nil, repositories, nil, nil, nil, nil)
 
@@ -452,8 +456,8 @@ func TestRepositoryRefreshAttemptHandlers(t *testing.T) {
 	)
 	refreshResponse := httptest.NewRecorder()
 	httpHandler.ServeHTTP(refreshResponse, refreshRequest)
-	if refreshResponse.Code != http.StatusCreated {
-		t.Fatalf("refresh status = %d, want %d: %s", refreshResponse.Code, http.StatusCreated, refreshResponse.Body)
+	if refreshResponse.Code != http.StatusOK {
+		t.Fatalf("refresh status = %d, want %d: %s", refreshResponse.Code, http.StatusOK, refreshResponse.Body)
 	}
 	if repositories.refreshID != repositoryID {
 		t.Errorf("requested repository ID = %s, want %s", repositories.refreshID, repositoryID)
@@ -484,7 +488,7 @@ func TestRepositoryRefreshAttemptHandlers(t *testing.T) {
 	if err := json.NewDecoder(listResponse.Body).Decode(&page); err != nil {
 		t.Fatalf("decode list response: %v", err)
 	}
-	if page.Total != 1 || page.Limit != 10 || len(page.Items) != 1 || page.Items[0].ID != attemptID {
+	if page.Total != 1 || page.Limit != 10 || len(page.Items) != 1 || page.Items[0].ID != retained.ID {
 		t.Errorf("refresh attempt list = %#v", page)
 	}
 }

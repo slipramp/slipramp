@@ -3706,9 +3706,9 @@ export type RefreshRepositoryError = RefreshRepositoryErrors[keyof RefreshReposi
 
 export type RefreshRepositoryResponses = {
   /**
-   * Requested refresh completed and its attempt was recorded.
+   * Requested refresh completed.
    */
-  201: RepositoryRefreshAttempt;
+  200: RepositoryRefreshAttempt;
 };
 
 export type RefreshRepositoryResponse =

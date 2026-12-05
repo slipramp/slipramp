@@ -41,11 +41,14 @@ per-Repository path:
 Repository contents, archives, and source bundles are never persisted in
 PostgreSQL or object storage. Execution Jobs clone their exact commit directly.
 
-Each refresh records an immutable attempt with source, timing, fetched head when
-known, outcome, and a bounded non-sensitive diagnostic on failure. Fetch failure
-and catalog rejection remain distinct. Revalidating an already accepted head
-records another attempt but does not change Target relevance or create trigger
-deliveries. Invalid heads never replace the last valid active revision.
+The Server updates the Repository's latest refresh status and timestamps on
+every completed refresh. History retains up to 50 immutable attempts per
+Repository, recording the first result and subsequent changes to the outcome,
+fetched commit, or bounded non-sensitive diagnostic. Each entry includes the
+source and timing of the attempt that recorded the change. A requested refresh
+always returns its completed result.
+Revalidating an already accepted head leaves Target relevance and trigger
+deliveries unchanged. Invalid heads never replace the last valid active revision.
 
 Every accepted Repository commit has its own catalog revision, even when its
 catalog is identical to another commit. The revision retains the exact commit

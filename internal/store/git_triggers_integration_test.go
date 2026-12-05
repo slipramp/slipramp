@@ -62,7 +62,8 @@ func TestGitTriggerDeliveryLifecycleIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list unchanged-head refresh attempts: %v", err)
 	}
-	if attempts.Total != 2 || attempts.Items[0].Outcome != repository.RefreshOutcomeAccepted ||
+	if attempts.Total != 1 || len(attempts.Items) != 1 || attempts.Items[0].ID != initial.AttemptID ||
+		attempts.Items[0].Outcome != repository.RefreshOutcomeAccepted ||
 		attempts.Items[0].CommitSHA == nil || *attempts.Items[0].CommitSHA != commitA {
 		t.Errorf("unchanged-head refresh attempts = %#v", attempts)
 	}

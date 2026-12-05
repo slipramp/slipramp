@@ -21,7 +21,7 @@ func recordRepositoryRefreshAttempt(
 	result repository.RefreshResult,
 ) error {
 	attempt := result.Attempt(uuid.UUID(repositoryID.Bytes))
-	err := queries.CreateRepositoryRefreshAttempt(ctx, storedb.CreateRepositoryRefreshAttemptParams{
+	params := storedb.CreateChangedRepositoryRefreshAttemptParams{
 		ID:                   databaseUUID(attempt.ID),
 		RepositoryID:         repositoryID,
 		Source:               string(attempt.Source),
@@ -30,9 +30,14 @@ func recordRepositoryRefreshAttempt(
 		DurationMilliseconds: attempt.Duration.Milliseconds(),
 		CommitSha:            attempt.CommitSHA,
 		Diagnostic:           attempt.Diagnostic,
-	})
+	}
+	// The caller holds the Repository row lock across the comparison and insert.
+	inserted, err := queries.CreateChangedRepositoryRefreshAttempt(ctx, params)
 	if err != nil {
 		return fmt.Errorf("record repository refresh attempt: %w", err)
+	}
+	if inserted == 0 {
+		return nil
 	}
 
 	err = queries.PruneRepositoryRefreshAttempts(ctx, storedb.PruneRepositoryRefreshAttemptsParams{

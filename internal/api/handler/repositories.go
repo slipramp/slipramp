@@ -112,14 +112,7 @@ func (h *Handler) RefreshRepository(
 	if err != nil {
 		return nil, err
 	}
-	location := "/api/v1/repositories/" + request.RepositoryID.String() + "/refresh-attempts"
-
-	return api.RefreshRepository201JSONResponse{
-		Body: items[0],
-		Headers: api.RefreshRepository201ResponseHeaders{
-			Location: &location,
-		},
-	}, nil
+	return api.RefreshRepository200JSONResponse(items[0]), nil
 }
 
 func (h *Handler) ListRepositories(

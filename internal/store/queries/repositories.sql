@@ -135,7 +135,7 @@ SET refresh_status = 'failed',
 WHERE id = sqlc.arg(id)
   AND removed_at IS NULL;
 
--- name: CreateRepositoryRefreshAttempt :exec
+-- name: CreateChangedRepositoryRefreshAttempt :execrows
 INSERT INTO repository_refresh_attempts (
     id,
     repository_id,
@@ -145,15 +145,28 @@ INSERT INTO repository_refresh_attempts (
     duration_milliseconds,
     commit_sha,
     diagnostic
-) VALUES (
-    sqlc.arg(id),
-    sqlc.arg(repository_id),
-    sqlc.arg(source),
-    sqlc.arg(outcome),
-    sqlc.arg(started_at),
-    sqlc.arg(duration_milliseconds),
-    sqlc.narg(commit_sha),
-    sqlc.narg(diagnostic)
+)
+SELECT
+    sqlc.arg(id)::uuid,
+    sqlc.arg(repository_id)::uuid,
+    sqlc.arg(source)::text,
+    sqlc.arg(outcome)::text,
+    sqlc.arg(started_at)::timestamptz,
+    sqlc.arg(duration_milliseconds)::bigint,
+    sqlc.narg(commit_sha)::text,
+    sqlc.narg(diagnostic)::text
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM (
+        SELECT outcome, commit_sha, diagnostic
+        FROM repository_refresh_attempts
+        WHERE repository_id = sqlc.arg(repository_id)
+        ORDER BY started_at DESC, id DESC
+        LIMIT 1
+    ) AS latest
+    WHERE (latest.outcome, latest.commit_sha, latest.diagnostic) IS NOT DISTINCT FROM (
+        sqlc.arg(outcome)::text, sqlc.narg(commit_sha)::text, sqlc.narg(diagnostic)::text
+    )
 );
 
 -- name: PruneRepositoryRefreshAttempts :exec

@@ -634,7 +634,7 @@ export const updateRepository = <ThrowOnError extends boolean = false>(
 /**
  * List repository refresh attempts
  *
- * Lists the retained immutable refresh attempts for one active repository, newest first.
+ * Lists retained refresh attempts, newest first. Bounded history records the first completed attempt and subsequent changes to the outcome, fetched commit, or diagnostic.
  */
 export const listRepositoryRefreshAttempts = <ThrowOnError extends boolean = false>(
   options: Options<ListRepositoryRefreshAttemptsData, ThrowOnError>,
@@ -667,7 +667,7 @@ export const listRepositoryRefreshAttempts = <ThrowOnError extends boolean = fal
 /**
  * Refresh a repository now
  *
- * Starts one requested repository refresh through the same serialized fetch, validation, catalog activation, and Git-trigger delivery path used by periodic refreshes. The response is the completed durable attempt.
+ * Starts one requested repository refresh through the same serialized fetch, validation, catalog activation, and Git-trigger delivery path used by periodic refreshes. The response describes the completed attempt. The attempt appears in history if it is the first or the result changed.
  */
 export const refreshRepository = <ThrowOnError extends boolean = false>(
   options: Options<RefreshRepositoryData, ThrowOnError>,

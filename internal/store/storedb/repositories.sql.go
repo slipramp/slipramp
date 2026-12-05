@@ -57,6 +57,69 @@ func (q *Queries) CountRepositoryRefreshStates(ctx context.Context) ([]CountRepo
 	return items, nil
 }
 
+const createChangedRepositoryRefreshAttempt = `-- name: CreateChangedRepositoryRefreshAttempt :execrows
+INSERT INTO repository_refresh_attempts (
+    id,
+    repository_id,
+    source,
+    outcome,
+    started_at,
+    duration_milliseconds,
+    commit_sha,
+    diagnostic
+)
+SELECT
+    $1::uuid,
+    $2::uuid,
+    $3::text,
+    $4::text,
+    $5::timestamptz,
+    $6::bigint,
+    $7::text,
+    $8::text
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM (
+        SELECT outcome, commit_sha, diagnostic
+        FROM repository_refresh_attempts
+        WHERE repository_id = $2
+        ORDER BY started_at DESC, id DESC
+        LIMIT 1
+    ) AS latest
+    WHERE (latest.outcome, latest.commit_sha, latest.diagnostic) IS NOT DISTINCT FROM (
+        $4::text, $7::text, $8::text
+    )
+)
+`
+
+type CreateChangedRepositoryRefreshAttemptParams struct {
+	ID                   pgtype.UUID
+	RepositoryID         pgtype.UUID
+	Source               string
+	Outcome              string
+	StartedAt            pgtype.Timestamptz
+	DurationMilliseconds int64
+	CommitSha            *string
+	Diagnostic           *string
+}
+
+func (q *Queries) CreateChangedRepositoryRefreshAttempt(ctx context.Context, arg CreateChangedRepositoryRefreshAttemptParams) (int64, error) {
+	result, err := q.db.Exec(ctx, createChangedRepositoryRefreshAttempt,
+		arg.ID,
+		arg.RepositoryID,
+		arg.Source,
+		arg.Outcome,
+		arg.StartedAt,
+		arg.DurationMilliseconds,
+		arg.CommitSha,
+		arg.Diagnostic,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createRepository = `-- name: CreateRepository :one
 INSERT INTO repositories (
     id,
@@ -158,53 +221,6 @@ func (q *Queries) CreateRepository(ctx context.Context, arg CreateRepositoryPara
 		&i.RefreshFailureStartedAt,
 	)
 	return i, err
-}
-
-const createRepositoryRefreshAttempt = `-- name: CreateRepositoryRefreshAttempt :exec
-INSERT INTO repository_refresh_attempts (
-    id,
-    repository_id,
-    source,
-    outcome,
-    started_at,
-    duration_milliseconds,
-    commit_sha,
-    diagnostic
-) VALUES (
-    $1,
-    $2,
-    $3,
-    $4,
-    $5,
-    $6,
-    $7,
-    $8
-)
-`
-
-type CreateRepositoryRefreshAttemptParams struct {
-	ID                   pgtype.UUID
-	RepositoryID         pgtype.UUID
-	Source               string
-	Outcome              string
-	StartedAt            pgtype.Timestamptz
-	DurationMilliseconds int64
-	CommitSha            *string
-	Diagnostic           *string
-}
-
-func (q *Queries) CreateRepositoryRefreshAttempt(ctx context.Context, arg CreateRepositoryRefreshAttemptParams) error {
-	_, err := q.db.Exec(ctx, createRepositoryRefreshAttempt,
-		arg.ID,
-		arg.RepositoryID,
-		arg.Source,
-		arg.Outcome,
-		arg.StartedAt,
-		arg.DurationMilliseconds,
-		arg.CommitSha,
-		arg.Diagnostic,
-	)
-	return err
 }
 
 const getActiveRepository = `-- name: GetActiveRepository :one

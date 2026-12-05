@@ -7184,14 +7184,14 @@ type ClientInterface interface {
 
 	// ListRepositoryRefreshAttempts List repository refresh attempts
 	//
-	// Lists the retained immutable refresh attempts for one active repository, newest first.
+	// Lists retained refresh attempts, newest first. Bounded history records the first completed attempt and subsequent changes to the outcome, fetched commit, or diagnostic.
 	//
 	// Corresponds with GET /api/v1/repositories/{repositoryId}/refresh-attempts (the `ListRepositoryRefreshAttempts` operationId).
 	ListRepositoryRefreshAttempts(ctx context.Context, repositoryID openapi_types.UUID, params *ListRepositoryRefreshAttemptsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RefreshRepository Refresh a repository now
 	//
-	// Starts one requested repository refresh through the same serialized fetch, validation, catalog activation, and Git-trigger delivery path used by periodic refreshes. The response is the completed durable attempt.
+	// Starts one requested repository refresh through the same serialized fetch, validation, catalog activation, and Git-trigger delivery path used by periodic refreshes. The response describes the completed attempt. The attempt appears in history if it is the first or the result changed.
 	//
 	// Corresponds with POST /api/v1/repositories/{repositoryId}/refresh-attempts (the `RefreshRepository` operationId).
 	RefreshRepository(ctx context.Context, repositoryID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9006,7 +9006,7 @@ func (c *Client) GetCommit(ctx context.Context, repositoryID openapi_types.UUID,
 
 // ListRepositoryRefreshAttempts List repository refresh attempts
 //
-// Lists the retained immutable refresh attempts for one active repository, newest first.
+// Lists retained refresh attempts, newest first. Bounded history records the first completed attempt and subsequent changes to the outcome, fetched commit, or diagnostic.
 //
 // Corresponds with GET /api/v1/repositories/{repositoryId}/refresh-attempts (the `ListRepositoryRefreshAttempts` operationId).
 func (c *Client) ListRepositoryRefreshAttempts(ctx context.Context, repositoryID openapi_types.UUID, params *ListRepositoryRefreshAttemptsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9023,7 +9023,7 @@ func (c *Client) ListRepositoryRefreshAttempts(ctx context.Context, repositoryID
 
 // RefreshRepository Refresh a repository now
 //
-// Starts one requested repository refresh through the same serialized fetch, validation, catalog activation, and Git-trigger delivery path used by periodic refreshes. The response is the completed durable attempt.
+// Starts one requested repository refresh through the same serialized fetch, validation, catalog activation, and Git-trigger delivery path used by periodic refreshes. The response describes the completed attempt. The attempt appears in history if it is the first or the result changed.
 //
 // Corresponds with POST /api/v1/repositories/{repositoryId}/refresh-attempts (the `RefreshRepository` operationId).
 func (c *Client) RefreshRepository(ctx context.Context, repositoryID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15898,7 +15898,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListRepositoryRefreshAttemptsWithResponse List repository refresh attempts
 	//
-	// Lists the retained immutable refresh attempts for one active repository, newest first.
+	// Lists retained refresh attempts, newest first. Bounded history records the first completed attempt and subsequent changes to the outcome, fetched commit, or diagnostic.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -15907,7 +15907,7 @@ type ClientWithResponsesInterface interface {
 
 	// RefreshRepositoryWithResponse Refresh a repository now
 	//
-	// Starts one requested repository refresh through the same serialized fetch, validation, catalog activation, and Git-trigger delivery path used by periodic refreshes. The response is the completed durable attempt.
+	// Starts one requested repository refresh through the same serialized fetch, validation, catalog activation, and Git-trigger delivery path used by periodic refreshes. The response describes the completed attempt. The attempt appears in history if it is the first or the result changed.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -21599,16 +21599,11 @@ func (r ListRepositoryRefreshAttemptsResponse) ContentType() string {
 	return ""
 }
 
-// RefreshRepositoryResponse201Headers the declared response headers of an HTTP 201 response for RefreshRepository
-type RefreshRepositoryResponse201Headers struct {
-	Location *string
-}
-
 type RefreshRepositoryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *RepositoryRefreshAttempt
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RepositoryRefreshAttempt
 	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
 	ApplicationProblemJSON400 *Problem
 	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
@@ -21621,13 +21616,11 @@ type RefreshRepositoryResponse struct {
 	ApplicationProblemJSON405 *Problem
 	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
 	ApplicationProblemJSON500 *Problem
-	// Headers201 the parsed response headers for an HTTP 201 response
-	Headers201 *RefreshRepositoryResponse201Headers
 }
 
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r RefreshRepositoryResponse) GetJSON201() *RepositoryRefreshAttempt {
-	return r.JSON201
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RefreshRepositoryResponse) GetJSON200() *RepositoryRefreshAttempt {
+	return r.JSON200
 }
 
 // GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
@@ -25374,7 +25367,7 @@ func (c *ClientWithResponses) GetCommitWithResponse(ctx context.Context, reposit
 
 // ListRepositoryRefreshAttemptsWithResponse List repository refresh attempts
 //
-// Lists the retained immutable refresh attempts for one active repository, newest first.
+// Lists retained refresh attempts, newest first. Bounded history records the first completed attempt and subsequent changes to the outcome, fetched commit, or diagnostic.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -25389,7 +25382,7 @@ func (c *ClientWithResponses) ListRepositoryRefreshAttemptsWithResponse(ctx cont
 
 // RefreshRepositoryWithResponse Refresh a repository now
 //
-// Starts one requested repository refresh through the same serialized fetch, validation, catalog activation, and Git-trigger delivery path used by periodic refreshes. The response is the completed durable attempt.
+// Starts one requested repository refresh through the same serialized fetch, validation, catalog activation, and Git-trigger delivery path used by periodic refreshes. The response describes the completed attempt. The attempt appears in history if it is the first or the result changed.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -30494,12 +30487,12 @@ func ParseRefreshRepositoryResponse(rsp *http.Response) (*RefreshRepositoryRespo
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest RepositoryRefreshAttempt
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON201 = &dest
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest Problem
@@ -30543,19 +30536,6 @@ func ParseRefreshRepositoryResponse(rsp *http.Response) (*RefreshRepositoryRespo
 		}
 		response.ApplicationProblemJSON500 = &dest
 
-	}
-
-	switch {
-	case rsp.StatusCode == 201:
-		var headers RefreshRepositoryResponse201Headers
-		if values := rsp.Header.Values("Location"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.Location = &value
-		}
-		response.Headers201 = &headers
 	}
 
 	return response, nil
@@ -43804,26 +43784,16 @@ type RefreshRepositoryResponseObject interface {
 	VisitRefreshRepositoryResponse(w http.ResponseWriter) error
 }
 
-type RefreshRepository201ResponseHeaders struct {
-	Location *string
-}
+type RefreshRepository200JSONResponse RepositoryRefreshAttempt
 
-type RefreshRepository201JSONResponse struct {
-	Body    RepositoryRefreshAttempt
-	Headers RefreshRepository201ResponseHeaders
-}
-
-func (response RefreshRepository201JSONResponse) VisitRefreshRepositoryResponse(w http.ResponseWriter) error {
+func (response RefreshRepository200JSONResponse) VisitRefreshRepositoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	if response.Headers.Location != nil {
-		w.Header().Set("Location", fmt.Sprint(*response.Headers.Location))
-	}
-	w.WriteHeader(201)
+	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
 }
