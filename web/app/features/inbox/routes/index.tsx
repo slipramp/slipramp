@@ -10,6 +10,7 @@ import {
   IconArrowsDiff,
   IconGitBranch,
   IconGitPullRequest,
+  IconHelpCircle,
   IconLoader,
   IconPlayerStop,
   IconPackageImport,
@@ -28,6 +29,7 @@ import {
   listPromotionBranchDrift,
   listPromotionProjects,
   listPromotionStages,
+  listTargets,
   type Inbox as InboxProjection,
   type InboxItem,
   type ReadinessResponse,
@@ -40,6 +42,7 @@ import { pageTitle } from "~/shared/page-title";
 import { asReadinessResponse } from "~/features/inbox/readiness";
 import { runActivityOptions } from "~/features/runs/run-status";
 import { useActivityRefresh } from "~/features/shell/activity-refresh";
+import { targetFilterPath } from "~/features/targets/target-filter";
 
 import type { Route } from "./+types/index";
 
@@ -51,20 +54,40 @@ export function meta() {
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const client = createServerAPIClient(request, context);
-  const [inboxResult, projectResult, branchDriftResult, newerFreightResult, readinessResult] =
-    await Promise.all([
-      getInbox({ client }),
-      listPromotionProjects({ client, query: { limit: 1 } }),
-      listPromotionBranchDrift({ client, query: { limit: 1, status: "drifted" } }),
-      listPromotionStages({ client, query: { limit: 1, newerFreight: true } }),
-      getReadiness({ client }),
-    ]);
+  const [
+    inboxResult,
+    outOfSyncTargetsResult,
+    unknownSyncTargetsResult,
+    projectResult,
+    branchDriftResult,
+    newerFreightResult,
+    readinessResult,
+  ] = await Promise.all([
+    getInbox({ client }),
+    listTargets({ client, query: { limit: 1, syncStatus: "different" } }),
+    listTargets({ client, query: { limit: 1, syncStatus: "unknown" } }),
+    listPromotionProjects({ client, query: { limit: 1 } }),
+    listPromotionBranchDrift({ client, query: { limit: 1, status: "drifted" } }),
+    listPromotionStages({ client, query: { limit: 1, newerFreight: true } }),
+    getReadiness({ client }),
+  ]);
 
   return {
     inbox: inboxResult.data,
     inboxError: inboxResult.error
       ? problemDetail(inboxResult.error, "The operational Inbox could not be loaded.")
       : undefined,
+    targetSync: {
+      outOfSync: outOfSyncTargetsResult.data?.total,
+      unknown: unknownSyncTargetsResult.data?.total,
+      error:
+        !outOfSyncTargetsResult.data || !unknownSyncTargetsResult.data
+          ? problemDetail(
+              outOfSyncTargetsResult.error ?? unknownSyncTargetsResult.error,
+              "Target sync counts could not be loaded.",
+            )
+          : undefined,
+    },
     projectError: projectResult.error
       ? problemDetail(projectResult.error, "Kargo Project status could not be loaded.")
       : undefined,
@@ -137,6 +160,7 @@ export default function Inbox({ loaderData }: Route.ComponentProps) {
         <Grid.Col span={{ base: 12, lg: 4 }}>
           <Stack gap="lg">
             <RunActivity activity={inbox?.activity} />
+            <TargetSyncStatus {...loaderData.targetSync} />
             <KargoStatus
               branchDriftError={loaderData.branchDriftError}
               branchDriftTotal={loaderData.branchDriftTotal}
@@ -369,6 +393,58 @@ function RunActivity({ activity }: Readonly<{ activity?: InboxProjection["activi
           variant="subtle"
         >
           View run history
+        </Button>
+      </Stack>
+    </Paper>
+  );
+}
+
+function TargetSyncStatus({
+  error,
+  outOfSync,
+  unknown,
+}: Readonly<{ error?: string; outOfSync?: number; unknown?: number }>) {
+  return (
+    <Paper p="md" withBorder>
+      <Stack gap="md">
+        <Group gap="xs">
+          <ThemeIcon color="lilac" size="md" variant="light">
+            <IconTargetArrow aria-hidden size={17} />
+          </ThemeIcon>
+          <Text fw={650}>Target sync</Text>
+        </Group>
+        <SummaryLinks
+          indicators={[
+            {
+              color: "yellow",
+              href: targetFilterPath("syncStatus", "different"),
+              icon: IconArrowsDiff,
+              label: "Out of sync",
+              value: outOfSync,
+            },
+            {
+              color: "gray",
+              href: targetFilterPath("syncStatus", "unknown"),
+              icon: IconHelpCircle,
+              label: "Unknown",
+              value: unknown,
+            },
+          ]}
+          emptyMessage="No out-of-sync or unknown Targets."
+        />
+        {error ? (
+          <Text c="red" size="xs">
+            {error}
+          </Text>
+        ) : null}
+        <Button
+          component={Link}
+          fullWidth
+          rightSection={<IconArrowRight aria-hidden size={14} />}
+          to="/targets"
+          variant="subtle"
+        >
+          View all Targets
         </Button>
       </Stack>
     </Paper>

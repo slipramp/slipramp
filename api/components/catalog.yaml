@@ -857,6 +857,17 @@ TargetStatus:
     reconciliation:
       $ref: "#/TargetReconciliationStatus"
 
+TargetSyncStatusFilter:
+  type: string
+  enum:
+    - matched
+    - different
+    - unknown
+    - different-or-unknown
+  description: >-
+    Select synced, out-of-sync, or unknown targets, or show out-of-sync and
+    unknown targets together. All options require a current sync Action.
+
 TargetReconciliationStatus:
   type: object
   additionalProperties: false

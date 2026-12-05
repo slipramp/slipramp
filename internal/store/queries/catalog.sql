@@ -212,8 +212,23 @@ JOIN catalog_revisions
 JOIN catalog_targets
   ON catalog_targets.catalog_snapshot_id = catalog_revisions.catalog_snapshot_id
  AND catalog_targets.name = targets.name
+LEFT JOIN runs AS successful_sync
+  ON successful_sync.id = targets.last_successful_sync_run_id
 WHERE targets.archived_at IS NULL
   AND repositories.removed_at IS NULL
+  AND (
+      sqlc.narg(sync_status)::text IS NULL
+      OR (
+          (catalog_targets.definition->'spec'->'actions') ? 'sync'
+          AND CASE
+              WHEN successful_sync.target_relevance_commit_sha IS NULL
+                  THEN sqlc.narg(sync_status) IN ('unknown', 'different-or-unknown')
+              WHEN successful_sync.target_relevance_commit_sha = targets.desired_commit_sha
+                  THEN sqlc.narg(sync_status) = 'matched'
+              ELSE sqlc.narg(sync_status) IN ('different', 'different-or-unknown')
+          END
+      )
+  )
   AND (
       sqlc.narg(repository_id)::uuid IS NULL
       OR targets.repository_id = sqlc.narg(repository_id)
@@ -345,8 +360,23 @@ JOIN catalog_revisions
 JOIN catalog_targets
   ON catalog_targets.catalog_snapshot_id = catalog_revisions.catalog_snapshot_id
  AND catalog_targets.name = targets.name
+LEFT JOIN runs AS successful_sync
+  ON successful_sync.id = targets.last_successful_sync_run_id
 WHERE targets.archived_at IS NULL
   AND repositories.removed_at IS NULL
+  AND (
+      sqlc.narg(sync_status)::text IS NULL
+      OR (
+          (catalog_targets.definition->'spec'->'actions') ? 'sync'
+          AND CASE
+              WHEN successful_sync.target_relevance_commit_sha IS NULL
+                  THEN sqlc.narg(sync_status) IN ('unknown', 'different-or-unknown')
+              WHEN successful_sync.target_relevance_commit_sha = targets.desired_commit_sha
+                  THEN sqlc.narg(sync_status) = 'matched'
+              ELSE sqlc.narg(sync_status) IN ('different', 'different-or-unknown')
+          END
+      )
+  )
   AND (
       sqlc.narg(repository_id)::uuid IS NULL
       OR targets.repository_id = sqlc.narg(repository_id)

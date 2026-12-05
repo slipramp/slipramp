@@ -838,6 +838,7 @@ export type {
   TargetSummary,
   TargetSummaryList,
   TargetSyncRunCheckpoint,
+  TargetSyncStatusFilter,
   TerraformPlanReport,
   TerraformPlanReportSummary,
   TestRepositoryConnectionData,

@@ -111,6 +111,15 @@ func (h *Handler) ListTargets(
 	if problem != nil {
 		return api.ListTargets400ApplicationProblemPlusJSONResponse(*problem), nil
 	}
+	syncStatus := ""
+	if request.Params.SyncStatus != nil {
+		if !request.Params.SyncStatus.Valid() {
+			problem := NewProblem(http.StatusBadRequest, "syncStatus is invalid")
+
+			return api.ListTargets400ApplicationProblemPlusJSONResponse(problem), nil
+		}
+		syncStatus = string(*request.Params.SyncStatus)
+	}
 
 	targets, err := h.catalogs.ListTargets(
 		ctx,
@@ -119,6 +128,7 @@ func (h *Handler) ListTargets(
 			Query:        query,
 			Runtime:      runtime,
 			Placement:    placement,
+			SyncStatus:   syncStatus,
 			Limit:        int32(limit),
 			Offset:       int32(offset),
 		},

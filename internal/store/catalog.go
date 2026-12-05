@@ -96,6 +96,19 @@ func (d *Database) ListActiveTargets(
 	ctx context.Context,
 	filter catalog.TargetListFilter,
 ) (catalog.TargetList, error) {
+	// Evaluate the filter and load the displayed checkpoints from the same snapshot.
+	transaction, err := d.pool.BeginTx(ctx, pgx.TxOptions{
+		IsoLevel:   pgx.RepeatableRead,
+		AccessMode: pgx.ReadOnly,
+	})
+	if err != nil {
+		return catalog.TargetList{}, fmt.Errorf("begin active target list read: %w", err)
+	}
+	defer func() {
+		_ = transaction.Rollback(context.WithoutCancel(ctx))
+	}()
+	queries := d.queries.WithTx(transaction)
+
 	var repositoryID pgtype.UUID
 	if filter.RepositoryID != nil {
 		repositoryID = databaseUUID(*filter.RepositoryID)
@@ -113,25 +126,31 @@ func (d *Database) ListActiveTargets(
 	if filter.Placement != "" {
 		placement = &filter.Placement
 	}
+	var syncStatus *string
+	if filter.SyncStatus != "" {
+		syncStatus = &filter.SyncStatus
+	}
 
 	countParams := storedb.CountActiveTargetsParams{
 		RepositoryID: repositoryID,
 		SearchQuery:  searchQuery,
 		Runtime:      runtime,
 		Placement:    placement,
+		SyncStatus:   syncStatus,
 	}
-	total, err := d.queries.CountActiveTargets(ctx, countParams)
+	total, err := queries.CountActiveTargets(ctx, countParams)
 	if err != nil {
 		return catalog.TargetList{}, fmt.Errorf("count active targets: %w", err)
 	}
 
-	rows, err := d.queries.ListActiveTargets(
+	rows, err := queries.ListActiveTargets(
 		ctx,
 		storedb.ListActiveTargetsParams{
 			RepositoryID: repositoryID,
 			SearchQuery:  searchQuery,
 			Runtime:      runtime,
 			Placement:    placement,
+			SyncStatus:   syncStatus,
 			ResultLimit:  filter.Limit,
 			ResultOffset: filter.Offset,
 		},
@@ -143,9 +162,12 @@ func (d *Database) ListActiveTargets(
 	for _, row := range rows {
 		targetIDs = append(targetIDs, row.ID)
 	}
-	checkpoints, err := loadTargetSyncCheckpoints(ctx, d.queries, targetIDs)
+	checkpoints, err := loadTargetSyncCheckpoints(ctx, queries, targetIDs)
 	if err != nil {
 		return catalog.TargetList{}, err
+	}
+	if err := transaction.Commit(ctx); err != nil {
+		return catalog.TargetList{}, fmt.Errorf("commit active target list read: %w", err)
 	}
 
 	items := make([]catalog.TargetSummary, 0, len(rows))

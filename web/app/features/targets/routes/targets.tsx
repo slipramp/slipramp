@@ -1,16 +1,34 @@
 import { Alert, Anchor, Badge, Paper, Stack, Table, Text } from "@mantine/core";
-import { Link, redirect, type ShouldRevalidateFunctionArgs } from "react-router";
+import {
+  Link,
+  redirect,
+  replace,
+  useSearchParams,
+  type ShouldRevalidateFunctionArgs,
+} from "react-router";
 
 import { updateRunCreationSearchParams } from "~/features/runs/action-run";
 import { RunCreateMenu } from "~/features/runs/run-create-dialog";
 import { createServerAPIClient } from "~/api/client.server";
-import { listRepositories, listTargets, type TargetReconciliationStatus } from "~/api/generated";
+import {
+  listRepositories,
+  listTargets,
+  type TargetReconciliationStatus,
+  type TargetSyncStatusFilter,
+} from "~/api/generated";
 import { ListPagination, SearchParamFilters } from "~/shared/list-controls";
 import { CommitReference } from "~/features/commits/git-commit";
 import { RelativeTime } from "~/shared/display-values";
 import { EmptyState, PageHeader } from "~/shared/page";
 import { pageTitle } from "~/shared/page-title";
 import { pageFromSearchParam } from "~/shared/search-params";
+import {
+  clearTargetFiltersPath,
+  readTargetSyncStatusFilter,
+  targetFilterPath,
+  targetListFilterNames,
+  targetSyncStatusOptions,
+} from "~/features/targets/target-filter";
 import { activeTargetReconciliationPresentation } from "~/features/targets/target-reconciliation";
 
 import type { Route } from "./+types/targets";
@@ -42,6 +60,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const repositoryId = url.searchParams.get("repositoryId")?.trim() ?? "";
   const runtime = url.searchParams.get("runtime")?.trim() ?? "";
   const placement = url.searchParams.get("placement")?.trim() ?? "";
+  const { syncStatus, redirectTo } = readTargetSyncStatusFilter(url);
+  if (redirectTo) return replace(redirectTo);
   const requestedPage = pageFromSearchParam(url.searchParams.get("page"), pageSize);
   const client = createServerAPIClient(request, context);
   const offset = (requestedPage - 1) * pageSize;
@@ -56,6 +76,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
         repositoryId: repositoryId || undefined,
         runtime: runtime || undefined,
         placement: placement || undefined,
+        syncStatus,
       },
     }),
   ]);
@@ -76,6 +97,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       repositoryId,
       runtime,
       placement,
+      syncStatus,
       targets: [],
     };
   }
@@ -101,13 +123,20 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     repositoryId,
     runtime,
     placement,
+    syncStatus,
     targets: initialTargetsResult.data.items,
   };
 }
 
 export default function TargetIndex({ loaderData }: Route.ComponentProps) {
+  const [searchParams] = useSearchParams();
+  const clearFiltersPath = clearTargetFiltersPath(searchParams);
   const filtered = Boolean(
-    loaderData.query || loaderData.repositoryId || loaderData.runtime || loaderData.placement,
+    loaderData.query ||
+    loaderData.repositoryId ||
+    loaderData.runtime ||
+    loaderData.placement ||
+    loaderData.syncStatus,
   );
 
   return (
@@ -124,18 +153,23 @@ export default function TargetIndex({ loaderData }: Route.ComponentProps) {
       ) : (
         <>
           <TargetFilters
+            clearTo={clearFiltersPath}
+            preserve={[...new Set(searchParams.keys())].filter(
+              (name) => name !== "page" && !targetListFilterNames.includes(name),
+            )}
             query={loaderData.query}
             repositories={loaderData.repositories}
             repositoryId={loaderData.repositoryId}
             runtime={loaderData.runtime}
             placement={loaderData.placement}
+            syncStatus={loaderData.syncStatus}
           />
 
           {loaderData.targets.length === 0 ? (
             <EmptyState
               action={
                 filtered ? (
-                  <Anchor component={Link} to="/targets">
+                  <Anchor component={Link} to={clearFiltersPath}>
                     Clear filters
                   </Anchor>
                 ) : (
@@ -146,7 +180,7 @@ export default function TargetIndex({ loaderData }: Route.ComponentProps) {
               }
               description={
                 filtered
-                  ? "Try a different target, action, repository, Runtime, or Placement filter."
+                  ? "Change or clear the active filters to see more targets."
                   : "Connect a repository with an accepted catalog to populate this view."
               }
               title={filtered ? "No matching targets" : "No targets available"}
@@ -186,7 +220,7 @@ export default function TargetIndex({ loaderData }: Route.ComponentProps) {
                                 <Anchor
                                   component={Link}
                                   size="sm"
-                                  to={targetFilterPath(loaderData, "runtime", target.runtime)}
+                                  to={targetFilterPath("runtime", target.runtime, searchParams)}
                                 >
                                   {target.runtime}
                                 </Anchor>
@@ -198,7 +232,7 @@ export default function TargetIndex({ loaderData }: Route.ComponentProps) {
                                   c="dimmed"
                                   component={Link}
                                   size="xs"
-                                  to={targetFilterPath(loaderData, "placement", target.placement)}
+                                  to={targetFilterPath("placement", target.placement, searchParams)}
                                 >
                                   {target.placement}
                                 </Anchor>
@@ -288,22 +322,38 @@ function TargetReconciliationBadge({
 }
 
 function TargetFilters({
+  clearTo,
+  preserve,
   query,
   repositories,
   repositoryId,
   runtime,
   placement,
+  syncStatus,
 }: Readonly<{
+  clearTo: string;
+  preserve: string[];
   query: string;
   repositories: Array<{ id: string; name: string }>;
   repositoryId: string;
   runtime: string;
   placement: string;
+  syncStatus?: TargetSyncStatusFilter;
 }>) {
   return (
     <SearchParamFilters
-      clearTo="/targets"
+      clearTo={clearTo}
+      preserve={preserve}
       filters={[
+        {
+          active: Boolean(syncStatus),
+          alwaysVisible: true,
+          data: targetSyncStatusOptions,
+          kind: "select",
+          label: "Sync status",
+          name: "syncStatus",
+          value: syncStatus,
+        },
         {
           active: Boolean(query),
           kind: "text",
@@ -345,24 +395,4 @@ function TargetFilters({
       ]}
     />
   );
-}
-
-function targetFilterPath(
-  filters: Readonly<{
-    query: string;
-    repositoryId: string;
-    runtime: string;
-    placement: string;
-  }>,
-  name: "runtime" | "placement",
-  value: string,
-) {
-  const searchParams = new URLSearchParams();
-  if (filters.query) searchParams.set("q", filters.query);
-  if (filters.repositoryId) searchParams.set("repositoryId", filters.repositoryId);
-  if (filters.runtime) searchParams.set("runtime", filters.runtime);
-  if (filters.placement) searchParams.set("placement", filters.placement);
-  searchParams.set(name, value);
-
-  return `/targets?${searchParams.toString()}`;
 }

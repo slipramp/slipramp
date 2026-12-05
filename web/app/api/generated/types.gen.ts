@@ -2174,6 +2174,11 @@ export type ServerGateLockRequest = {
   expiresAt?: string;
 };
 
+/**
+ * Select synced, out-of-sync, or unknown targets, or show out-of-sync and unknown targets together. All options require a current sync Action.
+ */
+export type TargetSyncStatusFilter = "matched" | "different" | "unknown" | "different-or-unknown";
+
 export type ClusterPlacementScheduling = {
   name: CatalogName;
   namespace: CatalogName;
@@ -4666,6 +4671,10 @@ export type ListTargetsData = {
      * Limit targets to an exact target-level Placement default.
      */
     placement?: CatalogName;
+    /**
+     * Filter targets with a current sync Action by their reconciliation status.
+     */
+    syncStatus?: TargetSyncStatusFilter;
     /**
      * Case-insensitive target, repository, or action search.
      */

@@ -21,6 +21,7 @@ const filterDebounceMs = 250;
 
 type SearchParamFilterBase = {
   active: boolean;
+  alwaysVisible?: boolean;
   disabled?: boolean;
   label: string;
   name: string;
@@ -53,11 +54,16 @@ export function SearchParamFilters({
   const [searchParams] = useSearchParams();
   const submit = useSubmit();
   const submitTextFilters = useDebouncedCallback(submitFilters, filterDebounceMs);
-  const activeNames = filters.filter((filter) => filter.active).map((filter) => filter.name);
+  const visibleByDefault = filters
+    .filter((filter) => filter.active || filter.alwaysVisible)
+    .map((filter) => filter.name);
   const [addedNames, setAddedNames] = useState<string[]>([]);
   const addedFilterToFocus = useRef<string>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const visibleNames = [...activeNames.filter((name) => !addedNames.includes(name)), ...addedNames];
+  const visibleNames = [
+    ...visibleByDefault.filter((name) => !addedNames.includes(name)),
+    ...addedNames,
+  ];
 
   useEffect(() => {
     const name = addedFilterToFocus.current;
@@ -97,7 +103,10 @@ export function SearchParamFilters({
   function submitFilters(form: HTMLFormElement) {
     const nextSearchParams = new URLSearchParams();
     for (const [name, value] of new FormData(form)) {
-      if (typeof value === "string" && value.trim() !== "") {
+      if (typeof value !== "string") continue;
+      if (preserve.includes(name)) {
+        nextSearchParams.append(name, value);
+      } else if (value.trim() !== "") {
         nextSearchParams.append(name, value.trim());
       }
     }
@@ -205,15 +214,17 @@ export function SearchParamFilters({
                   <Box className="filter-clause-control">
                     <FilterControl filter={filter} />
                   </Box>
-                  <ActionIcon
-                    aria-label={`Remove ${filter.label} filter`}
-                    color="gray"
-                    onClick={() => removeFilter(filter)}
-                    type="button"
-                    variant="subtle"
-                  >
-                    <IconX aria-hidden size={16} />
-                  </ActionIcon>
+                  {filter.alwaysVisible ? null : (
+                    <ActionIcon
+                      aria-label={`Remove ${filter.label} filter`}
+                      color="gray"
+                      onClick={() => removeFilter(filter)}
+                      type="button"
+                      variant="subtle"
+                    >
+                      <IconX aria-hidden size={16} />
+                    </ActionIcon>
+                  )}
                 </Group>
               ))}
             </Stack>
@@ -225,6 +236,15 @@ export function SearchParamFilters({
 }
 
 function FilterControl({ filter }: Readonly<{ filter: SearchParamFilter }>) {
+  const select = useRef<HTMLSelectElement>(null);
+  const previousValue = useRef(filter.value);
+  useEffect(() => {
+    if (select.current && previousValue.current !== filter.value) {
+      select.current.value = filter.value ?? "";
+    }
+    previousValue.current = filter.value;
+  }, [filter.value]);
+
   if (filter.kind === "select") {
     return (
       <NativeSelect
@@ -232,6 +252,7 @@ function FilterControl({ filter }: Readonly<{ filter: SearchParamFilter }>) {
         data={filter.data}
         defaultValue={filter.value ?? ""}
         name={filter.name}
+        ref={select}
         onChange={(event) => {
           if (event.currentTarget.value !== "") return;
 

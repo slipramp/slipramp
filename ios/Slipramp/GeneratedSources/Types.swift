@@ -4763,6 +4763,15 @@ internal enum Components {
                 ])
             }
         }
+        /// Select synced, out-of-sync, or unknown targets, or show out-of-sync and unknown targets together. All options require a current sync Action.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TargetSyncStatusFilter`.
+        internal enum TargetSyncStatusFilter: String, Codable, Hashable, Sendable, CaseIterable {
+            case matched = "matched"
+            case different = "different"
+            case unknown = "unknown"
+            case differentOrUnknown = "different-or-unknown"
+        }
         /// - Remark: Generated from `#/components/schemas/PromotionSource`.
         internal enum PromotionSource: String, Codable, Hashable, Sendable, CaseIterable {
             case kargo = "kargo"
@@ -7404,6 +7413,10 @@ internal enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/api/v1/targets/GET/query/placement`.
                 internal var placement: Components.Schemas.CatalogName?
+                /// Filter targets with a current sync Action by their reconciliation status.
+                ///
+                /// - Remark: Generated from `#/paths/api/v1/targets/GET/query/syncStatus`.
+                internal var syncStatus: Components.Schemas.TargetSyncStatusFilter?
                 /// Case-insensitive target, repository, or action search.
                 ///
                 /// - Remark: Generated from `#/paths/api/v1/targets/GET/query/q`.
@@ -7422,6 +7435,7 @@ internal enum Operations {
                 ///   - repositoryId: Limit targets to one active repository.
                 ///   - runtime: Limit targets to an exact target-level Runtime default.
                 ///   - placement: Limit targets to an exact target-level Placement default.
+                ///   - syncStatus: Filter targets with a current sync Action by their reconciliation status.
                 ///   - q: Case-insensitive target, repository, or action search.
                 ///   - limit: Maximum number of target summaries to return.
                 ///   - offset: Zero-based offset into the matching target summaries.
@@ -7429,6 +7443,7 @@ internal enum Operations {
                     repositoryId: Swift.String? = nil,
                     runtime: Components.Schemas.CatalogName? = nil,
                     placement: Components.Schemas.CatalogName? = nil,
+                    syncStatus: Components.Schemas.TargetSyncStatusFilter? = nil,
                     q: Swift.String? = nil,
                     limit: Swift.Int? = nil,
                     offset: Swift.Int32? = nil
@@ -7436,6 +7451,7 @@ internal enum Operations {
                     self.repositoryId = repositoryId
                     self.runtime = runtime
                     self.placement = placement
+                    self.syncStatus = syncStatus
                     self.q = q
                     self.limit = limit
                     self.offset = offset

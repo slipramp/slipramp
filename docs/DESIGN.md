@@ -125,6 +125,9 @@ checkpoints when present, but Targets without it remain valid. Slipramp compares
 immutable desired and successful markers and never claims continuous
 infrastructure convergence.
 
+Sync status filters on the Target list apply to Targets with a current `sync`
+Action. The Unknown filter includes those without a trustworthy successful marker.
+
 ## State and consistency
 
 PostgreSQL transactions join state changes that must not diverge: catalog

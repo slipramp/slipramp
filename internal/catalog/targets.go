@@ -88,6 +88,7 @@ type TargetListFilter struct {
 	Query        string
 	Runtime      string
 	Placement    string
+	SyncStatus   string
 	Limit        int32
 	Offset       int32
 }

@@ -101,18 +101,33 @@ JOIN catalog_revisions
 JOIN catalog_targets
   ON catalog_targets.catalog_snapshot_id = catalog_revisions.catalog_snapshot_id
  AND catalog_targets.name = targets.name
+LEFT JOIN runs AS successful_sync
+  ON successful_sync.id = targets.last_successful_sync_run_id
 WHERE targets.archived_at IS NULL
   AND repositories.removed_at IS NULL
   AND (
-      $1::uuid IS NULL
-      OR targets.repository_id = $1
+      $1::text IS NULL
+      OR (
+          (catalog_targets.definition->'spec'->'actions') ? 'sync'
+          AND CASE
+              WHEN successful_sync.target_relevance_commit_sha IS NULL
+                  THEN $1 IN ('unknown', 'different-or-unknown')
+              WHEN successful_sync.target_relevance_commit_sha = targets.desired_commit_sha
+                  THEN $1 = 'matched'
+              ELSE $1 IN ('different', 'different-or-unknown')
+          END
+      )
   )
   AND (
-      $2::text IS NULL
-      OR catalog_targets.definition->'spec'->>'runtime' = $2
+      $2::uuid IS NULL
+      OR targets.repository_id = $2
   )
   AND (
       $3::text IS NULL
+      OR catalog_targets.definition->'spec'->>'runtime' = $3
+  )
+  AND (
+      $4::text IS NULL
       OR EXISTS (
           SELECT 1
           FROM jsonb_each(
@@ -121,28 +136,29 @@ WHERE targets.archived_at IS NULL
           WHERE coalesce(
               nullif(action.definition->>'placement', ''),
               catalog_targets.definition->'spec'->>'placement'
-          ) = $3
+          ) = $4
       )
   )
   AND (
-      $4::text IS NULL
-      OR strpos(lower(targets.name), lower($4)) > 0
-      OR strpos(lower(repositories.name), lower($4)) > 0
+      $5::text IS NULL
+      OR strpos(lower(targets.name), lower($5)) > 0
+      OR strpos(lower(repositories.name), lower($5)) > 0
       OR strpos(
           lower(coalesce(catalog_targets.definition->'metadata'->>'title', '')),
-          lower($4)
+          lower($5)
       ) > 0
       OR EXISTS (
           SELECT 1
           FROM jsonb_object_keys(
               catalog_targets.definition->'spec'->'actions'
           ) AS action(name)
-          WHERE strpos(lower(action.name), lower($4)) > 0
+          WHERE strpos(lower(action.name), lower($5)) > 0
       )
   )
 `
 
 type CountActiveTargetsParams struct {
+	SyncStatus   *string
 	RepositoryID pgtype.UUID
 	Runtime      *string
 	Placement    *string
@@ -151,6 +167,7 @@ type CountActiveTargetsParams struct {
 
 func (q *Queries) CountActiveTargets(ctx context.Context, arg CountActiveTargetsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countActiveTargets,
+		arg.SyncStatus,
 		arg.RepositoryID,
 		arg.Runtime,
 		arg.Placement,
@@ -578,18 +595,33 @@ JOIN catalog_revisions
 JOIN catalog_targets
   ON catalog_targets.catalog_snapshot_id = catalog_revisions.catalog_snapshot_id
  AND catalog_targets.name = targets.name
+LEFT JOIN runs AS successful_sync
+  ON successful_sync.id = targets.last_successful_sync_run_id
 WHERE targets.archived_at IS NULL
   AND repositories.removed_at IS NULL
   AND (
-      $1::uuid IS NULL
-      OR targets.repository_id = $1
+      $1::text IS NULL
+      OR (
+          (catalog_targets.definition->'spec'->'actions') ? 'sync'
+          AND CASE
+              WHEN successful_sync.target_relevance_commit_sha IS NULL
+                  THEN $1 IN ('unknown', 'different-or-unknown')
+              WHEN successful_sync.target_relevance_commit_sha = targets.desired_commit_sha
+                  THEN $1 = 'matched'
+              ELSE $1 IN ('different', 'different-or-unknown')
+          END
+      )
   )
   AND (
-      $2::text IS NULL
-      OR catalog_targets.definition->'spec'->>'runtime' = $2
+      $2::uuid IS NULL
+      OR targets.repository_id = $2
   )
   AND (
       $3::text IS NULL
+      OR catalog_targets.definition->'spec'->>'runtime' = $3
+  )
+  AND (
+      $4::text IS NULL
       OR EXISTS (
           SELECT 1
           FROM jsonb_each(
@@ -598,23 +630,23 @@ WHERE targets.archived_at IS NULL
           WHERE coalesce(
               nullif(action.definition->>'placement', ''),
               catalog_targets.definition->'spec'->>'placement'
-          ) = $3
+          ) = $4
       )
   )
   AND (
-      $4::text IS NULL
-      OR strpos(lower(targets.name), lower($4)) > 0
-      OR strpos(lower(repositories.name), lower($4)) > 0
+      $5::text IS NULL
+      OR strpos(lower(targets.name), lower($5)) > 0
+      OR strpos(lower(repositories.name), lower($5)) > 0
       OR strpos(
           lower(coalesce(catalog_targets.definition->'metadata'->>'title', '')),
-          lower($4)
+          lower($5)
       ) > 0
       OR EXISTS (
           SELECT 1
           FROM jsonb_object_keys(
               catalog_targets.definition->'spec'->'actions'
           ) AS action(name)
-          WHERE strpos(lower(action.name), lower($4)) > 0
+          WHERE strpos(lower(action.name), lower($5)) > 0
       )
   )
 ORDER BY
@@ -624,11 +656,12 @@ ORDER BY
     )),
     lower(repositories.name),
     targets.name
-LIMIT $6
-OFFSET $5
+LIMIT $7
+OFFSET $6
 `
 
 type ListActiveTargetsParams struct {
+	SyncStatus   *string
 	RepositoryID pgtype.UUID
 	Runtime      *string
 	Placement    *string
@@ -649,6 +682,7 @@ type ListActiveTargetsRow struct {
 
 func (q *Queries) ListActiveTargets(ctx context.Context, arg ListActiveTargetsParams) ([]ListActiveTargetsRow, error) {
 	rows, err := q.db.Query(ctx, listActiveTargets,
+		arg.SyncStatus,
 		arg.RepositoryID,
 		arg.Runtime,
 		arg.Placement,

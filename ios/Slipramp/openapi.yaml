@@ -1868,6 +1868,12 @@ paths:
           description: Limit targets to an exact target-level Placement default.
           schema:
             $ref: '#/components/schemas/CatalogName'
+        - name: syncStatus
+          in: query
+          required: false
+          description: Filter targets with a current sync Action by their reconciliation status.
+          schema:
+            $ref: '#/components/schemas/TargetSyncStatusFilter'
         - name: q
           in: query
           required: false
@@ -10704,6 +10710,14 @@ components:
           type: string
           format: date-time
           description: Exclusive end of the hold. Omit for an indefinite lock.
+    TargetSyncStatusFilter:
+      type: string
+      enum:
+        - matched
+        - different
+        - unknown
+        - different-or-unknown
+      description: Select synced, out-of-sync, or unknown targets, or show out-of-sync and unknown targets together. All options require a current sync Action.
     ClusterPlacementScheduling:
       type: object
       additionalProperties: false

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -182,6 +183,91 @@ func TestTargetReconciliationPersistenceIntegration(t *testing.T) {
 	assertTargetReconciliation(
 		t, database, targetID, &laterFailure.ID, &currentSuccess.ID, catalog.ReconciliationComparisonDifferent,
 	)
+}
+
+func TestListActiveTargetsBySyncStatusIntegration(t *testing.T) {
+	ctx, _, database := openIntegrationDatabase(t)
+	defer database.Close()
+
+	createdAt := time.Date(2026, time.October, 25, 12, 0, 0, 0, time.UTC)
+	repositoryID := uuid.New()
+	_, err := database.CreateRepository(ctx, repository.Repository{
+		ID:             repositoryID,
+		Name:           "target-reconciliation",
+		CloneURL:       "https://github.com/example/infrastructure.git",
+		Branch:         "main",
+		CommitIndexing: repository.CommitIndexingObservedHeads,
+		CreatedAt:      createdAt,
+	})
+	if err != nil {
+		t.Fatalf("create repository: %v", err)
+	}
+
+	definitions := reconciliationCatalog()
+	pending := testCatalogTarget("pending", "pending/**")
+	pending.Spec.Actions["sync"] = definitions.Targets[0].Spec.Actions["sync"]
+	manual := testCatalogTarget("manual", "manual/**")
+	definitions.Targets = append(definitions.Targets, pending, manual)
+	firstCommit := strings.Repeat("a", 40)
+	first := successfulCatalogRefresh(firstCommit, createdAt.Add(time.Minute), uuid.New())
+	first.Revision.Catalog = definitions
+	if err := database.RecordRepositoryRefresh(ctx, repositoryID, first); err != nil {
+		t.Fatalf("record first catalog: %v", err)
+	}
+
+	targetID := activeTargetID(t, database, repositoryID, "network")
+	synced := createReconciliationRun(
+		t, ctx, database, repositoryID, targetID, first.Revision.ID, firstCommit,
+		firstCommit, "sync", createdAt.Add(2*time.Minute),
+	)
+	claimReconciliationRun(t, ctx, database, synced.ID, createdAt.Add(3*time.Minute))
+	finishReconciliationRun(t, ctx, database, synced.ID, run.OutcomeSucceeded, createdAt.Add(4*time.Minute))
+
+	matched, err := database.ListActiveTargets(ctx, catalog.TargetListFilter{SyncStatus: "matched", Limit: 25})
+	if err != nil {
+		t.Fatalf("list matched targets: %v", err)
+	}
+	if matched.Total != 1 || len(matched.Items) != 1 || matched.Items[0].ID != targetID {
+		t.Fatalf("matched targets = %#v, want network", matched)
+	}
+
+	second := successfulCatalogRefresh(strings.Repeat("b", 40), createdAt.Add(5*time.Minute), uuid.New())
+	second.Revision.Catalog = definitions
+	second.ChangedPaths = []string{"infrastructure/network/main.tf"}
+	if err := database.RecordRepositoryRefresh(ctx, repositoryID, second); err != nil {
+		t.Fatalf("record second catalog: %v", err)
+	}
+
+	for _, test := range []struct {
+		name      string
+		filter    catalog.TargetListFilter
+		wantTotal int64
+		wantNames []string
+	}{
+		{"all", catalog.TargetListFilter{Limit: 25}, 3, []string{"manual", "network", "pending"}},
+		{"matched", catalog.TargetListFilter{SyncStatus: "matched", Limit: 25}, 0, nil},
+		{"different", catalog.TargetListFilter{SyncStatus: "different", Limit: 25}, 1, []string{"network"}},
+		{"unknown", catalog.TargetListFilter{SyncStatus: "unknown", Limit: 25}, 1, []string{"pending"}},
+		{"first page", catalog.TargetListFilter{SyncStatus: "different-or-unknown", Limit: 1}, 2, []string{"network"}},
+		{"second page", catalog.TargetListFilter{SyncStatus: "different-or-unknown", Limit: 1, Offset: 1}, 2, []string{"pending"}},
+		{"combined with search", catalog.TargetListFilter{
+			SyncStatus: "different-or-unknown", Query: "pending", Limit: 25,
+		}, 1, []string{"pending"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			result, err := database.ListActiveTargets(ctx, test.filter)
+			if err != nil {
+				t.Fatalf("list active targets: %v", err)
+			}
+			names := make([]string, 0, len(result.Items))
+			for _, target := range result.Items {
+				names = append(names, target.Target.Metadata.Name)
+			}
+			if result.Total != test.wantTotal || !slices.Equal(names, test.wantNames) {
+				t.Errorf("list returned %v of %d targets, want %v of %d", names, result.Total, test.wantNames, test.wantTotal)
+			}
+		})
+	}
 }
 
 func reconciliationCatalog() catalog.Catalog {

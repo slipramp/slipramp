@@ -2114,6 +2114,30 @@ func (e TargetReconciliationStatusComparison) Valid() bool {
 	}
 }
 
+// Defines values for TargetSyncStatusFilter.
+const (
+	TargetSyncStatusFilterDifferent          TargetSyncStatusFilter = "different"
+	TargetSyncStatusFilterDifferentOrUnknown TargetSyncStatusFilter = "different-or-unknown"
+	TargetSyncStatusFilterMatched            TargetSyncStatusFilter = "matched"
+	TargetSyncStatusFilterUnknown            TargetSyncStatusFilter = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the TargetSyncStatusFilter enum.
+func (e TargetSyncStatusFilter) Valid() bool {
+	switch e {
+	case TargetSyncStatusFilterDifferent:
+		return true
+	case TargetSyncStatusFilterDifferentOrUnknown:
+		return true
+	case TargetSyncStatusFilterMatched:
+		return true
+	case TargetSyncStatusFilterUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TerraformPlanReportKind.
 const (
 	TerraformPlanReportKindTerraformPlan TerraformPlanReportKind = "terraform-plan"
@@ -5401,6 +5425,9 @@ type TargetSyncRunCheckpoint struct {
 	StartedAt       *time.Time         `json:"startedAt,omitempty"`
 }
 
+// TargetSyncStatusFilter Select synced, out-of-sync, or unknown targets, or show out-of-sync and unknown targets together. All options require a current sync Action.
+type TargetSyncStatusFilter string
+
 // TerraformPlanReport defines model for TerraformPlanReport.
 type TerraformPlanReport struct {
 	AdapterVersion  int                            `json:"adapterVersion"`
@@ -5830,6 +5857,9 @@ type ListTargetsParams struct {
 
 	// Placement Limit targets to an exact target-level Placement default.
 	Placement *CatalogName `form:"placement,omitempty" json:"placement,omitempty"`
+
+	// SyncStatus Filter targets with a current sync Action by their reconciliation status.
+	SyncStatus *TargetSyncStatusFilter `form:"syncStatus,omitempty" json:"syncStatus,omitempty"`
 
 	// Q Case-insensitive target, repository, or action search.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
@@ -14303,6 +14333,18 @@ func NewListTargetsRequest(server string, params *ListTargetsParams) (*http.Requ
 		if params.Placement != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "placement", *params.Placement, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SyncStatus != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "syncStatus", *params.SyncStatus, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -36185,6 +36227,19 @@ func (siw *ServerInterfaceWrapper) ListTargets(w http.ResponseWriter, r *http.Re
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "placement"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "placement", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "syncStatus" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "syncStatus", r.URL.Query(), &params.SyncStatus, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "syncStatus"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "syncStatus", Err: err})
 		}
 		return
 	}
