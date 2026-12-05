@@ -33,9 +33,11 @@ operator need or second integration makes their semantics concrete.
 
 ## Automatic-trigger extensions
 
+- [ ] Add phased Runs, post-plan review, and opt-in per-commit Git delivery
+      with strict Target FIFO. See [Plan and apply Runs](./design/plan-apply-runs.md).
 - [ ] Design branch filters, trigger-specific path overrides, dynamic
-      parameters, configurable delivery policies, per-commit delivery, and
-      provider-specific integrations only as concrete use cases require them.
+      parameters, additional delivery policies, and provider-specific
+      integrations only as concrete use cases require them.
 - [ ] Define missed-event, overlap, authentication, and retry semantics before
       adding webhook triggers.
 
