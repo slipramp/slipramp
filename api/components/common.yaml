@@ -46,8 +46,8 @@ ClientCompatibility:
       maxLength: 128
     productApiContract:
       type: integer
-      minimum: 6
-      maximum: 6
+      minimum: 9
+      maximum: 9
     authenticationMethods:
       type: array
       minItems: 1

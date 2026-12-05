@@ -411,6 +411,39 @@ type PromotionStagePolicy struct {
 	UpdatedAt            pgtype.Timestamptz
 }
 
+type PullRequestPreview struct {
+	RepositoryID      pgtype.UUID
+	Number            int32
+	FullName          string
+	GithubID          int64
+	BaseSha           string
+	HeadSha           string
+	CatalogRevisionID pgtype.UUID
+	Closed            bool
+	Notice            string
+	CommentID         int64
+	PublishedDigest   string
+	Announce          bool
+	PublishedFinal    bool
+	NextAttemptAt     pgtype.Timestamptz
+	Failures          int32
+}
+
+type PullRequestPreviewAction struct {
+	ID             pgtype.UUID
+	RepositoryID   pgtype.UUID
+	Number         int32
+	TargetID       pgtype.UUID
+	TargetName     string
+	ActionName     string
+	TriggerName    string
+	Parameters     []byte
+	RunID          pgtype.UUID
+	FailureCount   int32
+	NextAttemptAt  pgtype.Timestamptz
+	CreationFailed bool
+}
+
 type Repository struct {
 	ID                      pgtype.UUID
 	Name                    string

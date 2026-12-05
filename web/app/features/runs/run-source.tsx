@@ -6,6 +6,11 @@ export function RunSourceLabel({
   source,
   timeZone,
 }: Readonly<{ source: RunSource; timeZone: string }>) {
+  if (source.type === "pull-request") {
+    return source.pullRequest
+      ? `PR #${source.pullRequest.number} · ${source.pullRequest.triggerName}`
+      : "Pull request";
+  }
   if (source.type === "git" || source.type === "schedule") {
     const label = source.type === "git" ? "Git commit" : "Schedule";
     const trigger = source.type === "git" ? source.git : source.schedule;

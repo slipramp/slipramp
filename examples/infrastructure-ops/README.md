@@ -35,7 +35,9 @@ The node_exporter target offers:
 
 The RustFS target offers:
 
-- `preview`, which publishes a sensitive Terraform plan artifact.
+- `preview`, which publishes a sensitive Terraform plan and a structured report. The
+  `preview-on-pr` trigger previews matching GitHub PRs using the dedicated
+  `terraform-preview` Placement and updates the PR comment with resource counts.
 - `apply`, which consumes an explicitly selected `plan` artifact from a
   `preview` run at the same catalog revision.
 - `sync`, which directly applies the current configuration without requiring a

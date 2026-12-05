@@ -1217,7 +1217,7 @@ ActionTrigger:
   additionalProperties: false
   required:
     - name
-  description: Exactly one of git or schedule is present.
+  description: Exactly one of git, schedule, or pullRequest is present.
   properties:
     name:
       type: string
@@ -1226,6 +1226,8 @@ ActionTrigger:
       pattern: ^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$
     git:
       $ref: "#/GitTrigger"
+    pullRequest:
+      $ref: "#/PullRequestTrigger"
     schedule:
       $ref: "#/ScheduleTrigger"
     review:
@@ -1251,6 +1253,11 @@ GitTrigger:
   description: >-
     Starts the Action for changes matching the Target watch patterns. By default
     the trigger delivers once per accepted head.
+
+PullRequestTrigger:
+  type: object
+  additionalProperties: false
+  description: Preview same-repository pull requests matching Target watch patterns.
 
 ScheduleTrigger:
   type: object

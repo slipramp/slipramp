@@ -78,6 +78,7 @@ server:
     oauth:
       issuer: ""
       resource: ""
+  githubApp: {}
   repositoryRefresh:
     interval: 1m
     fetchTimeout: 30s

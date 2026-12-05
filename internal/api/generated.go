@@ -1888,12 +1888,13 @@ func (e RunReviewState) Valid() bool {
 
 // Defines values for RunSourceType.
 const (
-	RunSourceTypeAPI       RunSourceType = "api"
-	RunSourceTypeGit       RunSourceType = "git"
-	RunSourceTypeManual    RunSourceType = "manual"
-	RunSourceTypeMcp       RunSourceType = "mcp"
-	RunSourceTypePromotion RunSourceType = "promotion"
-	RunSourceTypeSchedule  RunSourceType = "schedule"
+	RunSourceTypeAPI         RunSourceType = "api"
+	RunSourceTypeGit         RunSourceType = "git"
+	RunSourceTypeManual      RunSourceType = "manual"
+	RunSourceTypeMcp         RunSourceType = "mcp"
+	RunSourceTypePromotion   RunSourceType = "promotion"
+	RunSourceTypePullRequest RunSourceType = "pull-request"
+	RunSourceTypeSchedule    RunSourceType = "schedule"
 )
 
 // Valid indicates whether the value is a known member of the RunSourceType enum.
@@ -1908,6 +1909,8 @@ func (e RunSourceType) Valid() bool {
 	case RunSourceTypeMcp:
 		return true
 	case RunSourceTypePromotion:
+		return true
+	case RunSourceTypePullRequest:
 		return true
 	case RunSourceTypeSchedule:
 		return true
@@ -2466,12 +2469,15 @@ type ActionPhases struct {
 	Plan  PlanPhase  `json:"plan"`
 }
 
-// ActionTrigger Exactly one of git or schedule is present.
+// ActionTrigger Exactly one of git, schedule, or pullRequest is present.
 type ActionTrigger struct {
 	// Git Starts the Action for changes matching the Target watch patterns. By default the trigger delivers once per accepted head.
 	Git        *GitTrigger                `json:"git,omitempty"`
 	Name       string                     `json:"name"`
 	Parameters *map[string]ParameterValue `json:"parameters,omitempty"`
+
+	// PullRequest Preview same-repository pull requests matching Target watch patterns.
+	PullRequest *PullRequestTrigger `json:"pullRequest,omitempty"`
 
 	// Review Requires an operator decision before a Git-triggered Run becomes eligible for assignment. Absence preserves direct execution.
 	Review   *ActionTriggerReview `json:"review,omitempty"`
@@ -2967,7 +2973,7 @@ type ExplainedActionTrigger struct {
 	Resolved         bool                `json:"resolved"`
 	UnresolvedReason *string             `json:"unresolvedReason,omitempty"`
 
-	// Value Exactly one of git or schedule is present.
+	// Value Exactly one of git, schedule, or pullRequest is present.
 	Value ActionTrigger `json:"value"`
 }
 
@@ -4541,6 +4547,21 @@ type PromotionStageSnapshot struct {
 // PromotionStatus defines model for PromotionStatus.
 type PromotionStatus string
 
+// PullRequestRunSource defines model for PullRequestRunSource.
+type PullRequestRunSource struct {
+	// BaseSha Accepted tracked-branch commit supplying the catalog.
+	BaseSha    string             `json:"baseSha"`
+	DeliveryID openapi_types.UUID `json:"deliveryId"`
+
+	// HeadSha Exact same-repository pull request commit checked out by the Job.
+	HeadSha     string      `json:"headSha"`
+	Number      int         `json:"number"`
+	TriggerName CatalogName `json:"triggerName"`
+}
+
+// PullRequestTrigger Preview same-repository pull requests matching Target watch patterns.
+type PullRequestTrigger = map[string]interface{}
+
 // PyinfraDeployReport defines model for PyinfraDeployReport.
 type PyinfraDeployReport struct {
 	AdapterVersion int                     `json:"adapterVersion"`
@@ -5203,9 +5224,10 @@ type RunReviewState string
 
 // RunSource defines model for RunSource.
 type RunSource struct {
-	Git       *GitRunSource       `json:"git,omitempty"`
-	Promotion *PromotionRunSource `json:"promotion,omitempty"`
-	Schedule  *ScheduleRunSource  `json:"schedule,omitempty"`
+	Git         *GitRunSource         `json:"git,omitempty"`
+	Promotion   *PromotionRunSource   `json:"promotion,omitempty"`
+	PullRequest *PullRequestRunSource `json:"pullRequest,omitempty"`
+	Schedule    *ScheduleRunSource    `json:"schedule,omitempty"`
 
 	// Type Boundary that submitted the Run.
 	Type RunSourceType `json:"type"`
@@ -5950,7 +5972,7 @@ type ListRunsParams struct {
 	// Source Limit results to one Run source type.
 	Source *RunSourceType `form:"source,omitempty" json:"source,omitempty"`
 
-	// TriggerName Limit results to one automatic trigger name. Requires source to be git or schedule.
+	// TriggerName Limit results to one automatic trigger name. Requires source to be git, schedule, or pull-request.
 	TriggerName *CatalogName `form:"triggerName,omitempty" json:"triggerName,omitempty"`
 
 	// CommitSha Limit results to Runs pinned to this full Git object ID. Requires repositoryId.

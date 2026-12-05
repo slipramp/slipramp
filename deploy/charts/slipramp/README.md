@@ -198,6 +198,20 @@ have permission to delete branches. Untracked and moved refs are reported in
 Server logs and are never deleted automatically. PostgreSQL retains only the
 latest cleanup outcome and aggregate branch counts for each Repository.
 
+To enable GitHub PR previews, mount an existing Secret containing
+`private-key.pem` and `webhook-secret` in the Server:
+
+```yaml
+server:
+  githubApp:
+    appId: 123456
+    publicUrl: https://slipramp.example.com
+    existingSecret: slipramp-github-app
+```
+
+Configure the App webhook and opt in individual preview Actions as described in
+[GitHub pull request previews](../../../docs/CONFIGURATION.md#github-pull-request-previews).
+
 Optional outbound notifications use an explicit public Slipramp URL, exact
 event routes, and Slack webhook URLs mounted from operator-managed Secrets:
 

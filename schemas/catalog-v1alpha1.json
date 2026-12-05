@@ -541,6 +541,10 @@
                           },
                           "additionalProperties": false
                         },
+                        "pullRequest": {
+                          "type": "object",
+                          "additionalProperties": false
+                        },
                         "schedule": {
                           "type": [
                             "null",
@@ -579,33 +583,29 @@
                         {
                           "required": [
                             "git"
-                          ],
-                          "not": {
-                            "required": [
-                              "schedule"
-                            ]
-                          }
+                          ]
                         },
                         {
                           "required": [
                             "schedule"
-                          ],
-                          "not": {
-                            "anyOf": [
-                              {
-                                "required": [
-                                  "git"
-                                ]
-                              },
-                              {
-                                "required": [
-                                  "review"
-                                ]
-                              }
-                            ]
-                          }
+                          ]
+                        },
+                        {
+                          "required": [
+                            "pullRequest"
+                          ]
                         }
-                      ]
+                      ],
+                      "if": {
+                        "required": [
+                          "review"
+                        ]
+                      },
+                      "then": {
+                        "required": [
+                          "git"
+                        ]
+                      }
                     }
                   },
                   "gates": {
@@ -686,7 +686,30 @@
                       ]
                     }
                   }
-                ]
+                ],
+                "if": {
+                  "properties": {
+                    "triggers": {
+                      "contains": {
+                        "required": [
+                          "pullRequest"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "triggers"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "intent": {
+                      "enum": [
+                        "preview"
+                      ]
+                    }
+                  }
+                }
               }
             }
           },

@@ -106,6 +106,8 @@ desired relevance commit. An unaffected Target may therefore retain a desired
 commit older than the active catalog revision. For per-commit Targets the
 last matching commit supplies that marker, including when a later commit
 reverts the change. A matching latest-wins trigger uses the accepted head.
+PR preview triggers separately match these same patterns against the PR diff
+from its merge base. PR heads never advance tracked-branch relevance.
 Watch patterns update relevance;
 they do not execute an Action by themselves.
 

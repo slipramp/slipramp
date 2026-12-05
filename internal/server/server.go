@@ -30,6 +30,7 @@ import (
 	"github.com/slipramp/slipramp/internal/promotion"
 	"github.com/slipramp/slipramp/internal/promotion/preparation"
 	"github.com/slipramp/slipramp/internal/promotion/projection"
+	"github.com/slipramp/slipramp/internal/prpreview"
 	"github.com/slipramp/slipramp/internal/readiness"
 	"github.com/slipramp/slipramp/internal/repository"
 	"github.com/slipramp/slipramp/internal/run"
@@ -97,9 +98,10 @@ func New(ctx context.Context, cfg Config, logger *slog.Logger, serviceVersion st
 		closeInitialization()
 		return nil, fmt.Errorf("initialize Gate evaluation: %w", err)
 	}
+	gitFetcher := repository.NewGitFetcher(cfg.RepositoryRefreshCredentials)
 	repositoryRefresher := repository.NewRefresher(
 		persistence.database,
-		repository.NewGitFetcher(cfg.RepositoryRefreshCredentials),
+		gitFetcher,
 		cfg.Placements,
 		cfg.RepositoryRefreshInterval,
 		cfg.RepositoryFetchTimeout,
@@ -431,6 +433,15 @@ func New(ctx context.Context, cfg Config, logger *slog.Logger, serviceVersion st
 	}
 
 	rootHandler := http.NewServeMux()
+	if cfg.GitHubApp != nil {
+		previews, err := prpreview.New(*cfg.GitHubApp, persistence.database, runs, gitFetcher, cfg.RepositoryFetchTimeout, logger)
+		if err != nil {
+			closeInitialization()
+			return nil, fmt.Errorf("initialize GitHub previews: %w", err)
+		}
+		workers = append(workers, newServerWorker("GitHub pull request previews", previews.Run))
+		rootHandler.Handle("POST /api/v1/webhooks/github", previews)
+	}
 	rootHandler.Handle("/mcp", mcpHandler)
 	if cfg.MCP.OAuth.Enabled() {
 		rootHandler.Handle(

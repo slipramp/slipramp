@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"strings"
 
 	"github.com/google/uuid"
@@ -141,6 +142,18 @@ func (s *Service) createRun(
 		return Run{}, err
 	}
 
+	commitSHA := revision.CommitSHA
+	if pr := request.Source.PullRequest; pr != nil {
+		if err := validatePullRequestAction(action, pr, revision.CommitSHA, parameters); err != nil {
+			return Run{}, err
+		}
+		commitSHA = pr.HeadSHA
+	}
+	for _, input := range inputs {
+		if input.CommitSHA != commitSHA {
+			return Run{}, fmt.Errorf("%w: input checkout commit differs from the Run commit", ErrInvalidInputs)
+		}
+	}
 	if err := validateArtifactInputs(action, inputs); err != nil {
 		return Run{}, err
 	}
@@ -172,13 +185,16 @@ func (s *Service) createRun(
 			targetRelevanceCommitSHA = cloneString(&revision.CommitSHA)
 		}
 	}
+	if request.Source.PullRequest != nil {
+		targetRelevanceCommitSHA = nil
+	}
 	record := Run{
 		ID:                       s.newID(),
 		Phase:                    PhaseQueued,
 		TargetID:                 targetRecord.ID,
 		RepositoryID:             targetRecord.RepositoryID,
 		CatalogRevisionID:        revision.ID,
-		CommitSHA:                revision.CommitSHA,
+		CommitSHA:                commitSHA,
 		TargetRelevanceCommitSHA: targetRelevanceCommitSHA,
 		TargetName:               targetRecord.Target.Metadata.Name,
 		ActionName:               request.ActionName,
@@ -191,6 +207,7 @@ func (s *Service) createRun(
 		CreatedBy:                createdBy,
 		Review:                   initialReview(request.ReviewRequired),
 		Snapshot: Snapshot{
+			CatalogCommitSHA: revision.CommitSHA,
 			Repository: RepositorySnapshot{
 				Name:                   repositoryRecord.Name,
 				CloneURL:               repositoryRecord.CloneURL,
@@ -227,6 +244,22 @@ func (s *Service) createRun(
 	s.notifyGateEvaluation(created)
 
 	return created, nil
+}
+
+func validatePullRequestAction(
+	action catalog.EffectiveAction, pr *PullRequestRunSource, base string, parameters map[string]any,
+) error {
+	if base == pr.BaseSHA && action.Intent == catalog.ActionIntentPreview && action.Phases == nil {
+		for _, trigger := range action.Triggers {
+			if trigger.PullRequest != nil && trigger.Name == pr.TriggerName {
+				expected, err := catalog.NormalizeParameterValues(trigger.Parameters)
+				if err == nil && reflect.DeepEqual(expected, parameters) {
+					return nil
+				}
+			}
+		}
+	}
+	return fmt.Errorf("%w: preview must match its trusted pull request trigger", ErrInvalidRequest)
 }
 
 func validateRequest(request CreateRequest) error {

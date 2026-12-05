@@ -81,6 +81,9 @@ func renderRunSource(source api.RunSource) string {
 	if source.Git != nil {
 		result += fmt.Sprintf(" (trigger %s, delivery %s)", source.Git.TriggerName, source.Git.DeliveryID)
 	}
+	if pr := source.PullRequest; pr != nil {
+		result += fmt.Sprintf(" (PR #%d, trigger %s, base %s)", pr.Number, pr.TriggerName, pr.BaseSha)
+	}
 	if source.Schedule != nil {
 		result += fmt.Sprintf(
 			" (trigger %s, scheduled %s)",

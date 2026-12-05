@@ -133,7 +133,17 @@ spec:
     preview:
       intent: preview
       command: [./slipramp.sh, preview]
+      placement: terraform-preview
+      credentials:
+        operations: rustfs-preview
+      triggers:
+        - name: preview-on-pr
+          pullRequest: {}
       artifacts:
+        report:
+          path: /slipramp/artifacts/plan.json
+          mediaType: application/vnd.slipramp.terraform-plan+json
+          sensitive: true
         plan:
           description: Binary Terraform plan consumed by the apply action.
           path: /slipramp/artifacts/plan.tfplan

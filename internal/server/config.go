@@ -18,11 +18,13 @@ import (
 	"github.com/slipramp/slipramp/internal/placement"
 	"github.com/slipramp/slipramp/internal/productauth"
 	"github.com/slipramp/slipramp/internal/promotion"
+	"github.com/slipramp/slipramp/internal/prpreview"
 	"github.com/slipramp/slipramp/internal/repository"
 	"github.com/slipramp/slipramp/internal/store"
 )
 
 type Config struct {
+	GitHubApp                    *prpreview.Config
 	Address                      string
 	MetricsAddress               string
 	ShutdownTimeout              time.Duration

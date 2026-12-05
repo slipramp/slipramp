@@ -439,6 +439,8 @@ RunSource:
       description: Boundary that submitted the Run.
     git:
       $ref: "#/GitRunSource"
+    pullRequest:
+      $ref: "#/PullRequestRunSource"
     schedule:
       $ref: "#/ScheduleRunSource"
     promotion:
@@ -452,6 +454,7 @@ RunSourceType:
     - mcp
     - git
     - schedule
+    - pull-request
     - promotion
 
 GitRunSource:
@@ -466,6 +469,25 @@ GitRunSource:
       type: string
       format: uuid
       description: Stable Git-trigger delivery identity used for Run idempotency.
+
+PullRequestRunSource:
+  type: object
+  required: [triggerName, number, baseSha, headSha, deliveryId]
+  properties:
+    triggerName:
+      $ref: "#/CatalogName"
+    number:
+      type: integer
+      minimum: 1
+    baseSha:
+      type: string
+      description: Accepted tracked-branch commit supplying the catalog.
+    headSha:
+      type: string
+      description: Exact same-repository pull request commit checked out by the Job.
+    deliveryId:
+      type: string
+      format: uuid
 
 ScheduleRunSource:
   type: object

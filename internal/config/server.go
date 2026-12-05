@@ -77,6 +77,11 @@ func LoadServer(lookupEnvironment func(string) (string, bool)) (server.Config, e
 	}
 
 	cfg := server.DefaultConfig()
+	if value, ok := lookupEnvironment("SLIPRAMP_GITHUB_APP"); ok {
+		if err := json.Unmarshal([]byte(value), &cfg.GitHubApp); err != nil {
+			return server.Config{}, fmt.Errorf("parse SLIPRAMP_GITHUB_APP: %w", err)
+		}
+	}
 
 	if value, ok := lookupEnvironment(serverAddressEnvironment); ok {
 		cfg.Address = value

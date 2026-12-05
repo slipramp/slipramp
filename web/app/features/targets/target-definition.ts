@@ -108,8 +108,9 @@ const triggerOrder = {
   name: 0,
   git: 1,
   schedule: 2,
-  review: 3,
-  parameters: 4,
+  pullRequest: 3,
+  review: 4,
+  parameters: 5,
 } satisfies FieldOrder<ActionTrigger>;
 
 const scheduleTriggerOrder = {

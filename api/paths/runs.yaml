@@ -43,7 +43,7 @@ runs:
         required: false
         description: >-
           Limit results to one automatic trigger name. Requires source to be
-          git or schedule.
+          git, schedule, or pull-request.
         schema:
           $ref: ../components/runs.yaml#/CatalogName
       - name: commitSha

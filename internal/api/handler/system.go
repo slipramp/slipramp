@@ -7,7 +7,7 @@ import (
 	"github.com/slipramp/slipramp/internal/readiness"
 )
 
-const productAPIContract = 8
+const productAPIContract = 9
 
 func (h *Handler) GetClientCompatibility(
 	context.Context,

@@ -178,11 +178,12 @@ type ApplyInput struct {
 
 // Trigger declares one named source of automatic action Runs.
 type Trigger struct {
-	Name       string           `json:"name"                 yaml:"name"`
-	Git        *GitTrigger      `json:"git,omitempty"        yaml:"git,omitempty"`
-	Schedule   *ScheduleTrigger `json:"schedule,omitempty" yaml:"schedule,omitempty"`
-	Review     string           `json:"review,omitempty"     yaml:"review,omitempty"`
-	Parameters map[string]any   `json:"parameters,omitempty" yaml:"parameters,omitempty"`
+	Name        string              `json:"name"                 yaml:"name"`
+	Git         *GitTrigger         `json:"git,omitempty"        yaml:"git,omitempty"`
+	PullRequest *PullRequestTrigger `json:"pullRequest,omitempty" yaml:"pullRequest,omitempty"`
+	Schedule    *ScheduleTrigger    `json:"schedule,omitempty" yaml:"schedule,omitempty"`
+	Review      string              `json:"review,omitempty"     yaml:"review,omitempty"`
+	Parameters  map[string]any      `json:"parameters,omitempty" yaml:"parameters,omitempty"`
 }
 
 const QueueStrictFIFO = "strict-fifo"
@@ -193,6 +194,8 @@ const (
 	DeliveryLatestWins GitDelivery = ""
 	DeliveryPerCommit  GitDelivery = "per-commit"
 )
+
+type PullRequestTrigger struct{}
 
 type GitTrigger struct {
 	Delivery GitDelivery `json:"delivery,omitempty" yaml:"delivery,omitempty"`

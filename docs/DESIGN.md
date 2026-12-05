@@ -118,11 +118,14 @@ Actions are independent executions. Multi-step procedures belong in the invoked
 script, task runner, or container rather than a Slipramp workflow graph. A Run
 records its source; there is no separate invocation resource.
 
-Repository-defined Action triggers may react to accepted Git changes or a
-five-field UTC cron schedule. Both create ordinary immutable Runs through the
-same creation service. Scheduled Runs resolve the active Target and catalog at
-their occurrence; they do not introduce a workflow, delivery, or retention
-subsystem.
+Repository-defined Action triggers can react to accepted Git changes, GitHub
+pull requests, or five-field UTC cron schedules. All use ordinary Run creation.
+Scheduled Runs resolve the active Target and catalog at their occurrence.
+
+GitHub pull request previews use the accepted base catalog and check out the
+exact PR head. A named preview Action opts in to watched-path matching, and the
+Server maintains one GitHub comment with Run progress and aggregate plan counts.
+[Pull request Runs](./design/runs.md#github-pull-request-previews)
 
 `sync` is an optional recognized Action name. It supplies factual reconciliation
 checkpoints when present, but Targets without it remain valid. Slipramp compares

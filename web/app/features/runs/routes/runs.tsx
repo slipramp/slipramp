@@ -247,6 +247,7 @@ function HistoryFilters({
             ? [
                 { label: "Git commit", value: "git" },
                 { label: "Schedule", value: "schedule" },
+                { label: "Pull request", value: "pull-request" },
               ]
             : [
                 { label: "All sources", value: "" },
@@ -255,6 +256,7 @@ function HistoryFilters({
                 { label: "MCP", value: "mcp" },
                 { label: "Git commit", value: "git" },
                 { label: "Schedule", value: "schedule" },
+                { label: "Pull request", value: "pull-request" },
                 { label: "Promotion", value: "promotion" },
               ],
           kind: "select",
@@ -264,7 +266,7 @@ function HistoryFilters({
         },
         {
           active: Boolean(triggerName),
-          disabled: source !== "git" && source !== "schedule",
+          disabled: source !== "git" && source !== "schedule" && source !== "pull-request",
           kind: "text",
           label: "Trigger",
           maxLength: 63,
@@ -369,6 +371,7 @@ function optionalRunSource(value: string | null): RunSourceType | undefined {
     case "api":
     case "mcp":
     case "git":
+    case "pull-request":
     case "schedule":
     case "promotion":
       return value;

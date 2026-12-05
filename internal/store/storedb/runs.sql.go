@@ -102,6 +102,7 @@ AND (
 AND (
     $7::text IS NULL
     OR source->'git'->>'triggerName' = $7
+    OR source->'pullRequest'->>'triggerName' = $7
     OR source->'schedule'->>'triggerName' = $7
 )
 AND (
@@ -1129,6 +1130,7 @@ AND (
 AND (
     $7::text IS NULL
     OR source->'git'->>'triggerName' = $7
+    OR source->'pullRequest'->>'triggerName' = $7
     OR source->'schedule'->>'triggerName' = $7
 )
 AND (

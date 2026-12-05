@@ -23,3 +23,11 @@ placements:
       ssh-known-hosts:
         secretRef:
           name: infrastructure-known-hosts
+  terraform-preview:
+    cluster: primary
+    jobNamespace: slipramp-previews
+    serviceAccountName: terraform-preview
+    credentials:
+      rustfs-preview:
+        secretRef:
+          name: rustfs-preview

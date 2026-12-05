@@ -22,7 +22,7 @@ typealias ActionParameter = Components.Schemas.Parameter
 typealias ActionParameterValue = Components.Schemas.ParameterValue
 
 enum ClientCompatibilityPolicy {
-    static let productAPIContract = 8
+    static let productAPIContract = 9
 
     static func validate(_ compatibility: ServerCompatibility) throws {
         guard compatibility.productApiContract == productAPIContract else {
@@ -222,6 +222,8 @@ extension Components.Schemas.RunSource {
             "MCP"
         case .git:
             "Git trigger"
+        case .pullRequest:
+            pullRequest.map { "PR #\($0.number) · \($0.triggerName)" } ?? "Pull request"
         case .schedule:
             schedule.map { "Schedule · \($0.triggerName)" } ?? "Schedule"
         case .promotion:

@@ -1811,6 +1811,13 @@ export type GitTrigger = {
   delivery?: "per-commit";
 };
 
+/**
+ * Preview same-repository pull requests matching Target watch patterns.
+ */
+export type PullRequestTrigger = {
+  [key: string]: never;
+};
+
 export type ScheduleTrigger = {
   /**
    * Five-field cron expression evaluated in UTC: minute, hour, day-of-month, month, and day-of-week.
@@ -1821,11 +1828,12 @@ export type ScheduleTrigger = {
 export type ParameterValue = string | boolean | number;
 
 /**
- * Exactly one of git or schedule is present.
+ * Exactly one of git, schedule, or pullRequest is present.
  */
 export type ActionTrigger = {
   name: string;
   git?: GitTrigger;
+  pullRequest?: PullRequestTrigger;
   schedule?: ScheduleTrigger;
   /**
    * Requires an operator decision before a Git-triggered Run becomes eligible for assignment. Absence preserves direct execution.
@@ -2568,7 +2576,14 @@ export type LogSeal = {
   sha256: string;
 };
 
-export type RunSourceType = "manual" | "api" | "mcp" | "git" | "schedule" | "promotion";
+export type RunSourceType =
+  | "manual"
+  | "api"
+  | "mcp"
+  | "git"
+  | "schedule"
+  | "pull-request"
+  | "promotion";
 
 export type RunActivityFilter = "queued" | "starting" | "running" | "canceling";
 
@@ -2579,6 +2594,20 @@ export type GitRunSource = {
   /**
    * Stable Git-trigger delivery identity used for Run idempotency.
    */
+  deliveryId: string;
+};
+
+export type PullRequestRunSource = {
+  triggerName: CatalogName;
+  number: number;
+  /**
+   * Accepted tracked-branch commit supplying the catalog.
+   */
+  baseSha: string;
+  /**
+   * Exact same-repository pull request commit checked out by the Job.
+   */
+  headSha: string;
   deliveryId: string;
 };
 
@@ -2600,6 +2629,7 @@ export type RunSource = {
    */
   type: RunSourceType;
   git?: GitRunSource;
+  pullRequest?: PullRequestRunSource;
   schedule?: ScheduleRunSource;
   promotion?: PromotionRunSource;
 };
@@ -5780,7 +5810,7 @@ export type ListRunsData = {
      */
     source?: RunSourceType;
     /**
-     * Limit results to one automatic trigger name. Requires source to be git or schedule.
+     * Limit results to one automatic trigger name. Requires source to be git, schedule, or pull-request.
      */
     triggerName?: CatalogName;
     /**

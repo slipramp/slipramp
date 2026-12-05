@@ -465,7 +465,7 @@ func runResponse(
 			Comment:   record.Review.Comment,
 		},
 		Inputs:            runInputResponse(record.Snapshot, commits),
-		ArtifactConsumers: runArtifactConsumers(record.Snapshot),
+		ArtifactConsumers: runArtifactConsumers(record),
 		CreatedAt:         record.CreatedAt,
 		AssignedAt:        record.AssignedAt,
 		PreparingAt:       record.PreparingAt,
@@ -509,6 +509,11 @@ func apiRunSource(source run.Source) api.RunSource {
 		response.Git = &api.GitRunSource{
 			TriggerName: api.CatalogName(source.Git.TriggerName),
 			DeliveryID:  source.Git.DeliveryID,
+		}
+	}
+	if pr := source.PullRequest; pr != nil {
+		response.PullRequest = &api.PullRequestRunSource{
+			TriggerName: pr.TriggerName, Number: pr.Number, BaseSha: pr.BaseSHA, HeadSha: pr.HeadSHA, DeliveryID: pr.DeliveryID,
 		}
 	}
 	if source.Schedule != nil {
@@ -626,8 +631,12 @@ func optionalCommit(
 	return &commit
 }
 
-func runArtifactConsumers(snapshot run.Snapshot) map[string][]api.RunArtifactConsumer {
+func runArtifactConsumers(record run.Run) map[string][]api.RunArtifactConsumer {
 	result := make(map[string][]api.RunArtifactConsumer)
+	snapshot := record.Snapshot
+	if snapshot.CatalogCommitSHA != "" && record.CommitSHA != snapshot.CatalogCommitSHA {
+		return result
+	}
 	for _, actionName := range slices.Sorted(maps.Keys(snapshot.Target.Spec.Actions)) {
 		action := snapshot.Target.Spec.Actions[actionName]
 		if len(action.Inputs) != 1 || hasRequiredParameters(action) {

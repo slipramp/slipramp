@@ -43,6 +43,7 @@ The Server accepts these environment variables:
 | `SLIPRAMP_MCP_OAUTH_ISSUER`                 | Unset                            | Optional MCP OAuth issuer; must exactly match `SLIPRAMP_OIDC_ISSUER` and be set together with the resource URL              |
 | `SLIPRAMP_MCP_OAUTH_RESOURCE`               | Unset                            | Canonical external MCP URL ending in `/mcp`; required as the exact OAuth access-token audience                             |
 | `SLIPRAMP_KARGO_INTEGRATIONS_FILE`          | Unset                            | Path to the versioned YAML Kargo integration configuration used for Stage inventory, operator creation, review preparation, health, and optional UI deep links |
+| `SLIPRAMP_GITHUB_APP` | Unset | GitHub App ID, public Web URL, and mounted credential file paths for PR previews |
 | `SLIPRAMP_GATE_SOURCES_FILE`                | Unset                            | Path to the versioned YAML Prometheus source configuration used by repository-defined Gates                                  |
 
 The Artifact token key must be supplied explicitly on every Server startup.
@@ -55,6 +56,63 @@ when every request reaches the Server through that exact number of controlled
 proxies. The Web preserves the incoming header when proxying browser OIDC
 requests so the same resolved client IP is available to Server request logs and
 login-start throttling.
+
+### GitHub pull request previews
+
+1. Register a GitHub App on GitHub.com. Grant **Pull requests** read and write,
+   subscribe to **Pull request**, and install the App on the infrastructure repository.
+2. Set the active webhook URL to `https://slipramp.example.com/api/v1/webhooks/github`
+   and set a random webhook secret. Route this URL to the Slipramp Server.
+3. Generate an App private key. Mount the PEM and webhook secret in the Server.
+   Configure the App ID and the public Web URL used for Run links:
+
+   ```sh
+   export SLIPRAMP_GITHUB_APP='{"appId":123456,"publicUrl":"https://slipramp.example.com","privateKeyFile":"/var/run/slipramp/github-app/private-key.pem","webhookSecretFile":"/var/run/slipramp/github-app/webhook-secret"}'
+   ```
+
+4. Register the GitHub clone URL and PR base branch once as a Repository. Configure
+   the usual refresh and checkout credentials for private Git repositories.
+   Commit a named trigger on the tracked branch:
+
+   ```yaml
+   spec:
+     path: terraform/environments/rustfs
+     watch:
+       - terraform/environments/rustfs/**
+       - terraform/modules/rustfs-bucket/**
+     runtime: terraform-rustfs
+     actions:
+       preview:
+         intent: preview
+         placement: terraform-preview
+         credentials:
+           operations: rustfs-preview
+         command: [./slipramp.sh, preview]
+         triggers:
+           - name: preview-on-pr
+             pullRequest: {}
+         artifacts:
+           report:
+             path: /slipramp/artifacts/plan.json
+             mediaType: application/vnd.slipramp.terraform-plan+json
+             sensitive: true
+   ```
+
+The example wrapper creates a saved plan and writes its JSON representation with
+`terraform show -json`. The comment includes resource counts when the report
+is available. GitHub receives the Target and Action names, commit, Run link,
+status and aggregate counts. Logs, resource addresses and plan values stay in
+Slipramp.
+
+PR code runs with the preview Placement's service account, credentials and
+network access. Use credentials scoped for planning, including required state
+locking, and grant write access to the repository only to trusted contributors.
+Slipramp accepts same-repository PRs that GitHub attributes to an owner,
+member or collaborator. The App private key belongs to the Server.
+
+See the [complete Terraform Target](../examples/infrastructure-ops/.slipramp/targets.yaml),
+[Placement example](../examples/infrastructure-ops/placements.yaml) and
+[Helm settings](../deploy/charts/slipramp/README.md).
 
 ### Identity and recovery
 

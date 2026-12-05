@@ -9,10 +9,21 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/slipramp/slipramp/internal/productidentity"
+	"github.com/slipramp/slipramp/internal/repository"
 )
 
 func validateSource(source Source) error {
+	if source.Type != SourceTypePullRequest && source.PullRequest != nil {
+		return errors.New("unexpected pull request source details")
+	}
 	switch source.Type {
+	case SourceTypePullRequest:
+		pr := source.PullRequest
+		if pr == nil || source.Git != nil || source.Schedule != nil || source.Promotion != nil ||
+			pr.Number < 1 || pr.TriggerName == "" || pr.DeliveryID == uuid.Nil ||
+			!repository.ValidCommitSHA(pr.HeadSHA) || !repository.ValidCommitSHA(pr.BaseSHA) {
+			return errors.New("invalid pull request source")
+		}
 	case SourceTypeManual, SourceTypeAPI, SourceTypeMCP:
 		if source.Git != nil || source.Schedule != nil || source.Promotion != nil {
 			return errors.New("manual, API, and MCP sources must not contain automated-source details")
@@ -44,6 +55,12 @@ func validateSourceRequest(request CreateRequest) error {
 		return errors.New("per-commit delivery requires a Git source")
 	}
 	switch request.Source.Type {
+	case SourceTypePullRequest:
+		if request.Actor != nil || request.CatalogRevisionID == nil || request.IdempotencyKey == nil ||
+			*request.IdempotencyKey != request.Source.PullRequest.DeliveryID.String() ||
+			request.ReviewRequired || len(request.Inputs) != 0 {
+			return errors.New("pull request previews require a pinned catalog and delivery identity")
+		}
 	case SourceTypeManual, SourceTypeAPI, SourceTypeMCP:
 		if request.ReviewRequired {
 			return errors.New("manual, API, and MCP Runs cannot require Git-trigger review")

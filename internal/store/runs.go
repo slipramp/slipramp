@@ -340,6 +340,9 @@ func (d *Database) CreateRun(
 		}
 	}
 
+	if err := linkPreviewRun(ctx, queries, record); err != nil {
+		return run.Run{}, err
+	}
 	if err := linkGitTriggerRun(ctx, queries, record); err != nil {
 		return run.Run{}, err
 	}

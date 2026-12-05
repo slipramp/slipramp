@@ -31,12 +31,13 @@ const (
 	OutcomeCanceled  Outcome = "canceled"
 	OutcomeTimedOut  Outcome = "timed-out"
 
-	SourceTypeManual    SourceType = "manual"
-	SourceTypeAPI       SourceType = "api"
-	SourceTypeMCP       SourceType = "mcp"
-	SourceTypeGit       SourceType = "git"
-	SourceTypeSchedule  SourceType = "schedule"
-	SourceTypePromotion SourceType = "promotion"
+	SourceTypeManual      SourceType = "manual"
+	SourceTypeAPI         SourceType = "api"
+	SourceTypeMCP         SourceType = "mcp"
+	SourceTypeGit         SourceType = "git"
+	SourceTypePullRequest SourceType = "pull-request"
+	SourceTypeSchedule    SourceType = "schedule"
+	SourceTypePromotion   SourceType = "promotion"
 
 	RerunModeExact  RerunMode = "exact"
 	RerunModeLatest RerunMode = "latest"
@@ -49,10 +50,11 @@ const (
 	ReviewDecisionApproved ReviewDecision = "approved"
 	ReviewDecisionRejected ReviewDecision = "rejected"
 
-	ReasonPlanArtifactMissing   = "PlanArtifactMissing"
-	ReasonCancelRequested       = "CancelRequested"
-	ReasonSupersededByGitChange = "SupersededByGitChange"
-	ReasonReviewRejected        = "ReviewRejected"
+	ReasonPlanArtifactMissing     = "PlanArtifactMissing"
+	ReasonCancelRequested         = "CancelRequested"
+	ReasonSupersededByGitChange   = "SupersededByGitChange"
+	ReasonSupersededByPullRequest = "SupersededByPullRequest"
+	ReasonReviewRejected          = "ReviewRejected"
 
 	SchedulingStateAwaitingReview     SchedulingState = "awaiting-review"
 	SchedulingStateAwaitingGates      SchedulingState = "awaiting-gates"
@@ -112,14 +114,23 @@ const (
 )
 
 type Source struct {
-	Type      SourceType          `json:"type"`
-	Git       *GitRunSource       `json:"git,omitempty"`
-	Schedule  *ScheduleRunSource  `json:"schedule,omitempty"`
-	Promotion *PromotionRunSource `json:"promotion,omitempty"`
+	Type        SourceType            `json:"type"`
+	Git         *GitRunSource         `json:"git,omitempty"`
+	PullRequest *PullRequestRunSource `json:"pullRequest,omitempty"`
+	Schedule    *ScheduleRunSource    `json:"schedule,omitempty"`
+	Promotion   *PromotionRunSource   `json:"promotion,omitempty"`
 }
 
 type GitRunSource struct {
 	TriggerName string    `json:"triggerName"`
+	DeliveryID  uuid.UUID `json:"deliveryId"`
+}
+
+type PullRequestRunSource struct {
+	TriggerName string    `json:"triggerName"`
+	Number      int       `json:"number"`
+	BaseSHA     string    `json:"baseSha"`
+	HeadSHA     string    `json:"headSha"`
 	DeliveryID  uuid.UUID `json:"deliveryId"`
 }
 
@@ -286,12 +297,13 @@ type Review struct {
 }
 
 type Snapshot struct {
-	Repository RepositorySnapshot       `json:"repository"`
-	Target     catalog.Target           `json:"target"`
-	Action     catalog.EffectiveAction  `json:"action"`
-	Runtime    catalog.Runtime          `json:"runtime"`
-	Placement  PlacementSnapshot        `json:"placement"`
-	Inputs     map[string]ArtifactInput `json:"inputs"`
+	CatalogCommitSHA string                   `json:"catalogCommitSha,omitempty"`
+	Repository       RepositorySnapshot       `json:"repository"`
+	Target           catalog.Target           `json:"target"`
+	Action           catalog.EffectiveAction  `json:"action"`
+	Runtime          catalog.Runtime          `json:"runtime"`
+	Placement        PlacementSnapshot        `json:"placement"`
+	Inputs           map[string]ArtifactInput `json:"inputs"`
 }
 
 type ArtifactInput struct {

@@ -106,4 +106,15 @@ func TestCreateRunRejectsIncompatibleArtifactInput(t *testing.T) {
 	if runs.calls != 0 {
 		t.Errorf("persistence calls = %d, want 0", runs.calls)
 	}
+
+	candidate := runs.artifacts[artifactID]
+	candidate.ActionName = "preview"
+	candidate.CommitSHA = strings.Repeat("d", 40)
+	runs.artifacts[artifactID] = candidate
+	_, err = service.CreateRun(t.Context(), CreateRequest{TargetID: testTargetID, ActionName: "apply",
+		Inputs: map[string]uuid.UUID{"plan": artifactID}, Source: Source{Type: SourceTypeAPI}})
+	if !errors.Is(err, ErrInvalidInputs) {
+		t.Fatalf("apply with PR plan from another checkout: %v", err)
+	}
+
 }

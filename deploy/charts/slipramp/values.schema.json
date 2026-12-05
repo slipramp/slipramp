@@ -169,6 +169,19 @@
             }
           }
         },
+        "githubApp": {
+          "type": "object",
+          "additionalProperties": false,
+          "oneOf": [
+            { "maxProperties": 0 },
+            { "required": ["appId", "publicUrl", "existingSecret"] }
+          ],
+          "properties": {
+            "appId": { "type": "integer", "minimum": 1 },
+            "publicUrl": { "type": "string", "pattern": "^https?://" },
+            "existingSecret": { "$ref": "#/$defs/dnsLabel" }
+          }
+        },
         "repositoryRefresh": {
           "type": "object",
           "additionalProperties": false,

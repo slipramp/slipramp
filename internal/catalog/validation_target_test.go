@@ -352,7 +352,7 @@ func TestValidateTriggers(t *testing.T) {
 					Schedule: &catalog.ScheduleTrigger{Cron: "0 3 * * *"},
 				})
 			},
-			wantError: "must declare exactly one of git or schedule",
+			wantError: "must declare exactly one of git, schedule, or pullRequest",
 		},
 		{
 			name: "scheduled review rejected",
@@ -393,11 +393,27 @@ func TestValidateTriggers(t *testing.T) {
 			wantError: "is duplicated",
 		},
 		{
+			name: "pull request preview",
+			configure: func(input *catalog.Catalog) {
+				addTrigger(input, catalog.Trigger{Name: "on-pr", PullRequest: &catalog.PullRequestTrigger{}})
+			},
+		},
+		{
+			name: "pull request reconcile rejected",
+			configure: func(input *catalog.Catalog) {
+				addTrigger(input, catalog.Trigger{Name: "on-pr", PullRequest: &catalog.PullRequestTrigger{}})
+				a := input.Targets[0].Spec.Actions["preview"]
+				a.Intent = catalog.ActionIntentReconcile
+				input.Targets[0].Spec.Actions["preview"] = a
+			},
+			wantError: "requires a single-command preview Action",
+		},
+		{
 			name: "missing source",
 			configure: func(input *catalog.Catalog) {
 				addTrigger(input, catalog.Trigger{Name: "reconcile"})
 			},
-			wantError: "must declare exactly one of git or schedule",
+			wantError: "must declare exactly one of git, schedule, or pullRequest",
 		},
 		{
 			name: "empty watch",

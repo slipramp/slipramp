@@ -42,7 +42,7 @@ operator need or second integration makes their semantics concrete.
       parameters, additional delivery policies, and provider-specific
       integrations only as concrete use cases require them.
 - [ ] Define missed-event, overlap, authentication, and retry semantics before
-      adding webhook triggers.
+      adding general-purpose webhook triggers beyond GitHub PR previews.
 
 All trigger adapters must use ordinary Run creation and preserve manual and API
 execution without requiring a trigger.
@@ -124,7 +124,7 @@ Revisit these only when an operator need justifies focused design:
 - Server and Web high availability; Controller high availability, fencing,
   leader election, or multiple active replicas per Cluster name. The supported
   topology remains one of each; do not add partial distributed coordination.
-- Pull-request and ephemeral environments; Actions outside Targets.
+- Provisioning ephemeral PR environments and running Actions outside Targets.
 - Tool-specific parsing, provider integrations, or additional state comparison
   beyond user Actions, existing Kargo branch drift, and requested-source Freight
   alignment.

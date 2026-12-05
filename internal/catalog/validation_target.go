@@ -505,18 +505,27 @@ func validateTriggers(target Target, actionName string, action Action) []validat
 		if trigger.Schedule != nil {
 			variantCount++
 		}
+		if trigger.PullRequest != nil {
+			variantCount++
+			if action.Intent != ActionIntentPreview || action.Phases != nil || trigger.Review != "" || len(target.Spec.Watch) == 0 {
+				findings = append(findings, validationFinding{
+					fieldPath: basePath + ".pullRequest", code: "catalog.trigger.pull-request-invalid",
+					err: errors.New("pullRequest requires a single-command preview Action, Target watch patterns, and no trigger review"),
+				})
+			}
+		}
 		if variantCount == 0 {
 			findings = append(findings, validationFinding{
 				fieldPath: basePath,
 				code:      "catalog.trigger.source-required",
-				err:       fmt.Errorf("action %q trigger %q must declare exactly one of git or schedule", actionName, trigger.Name),
+				err:       fmt.Errorf("action %q trigger %q must declare exactly one of git, schedule, or pullRequest", actionName, trigger.Name),
 			})
 		}
 		if variantCount > 1 {
 			findings = append(findings, validationFinding{
 				fieldPath: basePath,
 				code:      "catalog.trigger.source-exclusive",
-				err:       fmt.Errorf("action %q trigger %q must declare exactly one of git or schedule", actionName, trigger.Name),
+				err:       fmt.Errorf("action %q trigger %q must declare exactly one of git, schedule, or pullRequest", actionName, trigger.Name),
 			})
 		}
 		if trigger.Review != "" && trigger.Review != ReviewRequired {

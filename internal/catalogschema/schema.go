@@ -94,6 +94,10 @@ func configurePresentationMetadata(resource *jsonschema.Schema) {
 			{Required: []string{"command"}}, {Required: []string{"artifacts"}}, {Required: []string{"inputs"}},
 		}}},
 	}
+	action.If = &jsonschema.Schema{Required: []string{"triggers"}, Properties: map[string]*jsonschema.Schema{
+		"triggers": {Contains: &jsonschema.Schema{Required: []string{"pullRequest"}}},
+	}}
+	action.Then = &jsonschema.Schema{Properties: map[string]*jsonschema.Schema{"intent": {Enum: []any{catalog.ActionIntentPreview}}}}
 	phases := action.Properties["phases"]
 	phases.Types = nil
 	phases.Type = "object"
@@ -142,20 +146,16 @@ func configurePresentationMetadata(resource *jsonschema.Schema) {
 			"triggers": {Items: defaultTrigger},
 		}}},
 	}}
+	trigger.Properties["pullRequest"].Types = nil
+	trigger.Properties["pullRequest"].Type = "object"
 	trigger.Properties["git"].Properties["delivery"].Enum = []any{catalog.DeliveryPerCommit}
 	trigger.OneOf = []*jsonschema.Schema{
-		{
-			Required: []string{"git"},
-			Not:      &jsonschema.Schema{Required: []string{"schedule"}},
-		},
-		{
-			Required: []string{"schedule"},
-			Not: &jsonschema.Schema{AnyOf: []*jsonschema.Schema{
-				{Required: []string{"git"}},
-				{Required: []string{"review"}},
-			}},
-		},
+		{Required: []string{"git"}},
+		{Required: []string{"schedule"}},
+		{Required: []string{"pullRequest"}},
 	}
+	trigger.If = &jsonschema.Schema{Required: []string{"review"}}
+	trigger.Then = &jsonschema.Schema{Required: []string{"git"}}
 	trigger.Properties["review"].Description =
 		"Requires an operator decision before a Git-triggered Run becomes eligible for assignment."
 	trigger.Properties["review"].Enum = []any{catalog.ReviewRequired}

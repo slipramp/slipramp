@@ -4122,6 +4122,16 @@ internal enum Components {
                 ])
             }
         }
+        /// Preview same-repository pull requests matching Target watch patterns.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PullRequestTrigger`.
+        internal struct PullRequestTrigger: Codable, Hashable, Sendable {
+            /// Creates a new `PullRequestTrigger`.
+            internal init() {}
+            internal init(from decoder: any Swift.Decoder) throws {
+                try decoder.ensureNoAdditionalProperties(knownKeys: [])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ScheduleTrigger`.
         internal struct ScheduleTrigger: Codable, Hashable, Sendable {
             /// Five-field cron expression evaluated in UTC: minute, hour, day-of-month, month, and day-of-week.
@@ -4194,7 +4204,7 @@ internal enum Components {
                 }
             }
         }
-        /// Exactly one of git or schedule is present.
+        /// Exactly one of git, schedule, or pullRequest is present.
         ///
         /// - Remark: Generated from `#/components/schemas/ActionTrigger`.
         internal struct ActionTrigger: Codable, Hashable, Sendable {
@@ -4202,6 +4212,8 @@ internal enum Components {
             internal var name: Swift.String
             /// - Remark: Generated from `#/components/schemas/ActionTrigger/git`.
             internal var git: Components.Schemas.GitTrigger?
+            /// - Remark: Generated from `#/components/schemas/ActionTrigger/pullRequest`.
+            internal var pullRequest: Components.Schemas.PullRequestTrigger?
             /// - Remark: Generated from `#/components/schemas/ActionTrigger/schedule`.
             internal var schedule: Components.Schemas.ScheduleTrigger?
             /// Requires an operator decision before a Git-triggered Run becomes eligible for assignment. Absence preserves direct execution.
@@ -4239,18 +4251,21 @@ internal enum Components {
             /// - Parameters:
             ///   - name:
             ///   - git:
+            ///   - pullRequest:
             ///   - schedule:
             ///   - review: Requires an operator decision before a Git-triggered Run becomes eligible for assignment. Absence preserves direct execution.
             ///   - parameters:
             internal init(
                 name: Swift.String,
                 git: Components.Schemas.GitTrigger? = nil,
+                pullRequest: Components.Schemas.PullRequestTrigger? = nil,
                 schedule: Components.Schemas.ScheduleTrigger? = nil,
                 review: Components.Schemas.ActionTrigger.ReviewPayload? = nil,
                 parameters: Components.Schemas.ActionTrigger.ParametersPayload? = nil
             ) {
                 self.name = name
                 self.git = git
+                self.pullRequest = pullRequest
                 self.schedule = schedule
                 self.review = review
                 self.parameters = parameters
@@ -4258,6 +4273,7 @@ internal enum Components {
             internal enum CodingKeys: String, CodingKey {
                 case name
                 case git
+                case pullRequest
                 case schedule
                 case review
                 case parameters
@@ -4271,6 +4287,10 @@ internal enum Components {
                 self.git = try container.decodeIfPresent(
                     Components.Schemas.GitTrigger.self,
                     forKey: .git
+                )
+                self.pullRequest = try container.decodeIfPresent(
+                    Components.Schemas.PullRequestTrigger.self,
+                    forKey: .pullRequest
                 )
                 self.schedule = try container.decodeIfPresent(
                     Components.Schemas.ScheduleTrigger.self,
@@ -4287,6 +4307,7 @@ internal enum Components {
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "name",
                     "git",
+                    "pullRequest",
                     "schedule",
                     "review",
                     "parameters"
@@ -5044,6 +5065,7 @@ internal enum Components {
             case mcp = "mcp"
             case git = "git"
             case schedule = "schedule"
+            case pullRequest = "pull-request"
             case promotion = "promotion"
         }
         /// - Remark: Generated from `#/components/schemas/RunActivityFilter`.
@@ -5082,6 +5104,51 @@ internal enum Components {
             }
             internal enum CodingKeys: String, CodingKey {
                 case triggerName
+                case deliveryId
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PullRequestRunSource`.
+        internal struct PullRequestRunSource: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PullRequestRunSource/triggerName`.
+            internal var triggerName: Components.Schemas.CatalogName
+            /// - Remark: Generated from `#/components/schemas/PullRequestRunSource/number`.
+            internal var number: Swift.Int
+            /// Accepted tracked-branch commit supplying the catalog.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PullRequestRunSource/baseSha`.
+            internal var baseSha: Swift.String
+            /// Exact same-repository pull request commit checked out by the Job.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PullRequestRunSource/headSha`.
+            internal var headSha: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PullRequestRunSource/deliveryId`.
+            internal var deliveryId: Swift.String
+            /// Creates a new `PullRequestRunSource`.
+            ///
+            /// - Parameters:
+            ///   - triggerName:
+            ///   - number:
+            ///   - baseSha: Accepted tracked-branch commit supplying the catalog.
+            ///   - headSha: Exact same-repository pull request commit checked out by the Job.
+            ///   - deliveryId:
+            internal init(
+                triggerName: Components.Schemas.CatalogName,
+                number: Swift.Int,
+                baseSha: Swift.String,
+                headSha: Swift.String,
+                deliveryId: Swift.String
+            ) {
+                self.triggerName = triggerName
+                self.number = number
+                self.baseSha = baseSha
+                self.headSha = headSha
+                self.deliveryId = deliveryId
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case triggerName
+                case number
+                case baseSha
+                case headSha
                 case deliveryId
             }
         }
@@ -5143,6 +5210,8 @@ internal enum Components {
             internal var _type: Components.Schemas.RunSourceType
             /// - Remark: Generated from `#/components/schemas/RunSource/git`.
             internal var git: Components.Schemas.GitRunSource?
+            /// - Remark: Generated from `#/components/schemas/RunSource/pullRequest`.
+            internal var pullRequest: Components.Schemas.PullRequestRunSource?
             /// - Remark: Generated from `#/components/schemas/RunSource/schedule`.
             internal var schedule: Components.Schemas.ScheduleRunSource?
             /// - Remark: Generated from `#/components/schemas/RunSource/promotion`.
@@ -5152,22 +5221,26 @@ internal enum Components {
             /// - Parameters:
             ///   - _type: Boundary that submitted the Run.
             ///   - git:
+            ///   - pullRequest:
             ///   - schedule:
             ///   - promotion:
             internal init(
                 _type: Components.Schemas.RunSourceType,
                 git: Components.Schemas.GitRunSource? = nil,
+                pullRequest: Components.Schemas.PullRequestRunSource? = nil,
                 schedule: Components.Schemas.ScheduleRunSource? = nil,
                 promotion: Components.Schemas.PromotionRunSource? = nil
             ) {
                 self._type = _type
                 self.git = git
+                self.pullRequest = pullRequest
                 self.schedule = schedule
                 self.promotion = promotion
             }
             internal enum CodingKeys: String, CodingKey {
                 case _type = "type"
                 case git
+                case pullRequest
                 case schedule
                 case promotion
             }
@@ -8501,7 +8574,7 @@ internal enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/api/v1/runs/GET/query/source`.
                 internal var source: Components.Schemas.RunSourceType?
-                /// Limit results to one automatic trigger name. Requires source to be git or schedule.
+                /// Limit results to one automatic trigger name. Requires source to be git, schedule, or pull-request.
                 ///
                 /// - Remark: Generated from `#/paths/api/v1/runs/GET/query/triggerName`.
                 internal var triggerName: Components.Schemas.CatalogName?
@@ -8556,7 +8629,7 @@ internal enum Operations {
                 ///   - targetId: Limit results to one durable Target.
                 ///   - action: Limit results to one Action name.
                 ///   - source: Limit results to one Run source type.
-                ///   - triggerName: Limit results to one automatic trigger name. Requires source to be git or schedule.
+                ///   - triggerName: Limit results to one automatic trigger name. Requires source to be git, schedule, or pull-request.
                 ///   - commitSha: Limit results to Runs pinned to this full Git object ID. Requires repositoryId.
                 ///   - inputArtifactId: Limit results to Runs that consume this exact artifact.
                 ///   - cluster: Limit results to Runs assigned to one execution cluster.

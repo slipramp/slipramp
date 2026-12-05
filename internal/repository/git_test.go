@@ -271,3 +271,28 @@ func writeTestFile(t *testing.T, root, name, contents string) {
 		t.Fatalf("write test file: %v", err)
 	}
 }
+
+func TestPullRequestPathsUseMergeBaseAndBothSidesOfRename(t *testing.T) {
+	dir := t.TempDir()
+	git := func(args ...string) string {
+		return strings.TrimSpace(runTestGit(t, append([]string{"-C", dir}, args...)...))
+	}
+	git("init", "--initial-branch=main")
+	git("config", "user.name", "Test")
+	git("config", "user.email", "test@example.com")
+	writeTestFile(t, dir, "old.tf", "module {}\n")
+	git("add", ".")
+	git("commit", "-m", "initial")
+	git("switch", "-c", "feature")
+	git("mv", "old.tf", "new.tf")
+	git("commit", "-m", "rename")
+	head := git("rev-parse", "HEAD")
+	git("switch", "main")
+	writeTestFile(t, dir, "base-only.tf", "base only\n")
+	git("add", ".")
+	git("commit", "-m", "advance main")
+	paths, err := NewGitFetcher(nil).PullRequestPaths(t.Context(), Repository{CloneURL: dir}, git("rev-parse", "HEAD"), head)
+	if err != nil || strings.Join(paths, ",") != "new.tf,old.tf" {
+		t.Fatalf("PR paths %v, error %v", paths, err)
+	}
+}

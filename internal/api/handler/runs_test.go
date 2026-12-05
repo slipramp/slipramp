@@ -128,7 +128,12 @@ func TestRunArtifactLinksUseFrozenDeclarations(t *testing.T) {
 				},
 			}}}
 			action, _ := target.EffectiveAction("produce")
-			consumers := runArtifactConsumers(run.Snapshot{Target: target, Action: action})
+			record := run.Run{CommitSHA: "base", Snapshot: run.Snapshot{Target: target, Action: action, CatalogCommitSHA: "base"}}
+			consumers := runArtifactConsumers(record)
+			record.CommitSHA = "pr-head"
+			if advertised := runArtifactConsumers(record); len(advertised) > 0 {
+				t.Fatal("off-branch plan advertised apply")
+			}
 			if len(consumers) != 1 || len(consumers["plan"]) != 2 {
 				t.Fatalf("plan consumers = %#v", consumers)
 			}

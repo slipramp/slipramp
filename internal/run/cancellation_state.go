@@ -66,6 +66,7 @@ func (s CancellationStatus) CancellationState() (cancellation.State, error) {
 		}
 		if s.Phase == PhaseFinished && s.Outcome != nil && *s.Outcome == OutcomeCanceled {
 			if !reasonIs(s.OutcomeReason, ReasonSupersededByGitChange) &&
+				!reasonIs(s.OutcomeReason, ReasonSupersededByPullRequest) &&
 				!reasonIs(s.OutcomeReason, ReasonReviewRejected) {
 				return "", invalidCancellation(
 					"canceled Run without an operator request requires a non-operator cancellation reason",

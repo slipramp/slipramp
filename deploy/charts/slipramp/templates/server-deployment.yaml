@@ -79,6 +79,10 @@ spec:
           securityContext:
             {{- toYaml .Values.server.securityContext | nindent 12 }}
           env:
+            {{- with .Values.server.githubApp }}
+            - name: SLIPRAMP_GITHUB_APP
+              value: {{ dict "appId" .appId "publicUrl" .publicUrl "privateKeyFile" "/var/run/slipramp/github-app/private-key.pem" "webhookSecretFile" "/var/run/slipramp/github-app/webhook-secret" | toJson | quote }}
+            {{- end }}
             - name: SLIPRAMP_SERVER_ADDRESS
               value: :8080
             - name: SLIPRAMP_SERVER_METRICS_ADDRESS
@@ -215,6 +219,11 @@ spec:
           resources:
             {{- toYaml .Values.server.resources | nindent 12 }}
           volumeMounts:
+            {{- if .Values.server.githubApp }}
+            - name: github-app
+              mountPath: /var/run/slipramp/github-app
+              readOnly: true
+            {{- end }}
             - name: server-configuration
               mountPath: /etc/slipramp
               readOnly: true
@@ -238,6 +247,16 @@ spec:
               readOnly: true
             {{- end }}
       volumes:
+        {{- with .Values.server.githubApp }}
+        - name: github-app
+          secret:
+            secretName: {{ .existingSecret | quote }}
+            items:
+              - key: private-key.pem
+                path: private-key.pem
+              - key: webhook-secret
+                path: webhook-secret
+        {{- end }}
         - name: server-configuration
           projected:
             sources:

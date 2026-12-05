@@ -14,6 +14,7 @@ case "$mode" in
       -input=false \
       -lock-timeout=5m \
       -out=/slipramp/artifacts/plan.tfplan
+    terraform show -json /slipramp/artifacts/plan.tfplan > /slipramp/artifacts/plan.json
     ;;
   apply)
     terraform apply \

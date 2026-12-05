@@ -668,6 +668,8 @@ export type {
   PromotionStagePromotionReference,
   PromotionStageSnapshot,
   PromotionStatus,
+  PullRequestRunSource,
+  PullRequestTrigger,
   PyinfraDeployReport,
   PyinfraDeployReportSummary,
   PyinfraDeploySummary,

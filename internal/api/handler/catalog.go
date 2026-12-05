@@ -552,6 +552,10 @@ func catalogTriggersResponse(triggers []catalog.Trigger) (*[]api.ActionTrigger, 
 	result := make([]api.ActionTrigger, 0, len(triggers))
 	for _, trigger := range triggers {
 		var parameters *map[string]api.ParameterValue
+		var pullRequest *api.PullRequestTrigger
+		if trigger.PullRequest != nil {
+			pullRequest = &api.PullRequestTrigger{}
+		}
 		var git *api.GitTrigger
 		var schedule *api.ScheduleTrigger
 		var review *api.ActionTriggerReview
@@ -574,11 +578,12 @@ func catalogTriggersResponse(triggers []catalog.Trigger) (*[]api.ActionTrigger, 
 		}
 
 		result = append(result, api.ActionTrigger{
-			Name:       api.CatalogName(trigger.Name),
-			Git:        git,
-			Schedule:   schedule,
-			Review:     review,
-			Parameters: parameters,
+			Name:        api.CatalogName(trigger.Name),
+			Git:         git,
+			PullRequest: pullRequest,
+			Schedule:    schedule,
+			Review:      review,
+			Parameters:  parameters,
 		})
 	}
 

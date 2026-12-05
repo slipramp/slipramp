@@ -32,7 +32,7 @@ Promotion preparation linkage. An ambiguous response can therefore be retried
 without producing a detached execution.
 
 Run source and actor are separate facts. Browser requests use `manual`, ordinary
-API-key requests use `api`, MCP uses `mcp`, Git deliveries and scheduled Runs
+API-key requests use `api`, MCP uses `mcp`, Git deliveries, PR previews and scheduled Runs
 have no human actor, and Promotion preparation records its Promotion source.
 Clients cannot choose a source value directly.
 
@@ -68,7 +68,7 @@ Run history is read from PostgreSQL in descending creation order. Filters may
 combine Repository, commit, input Artifact, Target, Action, source, trigger,
 Cluster, Placement, lifecycle phase, review state, and pagination. Trigger-name
 filtering requires a source that carries a named automatic trigger, currently
-`git` or `schedule`. This allows `limit=1` to select the exact latest Run for one
+`git`, `pull-request` or `schedule`. This allows `limit=1` to select the exact latest Run for one
 named trigger without maintaining a separate latest-result projection.
 
 Run creation inserts a queued `command` or `plan` execution. The Run references its
@@ -117,6 +117,7 @@ execution phase. The derived states are:
 | assigned, preparing, or running / requested | Controller reports succeeded, failed, or timed-out | finished / overtaken | reported outcome and reason |
 | assigned, preparing, or running / not-requested | Controller reports an ordinary terminal outcome | finished / not-requested | reported outcome and reason |
 | queued / not-requested | Git latest-wins supersedes the Run | finished / not-requested | canceled with `SupersededByGitChange` |
+| queued / not-requested | A PR preview is superseded or the PR closes | finished / not-requested | canceled with `SupersededByPullRequest` |
 | queued / not-requested | Review is rejected | finished / not-requested | canceled with `ReviewRejected` |
 | any phase / requested, completed, or overtaken | Operator repeats cancellation | unchanged | unchanged |
 | finished / not-requested | Operator requests cancellation | unchanged; request is rejected | unchanged |
@@ -271,3 +272,34 @@ review setting from its selected definition.
 Repository-controlled review is a voluntary operational guard. A repository
 maintainer can remove it, so it is not a Server-owned security policy,
 separation-of-duties boundary, or source-wide enforcement mechanism.
+
+
+## GitHub pull request previews
+
+Product API contract 9 includes the `pull-request` Run source.
+A signed GitHub App webhook wakes the Server. Startup and a two-minute scan
+reconcile eligible open PRs into registered GitHub repositories' tracked branches,
+including events missed during downtime. The Server verifies the base repository,
+author association, and same-repository head with its installation credentials.
+Git fetches the base and head objects into a temporary bare repository and compares
+paths against their merge base. Both paths of a rename participate in matching.
+
+The accepted base catalog supplies each matched Target's preview Action, Runtime,
+Placement, Gates, credentials and static parameters. The Controller checks out
+the PR head. The Run records both SHAs, the catalog revision, PR number, trigger
+and delivery ID. A base awaiting repository refresh delays admission. PRs leave
+tracked-branch relevance and reconciliation history untouched. Artifact inputs
+must match the consumer's checkout commit as well as its catalog revision.
+
+PostgreSQL records the current matches. Run creation links its delivery in the
+same transaction. A new head or base cancels older queued PR Runs and lets
+active Runs finish. Closing the PR stops new admission. Ordinary Target
+capacity, ordering and Gate checks apply. Creation retries transient failures
+up to five times. Each accepted Run executes once under normal Controller
+redelivery semantics.
+
+The Server renders one comment for the current matches using durable Run state.
+It edits after a change and retries failed publication with bounded backoff.
+On a lost create response it finds the App's own marked comment before posting.
+PRs that cease to match receive a final update. Earlier Runs retain their own
+history, and their completion cannot replace a newer head's results.
