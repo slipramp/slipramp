@@ -2617,8 +2617,10 @@ type AnsibleTaskResultOutcome string
 
 // ApplyInput defines model for ApplyInput.
 type ApplyInput struct {
-	FromPlan  string `json:"fromPlan"`
-	MountPath string `json:"mountPath"`
+	FromPlan string `json:"fromPlan"`
+
+	// MountPath Defaults to /slipramp/inputs/<input-name>.
+	MountPath *string `json:"mountPath,omitempty"`
 }
 
 // ApplyPhase defines model for ApplyPhase.
@@ -2670,7 +2672,9 @@ type ArtifactConsumerExplanation struct {
 type ArtifactDeclaration struct {
 	Description *string `json:"description,omitempty"`
 	MediaType   *string `json:"mediaType,omitempty"`
-	Path        string  `json:"path"`
+
+	// Path Defaults to /slipramp/artifacts/<artifact-name>.
+	Path *string `json:"path,omitempty"`
 
 	// Publish Publish this Artifact on successful Run completion.
 	Publish   *bool `json:"publish,omitempty"`
@@ -2679,8 +2683,10 @@ type ArtifactDeclaration struct {
 
 // ArtifactInput Select exactly one explicit Artifact or published Target output.
 type ArtifactInput struct {
-	Artifact     *ArtifactInputSource   `json:"artifact,omitempty"`
-	MountPath    string                 `json:"mountPath"`
+	Artifact *ArtifactInputSource `json:"artifact,omitempty"`
+
+	// MountPath Defaults to /slipramp/inputs/<input-name>.
+	MountPath    *string                `json:"mountPath,omitempty"`
 	TargetOutput *TargetOutputReference `json:"targetOutput,omitempty"`
 }
 
@@ -3388,6 +3394,9 @@ type InputExplanation struct {
 	Input         ExplainedArtifactInput `json:"input"`
 	Name          string                 `json:"name"`
 	Producer      ExplainedArtifact      `json:"producer"`
+
+	// RequiresSelection The caller must select an Artifact ID for this input.
+	RequiresSelection bool `json:"requiresSelection"`
 }
 
 // KargoIntegrationHealth defines model for KargoIntegrationHealth.
@@ -5011,15 +5020,18 @@ type RunArtifactInput struct {
 	Commit            GitCommit          `json:"commit"`
 
 	// Description Frozen description of the producer's artifact declaration.
-	Description    *string                        `json:"description,omitempty"`
-	MediaType      string                         `json:"mediaType"`
-	Name           CatalogName                    `json:"name"`
-	ProducerRunID  openapi_types.UUID             `json:"producerRunId"`
-	RetentionState RunArtifactInputRetentionState `json:"retentionState"`
-	Sensitive      bool                           `json:"sensitive"`
-	Sha256         string                         `json:"sha256"`
-	SizeBytes      int64                          `json:"sizeBytes"`
-	TargetOutput   *TargetOutputReference         `json:"targetOutput,omitempty"`
+	Description   *string            `json:"description,omitempty"`
+	MediaType     string             `json:"mediaType"`
+	Name          CatalogName        `json:"name"`
+	ProducerRunID openapi_types.UUID `json:"producerRunId"`
+
+	// RequiresSelection The caller selected the Artifact ID for this input.
+	RequiresSelection bool                           `json:"requiresSelection"`
+	RetentionState    RunArtifactInputRetentionState `json:"retentionState"`
+	Sensitive         bool                           `json:"sensitive"`
+	Sha256            string                         `json:"sha256"`
+	SizeBytes         int64                          `json:"sizeBytes"`
+	TargetOutput      *TargetOutputReference         `json:"targetOutput,omitempty"`
 }
 
 // RunArtifactInputRetentionState defines model for RunArtifactInput.RetentionState.
@@ -5504,8 +5516,10 @@ type TargetDefinitionKind string
 // TargetOutputReference defines model for TargetOutputReference.
 type TargetOutputReference struct {
 	Action CatalogName `json:"action"`
-	Name   CatalogName `json:"name"`
-	Target CatalogName `json:"target"`
+
+	// Name Defaults to the consuming input name.
+	Name   *CatalogName `json:"name,omitempty"`
+	Target CatalogName  `json:"target"`
 }
 
 // TargetReconciliationStatus defines model for TargetReconciliationStatus.
@@ -5557,7 +5571,10 @@ type TargetSpecQueue string
 // TargetStatus defines model for TargetStatus.
 type TargetStatus struct {
 	// DesiredCommit Latest accepted Git commit whose changed paths matched this target's watch patterns, or the commit where the target most recently became active. This is a target-scoped relevance marker for scheduling and Git delivery coalescing, not an applied-infrastructure or Run checkout revision.
-	DesiredCommit  GitCommit                  `json:"desiredCommit"`
+	DesiredCommit GitCommit `json:"desiredCommit"`
+
+	// ManualInputs Input names requiring an explicit Artifact ID, keyed by Action. Actions without manual inputs are omitted.
+	ManualInputs   map[string][]string        `json:"manualInputs"`
 	Reconciliation TargetReconciliationStatus `json:"reconciliation"`
 }
 

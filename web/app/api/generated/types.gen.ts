@@ -465,7 +465,7 @@ export type CatalogRevision = {
 };
 
 export type CatalogExplanation = {
-  schemaVersion: 3;
+  schemaVersion: 4;
   validationLevel: "portable" | "deployment";
   target: ExplainedResourceMetadata;
   action: ExplainedString;
@@ -1744,7 +1744,10 @@ export type ActionIntent = "preview" | "reconcile" | "operation";
 
 export type ArtifactDeclaration = {
   description?: string;
-  path: string;
+  /**
+   * Defaults to /slipramp/artifacts/<artifact-name>.
+   */
+  path?: string;
   mediaType?: string;
   sensitive?: boolean;
   /**
@@ -1762,7 +1765,10 @@ export type PlanPhase = {
 
 export type ApplyInput = {
   fromPlan: string;
-  mountPath: string;
+  /**
+   * Defaults to /slipramp/inputs/<input-name>.
+   */
+  mountPath?: string;
 };
 
 export type ApplyPhase = {
@@ -1805,7 +1811,10 @@ export type CatalogName = string;
 export type TargetOutputReference = {
   target: CatalogName;
   action: CatalogName;
-  name: CatalogName;
+  /**
+   * Defaults to the consuming input name.
+   */
+  name?: CatalogName;
 };
 
 /**
@@ -1814,7 +1823,10 @@ export type TargetOutputReference = {
 export type ArtifactInput = {
   artifact?: ArtifactInputSource;
   targetOutput?: TargetOutputReference;
-  mountPath: string;
+  /**
+   * Defaults to /slipramp/inputs/<input-name>.
+   */
+  mountPath?: string;
 };
 
 /**
@@ -1949,6 +1961,12 @@ export type TargetReconciliationStatus = {
 };
 
 export type TargetStatus = {
+  /**
+   * Input names requiring an explicit Artifact ID, keyed by Action. Actions without manual inputs are omitted.
+   */
+  manualInputs: {
+    [key: string]: Array<string>;
+  };
   /**
    * Latest accepted Git commit whose changed paths matched this target's watch patterns, or the commit where the target most recently became active. This is a target-scoped relevance marker for scheduling and Git delivery coalescing, not an applied-infrastructure or Run checkout revision.
    */
@@ -2145,6 +2163,10 @@ export type ExplainedArtifactInput = {
 };
 
 export type InputExplanation = {
+  /**
+   * The caller must select an Artifact ID for this input.
+   */
+  requiresSelection: boolean;
   name: string;
   input: ExplainedArtifactInput;
   compatibility: ExplainedString;
@@ -2709,6 +2731,10 @@ export type GateEvidence =
 
 export type RunArtifactInput = {
   artifactId: string;
+  /**
+   * The caller selected the Artifact ID for this input.
+   */
+  requiresSelection: boolean;
   targetOutput?: TargetOutputReference;
   producerRunId: string;
   name: CatalogName;

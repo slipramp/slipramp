@@ -32,14 +32,14 @@ apply:
   artifacts:
     user-arn:
       description: ARN of the IAM user configured on application hosts.
-      path: /slipramp/artifacts/user-arn
       mediaType: text/plain
       publish: true
       sensitive: true
 ```
 
-In `apply-and-publish.sh`, run the existing apply command and propagate any
-failure. After it succeeds, write the named output directly to its file.
+The Artifact name gives it the default path `/slipramp/artifacts/user-arn`. Set
+`path` to override it. In `apply-and-publish.sh`, write the output to that
+file after the apply command succeeds.
 
 ```sh
 umask 077
@@ -66,13 +66,15 @@ deploy:
   intent: reconcile
   command: [pyinfra, inventory.py, deploy.py, -y]
   inputs:
-    identity:
+    user-arn:
       targetOutput:
         target: iam
         action: apply
-        name: user-arn
-      mountPath: /slipramp/inputs/user-arn
 ```
+
+The input key selects the published Artifact and sets the local filename. To
+use a different local name, set `targetOutput.name` to the published name.
+Use `mountPath` to override the default `/slipramp/inputs/<input-name>`.
 
 Read the file on the runner and write the configuration on the managed hosts.
 This example runs the deploy with permission to write to `/etc/myapp` and
@@ -96,7 +98,7 @@ files.put(
 ```
 
 Start `hosts/deploy` normally. The Server records the Artifact ID and producing
-Run under the input name `identity`. A deploy queued before the ARN changes
+Run under the input name `user-arn`. A deploy queued before the ARN changes
 keeps its original value. An exact rerun reuses that value while retained.
 A latest rerun resolves the current publication. The current value survives
 ordinary Artifact expiry and failed applies. Removing the publication releases

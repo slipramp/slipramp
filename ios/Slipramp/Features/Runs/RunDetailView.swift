@@ -327,13 +327,13 @@ struct RunDetailView: View {
                         Label(RunRerunMode.latest.displayLabel, systemImage: "play.fill")
                             .labelStyle(.titleAndIcon)
                     }
-                    .disabled(run.inputs.additionalProperties.values.contains { $0.targetOutput == nil })
+                    .disabled(run.inputs.additionalProperties.values.contains { $0.requiresSelection })
                 } label: {
                     actionLabel("Run again", systemImage: "arrow.clockwise")
                 }
                 .disabled(model.isMutating)
 
-                if run.inputs.additionalProperties.values.contains(where: { $0.targetOutput == nil }) {
+                if run.inputs.additionalProperties.values.contains(where: { $0.requiresSelection }) {
                     Text("Runs with artifact inputs stay pinned to the producing revision.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -555,7 +555,7 @@ struct RunDetailView: View {
                                         .foregroundStyle(SliprampTone.warning.color)
                                 }
                                 if let ref = input.targetOutput {
-                                    Text("\(ref.target)/\(ref.action)/\(ref.name)")
+                                    Text("\(ref.target)/\(ref.action)/\(ref.name ?? input.name)")
                                         .font(.caption)
                                 }
                                 Text("\(input.name) from Run \(input.producerRunId.prefix(8))")

@@ -9,8 +9,7 @@ import (
 	"github.com/slipramp/slipramp/internal/kubevalidate"
 )
 
-func validateActionPhases(name string, action Action) []validationFinding {
-	phases := action.Phases
+func validateActionPhases(name string, action Action, phases *ActionPhases) []validationFinding {
 	var findings []validationFinding
 	add := func(field, code string, err error) {
 		if err != nil {

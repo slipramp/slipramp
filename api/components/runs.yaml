@@ -366,6 +366,7 @@ RunOutcome:
 RunArtifactInput:
   type: object
   required:
+    - requiresSelection
     - artifactId
     - producerRunId
     - name
@@ -380,6 +381,9 @@ RunArtifactInput:
     artifactId:
       type: string
       format: uuid
+    requiresSelection:
+      type: boolean
+      description: The caller selected the Artifact ID for this input.
     targetOutput:
       $ref: ./catalog.yaml#/TargetOutputReference
     producerRunId:

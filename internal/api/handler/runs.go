@@ -645,24 +645,25 @@ func runArtifactConsumers(record run.Run) map[string][]api.RunArtifactConsumer {
 	}
 	for _, actionName := range slices.Sorted(maps.Keys(snapshot.Target.Spec.Actions)) {
 		action := snapshot.Target.Spec.Actions[actionName]
-		if catalog.ExplicitInputCount(action.Inputs) != 1 || hasRequiredParameters(action) {
+		names := catalog.ManualInputNames(action.Inputs)
+		if len(names) != 1 || hasRequiredParameters(action) {
 			continue
 		}
 
-		for inputName, input := range action.Inputs {
-			if input.Artifact == nil || input.Artifact.FromAction != snapshot.Action.Name {
-				continue
-			}
-			if _, declared := snapshot.Action.OutputArtifacts()[inputName]; !declared {
-				continue
-			}
-
-			result[inputName] = append(result[inputName], api.RunArtifactConsumer{
-				Action:      api.CatalogName(actionName),
-				ActionTitle: optionalString(action.Title),
-				Input:       api.CatalogName(inputName),
-			})
+		inputName := names[0]
+		ref := action.Inputs[inputName].Producer(snapshot.Target.Metadata.Name, inputName)
+		if ref.Action != snapshot.Action.Name {
+			continue
 		}
+		if _, declared := snapshot.Action.OutputArtifacts()[ref.Name]; !declared {
+			continue
+		}
+
+		result[ref.Name] = append(result[ref.Name], api.RunArtifactConsumer{
+			Action:      api.CatalogName(actionName),
+			ActionTitle: optionalString(action.Title),
+			Input:       api.CatalogName(inputName),
+		})
 	}
 
 	return result
@@ -687,13 +688,15 @@ func runInputResponse(
 	for name, value := range values {
 		description := value.Description
 		declaration := snapshot.Action.Inputs[name]
-		if description == "" && declaration.Artifact != nil {
-			producer := snapshot.Target.Spec.Actions[declaration.Artifact.FromAction]
-			description = producer.OutputArtifacts()[name].Description
+		if description == "" && declaration.RequiresSelection() {
+			ref := declaration.Producer(snapshot.Target.Metadata.Name, name)
+			producer := snapshot.Target.Spec.Actions[ref.Action]
+			description = producer.OutputArtifacts()[ref.Name].Description
 		}
 		result[name] = api.RunArtifactInput{
 			ArtifactID:        value.ArtifactID,
 			TargetOutput:      catalogTargetOutputResponse(declaration.TargetOutput),
+			RequiresSelection: declaration.RequiresSelection(),
 			ProducerRunID:     value.ProducerRunID,
 			Name:              api.CatalogName(value.Name),
 			Description:       optionalString(description),

@@ -128,7 +128,7 @@ func targetExplanationResponse() catalog.Explanation {
 	placementOrigin := catalog.Origin{Kind: "placement-default", Name: "admin", FieldPath: "cluster"}
 
 	return catalog.Explanation{
-		SchemaVersion: 3,
+		SchemaVersion: 4,
 		Level:         catalog.ValidationLevelDeployment,
 		Target: catalog.ExplainedValue[catalog.Metadata]{
 			Value:    catalog.Metadata{Name: "storage", Title: "Storage infrastructure"},

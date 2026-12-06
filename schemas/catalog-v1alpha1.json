@@ -311,9 +311,6 @@
                                   "type": "boolean"
                                 }
                               },
-                              "required": [
-                                "path"
-                              ],
                               "additionalProperties": false
                             }
                           }
@@ -354,8 +351,7 @@
                                 }
                               },
                               "required": [
-                                "fromPlan",
-                                "mountPath"
+                                "fromPlan"
                               ],
                               "additionalProperties": false
                             }
@@ -484,9 +480,6 @@
                           "type": "boolean"
                         }
                       },
-                      "required": [
-                        "path"
-                      ],
                       "additionalProperties": false
                     }
                   },
@@ -525,8 +518,7 @@
                           },
                           "required": [
                             "target",
-                            "action",
-                            "name"
+                            "action"
                           ],
                           "additionalProperties": false
                         },
@@ -534,9 +526,6 @@
                           "type": "string"
                         }
                       },
-                      "required": [
-                        "mountPath"
-                      ],
                       "additionalProperties": false,
                       "oneOf": [
                         {

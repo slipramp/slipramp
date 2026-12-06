@@ -8,7 +8,7 @@ import type { ArtifactConsumerSelection } from "./action-run";
 
 export function RerunMenuItems({ action, run }: Readonly<{ action?: string; run: Run }>) {
   const [rerunKey] = useState(() => crypto.getRandomValues(new Uint32Array(4)).join("-"));
-  const hasExplicitInputs = Object.values(run.inputs).some((input) => !input.targetOutput);
+  const hasExplicitInputs = Object.values(run.inputs).some((input) => input.requiresSelection);
   return (
     <>
       <Form action={action} method="post">

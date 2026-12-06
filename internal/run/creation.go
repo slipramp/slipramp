@@ -154,7 +154,7 @@ func (s *Service) createRun(
 			return Run{}, fmt.Errorf("%w: input checkout commit differs from the Run commit", ErrInvalidInputs)
 		}
 	}
-	if err := validateArtifactInputs(action, inputs); err != nil {
+	if err := validateArtifactInputs(target.Metadata.Name, action, inputs); err != nil {
 		return Run{}, err
 	}
 

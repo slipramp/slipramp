@@ -3795,8 +3795,10 @@ internal enum Components {
         internal struct ArtifactDeclaration: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration/description`.
             internal var description: Swift.String?
+            /// Defaults to /slipramp/artifacts/<artifact-name>.
+            ///
             /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration/path`.
-            internal var path: Swift.String
+            internal var path: Swift.String?
             /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration/mediaType`.
             internal var mediaType: Swift.String?
             /// - Remark: Generated from `#/components/schemas/ArtifactDeclaration/sensitive`.
@@ -3809,13 +3811,13 @@ internal enum Components {
             ///
             /// - Parameters:
             ///   - description:
-            ///   - path:
+            ///   - path: Defaults to /slipramp/artifacts/<artifact-name>.
             ///   - mediaType:
             ///   - sensitive:
             ///   - publish: Publish this Artifact on successful Run completion.
             internal init(
                 description: Swift.String? = nil,
-                path: Swift.String,
+                path: Swift.String? = nil,
                 mediaType: Swift.String? = nil,
                 sensitive: Swift.Bool? = nil,
                 publish: Swift.Bool? = nil
@@ -3879,16 +3881,18 @@ internal enum Components {
         internal struct ApplyInput: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ApplyInput/fromPlan`.
             internal var fromPlan: Swift.String
+            /// Defaults to /slipramp/inputs/<input-name>.
+            ///
             /// - Remark: Generated from `#/components/schemas/ApplyInput/mountPath`.
-            internal var mountPath: Swift.String
+            internal var mountPath: Swift.String?
             /// Creates a new `ApplyInput`.
             ///
             /// - Parameters:
             ///   - fromPlan:
-            ///   - mountPath:
+            ///   - mountPath: Defaults to /slipramp/inputs/<input-name>.
             internal init(
                 fromPlan: Swift.String,
-                mountPath: Swift.String
+                mountPath: Swift.String? = nil
             ) {
                 self.fromPlan = fromPlan
                 self.mountPath = mountPath
@@ -4080,18 +4084,20 @@ internal enum Components {
             internal var target: Components.Schemas.CatalogName
             /// - Remark: Generated from `#/components/schemas/TargetOutputReference/action`.
             internal var action: Components.Schemas.CatalogName
+            /// Defaults to the consuming input name.
+            ///
             /// - Remark: Generated from `#/components/schemas/TargetOutputReference/name`.
-            internal var name: Components.Schemas.CatalogName
+            internal var name: Components.Schemas.CatalogName?
             /// Creates a new `TargetOutputReference`.
             ///
             /// - Parameters:
             ///   - target:
             ///   - action:
-            ///   - name:
+            ///   - name: Defaults to the consuming input name.
             internal init(
                 target: Components.Schemas.CatalogName,
                 action: Components.Schemas.CatalogName,
-                name: Components.Schemas.CatalogName
+                name: Components.Schemas.CatalogName? = nil
             ) {
                 self.target = target
                 self.action = action
@@ -4112,7 +4118,7 @@ internal enum Components {
                     Components.Schemas.CatalogName.self,
                     forKey: .action
                 )
-                self.name = try container.decode(
+                self.name = try container.decodeIfPresent(
                     Components.Schemas.CatalogName.self,
                     forKey: .name
                 )
@@ -4131,18 +4137,20 @@ internal enum Components {
             internal var artifact: Components.Schemas.ArtifactInputSource?
             /// - Remark: Generated from `#/components/schemas/ArtifactInput/targetOutput`.
             internal var targetOutput: Components.Schemas.TargetOutputReference?
+            /// Defaults to /slipramp/inputs/<input-name>.
+            ///
             /// - Remark: Generated from `#/components/schemas/ArtifactInput/mountPath`.
-            internal var mountPath: Swift.String
+            internal var mountPath: Swift.String?
             /// Creates a new `ArtifactInput`.
             ///
             /// - Parameters:
             ///   - artifact:
             ///   - targetOutput:
-            ///   - mountPath:
+            ///   - mountPath: Defaults to /slipramp/inputs/<input-name>.
             internal init(
                 artifact: Components.Schemas.ArtifactInputSource? = nil,
                 targetOutput: Components.Schemas.TargetOutputReference? = nil,
-                mountPath: Swift.String
+                mountPath: Swift.String? = nil
             ) {
                 self.artifact = artifact
                 self.targetOutput = targetOutput
@@ -4163,7 +4171,7 @@ internal enum Components {
                     Components.Schemas.TargetOutputReference.self,
                     forKey: .targetOutput
                 )
-                self.mountPath = try container.decode(
+                self.mountPath = try container.decodeIfPresent(
                     Swift.String.self,
                     forKey: .mountPath
                 )
@@ -4907,6 +4915,30 @@ internal enum Components {
         }
         /// - Remark: Generated from `#/components/schemas/TargetStatus`.
         internal struct TargetStatus: Codable, Hashable, Sendable {
+            /// Input names requiring an explicit Artifact ID, keyed by Action. Actions without manual inputs are omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TargetStatus/manualInputs`.
+            internal struct ManualInputsPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                internal var additionalProperties: [String: [Swift.String]]
+                /// Creates a new `ManualInputsPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                internal init(additionalProperties: [String: [Swift.String]] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                internal init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                internal func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// Input names requiring an explicit Artifact ID, keyed by Action. Actions without manual inputs are omitted.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TargetStatus/manualInputs`.
+            internal var manualInputs: Components.Schemas.TargetStatus.ManualInputsPayload
             /// Latest accepted Git commit whose changed paths matched this target's watch patterns, or the commit where the target most recently became active. This is a target-scoped relevance marker for scheduling and Git delivery coalescing, not an applied-infrastructure or Run checkout revision.
             ///
             /// - Remark: Generated from `#/components/schemas/TargetStatus/desiredCommit`.
@@ -4916,16 +4948,20 @@ internal enum Components {
             /// Creates a new `TargetStatus`.
             ///
             /// - Parameters:
+            ///   - manualInputs: Input names requiring an explicit Artifact ID, keyed by Action. Actions without manual inputs are omitted.
             ///   - desiredCommit: Latest accepted Git commit whose changed paths matched this target's watch patterns, or the commit where the target most recently became active. This is a target-scoped relevance marker for scheduling and Git delivery coalescing, not an applied-infrastructure or Run checkout revision.
             ///   - reconciliation:
             internal init(
+                manualInputs: Components.Schemas.TargetStatus.ManualInputsPayload,
                 desiredCommit: Components.Schemas.GitCommit,
                 reconciliation: Components.Schemas.TargetReconciliationStatus
             ) {
+                self.manualInputs = manualInputs
                 self.desiredCommit = desiredCommit
                 self.reconciliation = reconciliation
             }
             internal enum CodingKeys: String, CodingKey {
+                case manualInputs
                 case desiredCommit
                 case reconciliation
             }
@@ -5697,6 +5733,10 @@ internal enum Components {
         internal struct RunArtifactInput: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/RunArtifactInput/artifactId`.
             internal var artifactId: Swift.String
+            /// The caller selected the Artifact ID for this input.
+            ///
+            /// - Remark: Generated from `#/components/schemas/RunArtifactInput/requiresSelection`.
+            internal var requiresSelection: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/RunArtifactInput/targetOutput`.
             internal var targetOutput: Components.Schemas.TargetOutputReference?
             /// - Remark: Generated from `#/components/schemas/RunArtifactInput/producerRunId`.
@@ -5731,6 +5771,7 @@ internal enum Components {
             ///
             /// - Parameters:
             ///   - artifactId:
+            ///   - requiresSelection: The caller selected the Artifact ID for this input.
             ///   - targetOutput:
             ///   - producerRunId:
             ///   - name:
@@ -5744,6 +5785,7 @@ internal enum Components {
             ///   - catalogRevisionId:
             internal init(
                 artifactId: Swift.String,
+                requiresSelection: Swift.Bool,
                 targetOutput: Components.Schemas.TargetOutputReference? = nil,
                 producerRunId: Swift.String,
                 name: Components.Schemas.CatalogName,
@@ -5757,6 +5799,7 @@ internal enum Components {
                 catalogRevisionId: Swift.String
             ) {
                 self.artifactId = artifactId
+                self.requiresSelection = requiresSelection
                 self.targetOutput = targetOutput
                 self.producerRunId = producerRunId
                 self.name = name
@@ -5771,6 +5814,7 @@ internal enum Components {
             }
             internal enum CodingKeys: String, CodingKey {
                 case artifactId
+                case requiresSelection
                 case targetOutput
                 case producerRunId
                 case name

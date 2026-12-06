@@ -1,7 +1,11 @@
 // Package catalog discovers and decodes repository-defined Slipramp resources.
 package catalog
 
-import "github.com/slipramp/slipramp/internal/gate"
+import (
+	"slices"
+
+	"github.com/slipramp/slipramp/internal/gate"
+)
 
 const (
 	Directory  = ".slipramp"
@@ -173,7 +177,7 @@ type ApplyPhase struct {
 
 type ApplyInput struct {
 	FromPlan  string `json:"fromPlan" yaml:"fromPlan"`
-	MountPath string `json:"mountPath" yaml:"mountPath"`
+	MountPath string `json:"mountPath,omitempty" yaml:"mountPath,omitempty"`
 }
 
 // Trigger declares one named source of automatic action Runs.
@@ -252,7 +256,7 @@ type ParameterArgument struct {
 type Artifact struct {
 	Publish     bool   `json:"publish,omitempty" yaml:"publish,omitempty"`
 	Description string `json:"description,omitempty" yaml:"description,omitempty"`
-	Path        string `json:"path"                  yaml:"path"`
+	Path        string `json:"path,omitempty"        yaml:"path,omitempty"`
 	MediaType   string `json:"mediaType,omitempty"   yaml:"mediaType,omitempty"`
 	Sensitive   bool   `json:"sensitive,omitempty"   yaml:"sensitive,omitempty"`
 }
@@ -260,7 +264,7 @@ type Artifact struct {
 type Input struct {
 	Artifact     *ArtifactReference     `json:"artifact,omitempty" yaml:"artifact,omitempty"`
 	TargetOutput *TargetOutputReference `json:"targetOutput,omitempty" yaml:"targetOutput,omitempty"`
-	MountPath    string                 `json:"mountPath" yaml:"mountPath"`
+	MountPath    string                 `json:"mountPath,omitempty" yaml:"mountPath,omitempty"`
 }
 
 type ArtifactReference struct {
@@ -271,17 +275,38 @@ type ArtifactReference struct {
 type TargetOutputReference struct {
 	Target string `json:"target" yaml:"target"`
 	Action string `json:"action" yaml:"action"`
-	Name   string `json:"name" yaml:"name"`
+	Name   string `json:"name,omitempty" yaml:"name,omitempty"`
 }
 
-func ExplicitInputCount(inputs map[string]Input) int {
-	count := 0
-	for _, input := range inputs {
-		if input.TargetOutput == nil {
-			count++
+func (i Input) RequiresSelection() bool {
+	return i.TargetOutput == nil
+}
+
+// Producer resolves the producer identity using the consuming Target and input name.
+func (i Input) Producer(targetName, inputName string) TargetOutputReference {
+	if ref := i.TargetOutput; ref != nil {
+		resolved := *ref
+		if resolved.Name == "" {
+			resolved.Name = inputName
+		}
+		return resolved
+	}
+	ref := TargetOutputReference{Target: targetName, Name: inputName}
+	if i.Artifact != nil {
+		ref.Action = i.Artifact.FromAction
+	}
+	return ref
+}
+
+func ManualInputNames(inputs map[string]Input) []string {
+	var names []string
+	for name, input := range inputs {
+		if input.RequiresSelection() {
+			names = append(names, name)
 		}
 	}
-	return count
+	slices.Sort(names)
+	return names
 }
 
 func (c Catalog) targetNamed(name string) (Target, bool) {

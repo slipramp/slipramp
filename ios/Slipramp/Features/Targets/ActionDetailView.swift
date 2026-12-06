@@ -164,7 +164,7 @@ struct ActionDetailView: View {
                 ForEach(inputs.keys.sorted(), id: \.self) { name in
                     if let input = inputs[name] {
                         if let ref = input.targetOutput {
-                            artifactInputLabel(name: name, producerName: "\(ref.target)/\(ref.action)/\(ref.name)")
+                            artifactInputLabel(name: name, producerName: "\(ref.target)/\(ref.action)/\(ref.name ?? name)")
                         } else if let producerName = input.artifact?.fromAction, let producer = target.definition.spec.actions.additionalProperties[producerName] {
                             NavigationLink {
                                 ActionDetailView(
@@ -322,7 +322,7 @@ struct ActionDetailView: View {
     }
 
     private var requiresArtifactInputs: Bool {
-        action.inputs?.additionalProperties.values.contains { $0.artifact != nil } ?? false
+        target.definition.status.manualInputs.additionalProperties[actionName]?.isEmpty == false
     }
 
     private var canStart: Bool {

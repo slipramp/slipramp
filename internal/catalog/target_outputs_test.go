@@ -15,10 +15,12 @@ func TestPublishedTargetOutputReferences(t *testing.T) {
 		Intent: "reconcile",
 		Phases: &catalog.ActionPhases{
 			Plan: catalog.PlanPhase{Command: []string{"./plan.sh"}, Artifacts: map[string]catalog.Artifact{
-				"user-arn": {Path: "/slipramp/artifacts/arn", Publish: true, Sensitive: true},
+				"user-arn": {Publish: true, Sensitive: true},
 				"private":  {Path: "/slipramp/artifacts/private"},
 			}},
-			Apply: catalog.ApplyPhase{Command: []string{"./apply.sh"}},
+			Apply: catalog.ApplyPhase{Command: []string{"./apply.sh"}, Inputs: map[string]catalog.ApplyInput{
+				"saved": {FromPlan: "private"},
+			}},
 		},
 	}
 	producer.Spec.Actions["apply"] = apply
@@ -28,7 +30,10 @@ func TestPublishedTargetOutputReferences(t *testing.T) {
 	consumer.Metadata.Name = "hosts"
 	consumer.Spec.Watch = []string{"hosts/**"}
 	consumer.Spec.Actions = map[string]catalog.Action{"deploy": {
-		Intent: "reconcile", Command: []string{"./deploy.sh"}, Inputs: map[string]catalog.Input{"identity": binding},
+		Intent: "reconcile", Command: []string{"./deploy.sh"}, Inputs: map[string]catalog.Input{
+			"identity": binding,
+			"user-arn": {TargetOutput: &catalog.TargetOutputReference{Target: producer.Metadata.Name, Action: "apply"}},
+		},
 		Triggers: []catalog.Trigger{{Name: "on-change", Git: &catalog.GitTrigger{}},
 			{Name: "nightly", Schedule: &catalog.ScheduleTrigger{Cron: "0 0 * * *"}}},
 	}}
@@ -38,20 +43,33 @@ func TestPublishedTargetOutputReferences(t *testing.T) {
 	}
 	result := catalog.Result{Catalog: definitions}
 	explanation, err := result.Explain("hosts", "deploy", nil)
-	if err != nil || len(explanation.Inputs) != 1 {
+	if err != nil || len(explanation.Inputs) != 2 {
 		t.Fatalf("consumer explanation = %+v, %v", explanation.Inputs, err)
 	}
 	input := explanation.Inputs[0]
-	if input.Name != "identity" || !input.Producer.Value.Publish || !input.Producer.Value.Sensitive ||
+	if input.RequiresSelection || input.Input.Value.MountPath != binding.MountPath || input.Name != "identity" ||
+		!input.Producer.Value.Publish || !input.Producer.Value.Sensitive ||
 		input.Producer.Provenance[0].Name != "network/apply" ||
 		input.Producer.Provenance[0].FieldPath != "spec.actions.apply.phases.plan.artifacts.user-arn" ||
 		input.Compatibility.Value != "published-at-run-creation" {
 		t.Fatalf("input = %+v", input)
 	}
+	defaulted := explanation.Inputs[1]
+	if defaulted.Name != "user-arn" || defaulted.RequiresSelection || defaulted.Input.Value.TargetOutput.Name != "user-arn" ||
+		defaulted.Input.Value.MountPath != "/slipramp/inputs/user-arn" ||
+		defaulted.Producer.Value.Path != "/slipramp/artifacts/user-arn" {
+		t.Fatalf("defaulted input = %+v", defaulted)
+	}
+	raw := consumer.Spec.Actions["deploy"].Inputs["user-arn"]
+	if raw.MountPath != "" || raw.TargetOutput.Name != "" || apply.Phases.Plan.Artifacts["user-arn"].Path != "" {
+		t.Fatal("resolution modified the authored declarations")
+	}
 	explanation, err = result.Explain("network", "apply", nil)
 	index := slices.IndexFunc(explanation.Outputs, func(output catalog.OutputExplanation) bool { return output.Name == "user-arn" })
-	if err != nil || index < 0 || len(explanation.Outputs[index].Consumers) != 1 ||
-		explanation.Outputs[index].Consumers[0].Target != "hosts" {
+	if err != nil || index < 0 || len(explanation.Outputs[index].Consumers) != 2 ||
+		explanation.Outputs[index].Consumers[0].MountPath != binding.MountPath ||
+		explanation.Outputs[index].Consumers[1].MountPath != "/slipramp/inputs/user-arn" ||
+		explanation.Process.Apply.Inputs["saved"].MountPath != "/slipramp/inputs/saved" {
 		t.Fatalf("producer explanation = %+v, %v", explanation.Outputs, err)
 	}
 	t.Run("pull request preview rejects published inputs", func(t *testing.T) {
@@ -90,5 +108,36 @@ func TestPublishedTargetOutputReferences(t *testing.T) {
 				t.Errorf("diagnostics = %+v", diagnostics)
 			}
 		})
+	}
+}
+
+func TestDefaultArtifactPathsParticipateInValidation(t *testing.T) {
+	t.Parallel()
+	definitions := validCatalog()
+	target := definitions.Targets[0]
+	target.Spec.Actions["produce"] = catalog.Action{
+		Intent: catalog.ActionIntentOperation, Command: []string{"produce"},
+		Artifacts: map[string]catalog.Artifact{"one": {}, "two": {}},
+	}
+	fromProducer := &catalog.ArtifactReference{FromAction: "produce"}
+	target.Spec.Actions["consume"] = catalog.Action{
+		Intent: catalog.ActionIntentOperation, Command: []string{"consume"},
+		Artifacts: map[string]catalog.Artifact{
+			"out": {}, "alias": {Path: "/slipramp/artifacts/out"}, "overlap": {Path: "/slipramp/inputs/one"},
+		},
+		Inputs: map[string]catalog.Input{
+			"one": {Artifact: fromProducer}, "two": {Artifact: fromProducer, MountPath: "/slipramp/inputs/one"},
+		},
+	}
+
+	diagnostics := catalog.ValidatePortable(definitions)
+	for _, code := range []string{
+		"catalog.artifact.path-conflict",
+		"catalog.input.mount-path-conflict",
+		"catalog.artifact.mount-conflict",
+	} {
+		if !slices.ContainsFunc(diagnostics, func(d catalog.Diagnostic) bool { return d.Code == code }) {
+			t.Errorf("missing %s in %v", code, diagnostics)
+		}
 	}
 }

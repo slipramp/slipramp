@@ -28,7 +28,7 @@ func (s *Service) RerunRun(ctx context.Context, request RerunRequest) (Run, erro
 	}
 	if request.Mode == RerunModeLatest {
 		for name := range original.Snapshot.Inputs {
-			if original.Snapshot.Action.Inputs[name].TargetOutput == nil {
+			if original.Snapshot.Action.Inputs[name].RequiresSelection() {
 				return Run{}, ErrLatestRerunInputs
 			}
 		}

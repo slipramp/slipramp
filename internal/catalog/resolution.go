@@ -65,7 +65,7 @@ func (t Target) EffectiveAction(name string) (EffectiveAction, bool) {
 		Description:      action.Description,
 		DocumentationURL: action.DocumentationURL,
 		Intent:           action.Intent,
-		Phases:           cloneActionPhases(action.Phases),
+		Phases:           resolveActionPhases(action.Phases),
 		Command:          append([]string(nil), action.Command...),
 		Runtime:          runtimeName,
 		Placement:        placementName,
@@ -73,8 +73,8 @@ func (t Target) EffectiveAction(name string) (EffectiveAction, bool) {
 		Timeout:          timeout,
 		Resources:        MergeResources(t.Spec.Resources, action.Resources),
 		Parameters:       cloneParameters(action.Parameters),
-		Artifacts:        maps.Clone(action.Artifacts),
-		Inputs:           cloneInputs(action.Inputs),
+		Artifacts:        resolveArtifacts(action.Artifacts),
+		Inputs:           resolveInputs(t.Metadata.Name, action.Inputs),
 		Triggers:         cloneTriggers(action.Triggers),
 		Gates:            append([]string(nil), action.Gates...),
 	}, true
@@ -120,15 +120,38 @@ func cloneParameters(input map[string]Parameter) map[string]Parameter {
 	return cloned
 }
 
-func cloneInputs(input map[string]Input) map[string]Input {
+func (a Artifact) withDefaultPath(name string) Artifact {
+	if a.Path == "" {
+		a.Path = "/slipramp/artifacts/" + name
+	}
+	return a
+}
+
+func resolveArtifacts(artifacts map[string]Artifact) map[string]Artifact {
+	resolved := maps.Clone(artifacts)
+	for name, artifact := range resolved {
+		resolved[name] = artifact.withDefaultPath(name)
+	}
+	return resolved
+}
+
+func inputMountPath(name, path string) string {
+	if path == "" {
+		return "/slipramp/inputs/" + name
+	}
+	return path
+}
+
+func resolveInputs(targetName string, input map[string]Input) map[string]Input {
 	if input == nil {
 		return nil
 	}
 
 	cloned := make(map[string]Input, len(input))
 	for name, item := range input {
+		item.MountPath = inputMountPath(name, item.MountPath)
 		if item.TargetOutput != nil {
-			ref := *item.TargetOutput
+			ref := item.Producer(targetName, name)
 			item.TargetOutput = &ref
 		}
 		if item.Artifact != nil {
@@ -144,14 +167,18 @@ func cloneInputs(input map[string]Input) map[string]Input {
 	return cloned
 }
 
-func cloneActionPhases(phases *ActionPhases) *ActionPhases {
+func resolveActionPhases(phases *ActionPhases) *ActionPhases {
 	if phases == nil {
 		return nil
 	}
 	result := *phases
 	result.Plan.Command = slices.Clone(phases.Plan.Command)
-	result.Plan.Artifacts = maps.Clone(phases.Plan.Artifacts)
+	result.Plan.Artifacts = resolveArtifacts(phases.Plan.Artifacts)
 	result.Apply.Command = slices.Clone(phases.Apply.Command)
 	result.Apply.Inputs = maps.Clone(phases.Apply.Inputs)
+	for name, input := range result.Apply.Inputs {
+		input.MountPath = inputMountPath(name, input.MountPath)
+		result.Apply.Inputs[name] = input
+	}
 	return &result
 }

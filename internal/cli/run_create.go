@@ -118,14 +118,11 @@ func (a App) runRunCreate(options runCreateOptions) int {
 				targetID,
 			))
 		}
-		if action.Inputs != nil {
-			for _, input := range *action.Inputs {
-				if input.TargetOutput == nil {
-					return a.runValidationError(errors.New(
-						"this Action requires artifact inputs; supply each binding with --input NAME=ARTIFACT_UUID",
-					))
-				}
-			}
+		if names := target.Definition.Status.ManualInputs[options.action]; len(names) > 0 {
+			return a.runValidationError(fmt.Errorf(
+				"this Action requires artifact inputs (%s); supply each binding with --input NAME=ARTIFACT_UUID",
+				strings.Join(names, ", "),
+			))
 		}
 
 		declarations := catalogParameters(action.Parameters)

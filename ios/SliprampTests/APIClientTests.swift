@@ -24,7 +24,7 @@ final class APIClientTests: XCTestCase {
                 """
                 {
                   "serverVersion": "test-version",
-                  "productApiContract": 9,
+                  "productApiContract": 10,
                   "authenticationMethods": ["api-key"],
                   "kargoEnabled": false
                 }

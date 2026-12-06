@@ -84,6 +84,14 @@ func TestGetRepositoryCatalogReturnsActiveRevision(t *testing.T) {
 						Runtime:   "terraform",
 						Placement: "infrastructure",
 						Actions: map[string]catalog.Action{
+							"deploy": {
+								Intent:  "reconcile",
+								Command: []string{"deploy"},
+								Inputs: map[string]catalog.Input{
+									"plan": {Artifact: &catalog.ArtifactReference{FromAction: "preview"}},
+									"arn":  {TargetOutput: &catalog.TargetOutputReference{Target: "iam", Action: "apply"}},
+								},
+							},
 							"preview": {
 								Title:            "Preview changes",
 								Description:      "Creates a Terraform plan.",
@@ -154,7 +162,15 @@ func TestGetRepositoryCatalogReturnsActiveRevision(t *testing.T) {
 		body.Targets[0].Spec.Actions["preview"].Artifacts == nil {
 		t.Errorf("catalog targets = %#v", body.Targets)
 	}
-	preview := body.Targets[0].Spec.Actions["preview"]
+	definition := body.Targets[0]
+	if len(definition.Status.ManualInputs) != 1 || !slices.Equal(definition.Status.ManualInputs["deploy"], []string{"plan"}) {
+		t.Errorf("manual inputs = %v", definition.Status.ManualInputs)
+	}
+	arn := (*definition.Spec.Actions["deploy"].Inputs)["arn"]
+	if arn.MountPath != nil || arn.TargetOutput == nil || arn.TargetOutput.Name != nil {
+		t.Errorf("authored input = %#v", arn)
+	}
+	preview := definition.Spec.Actions["preview"]
 	if preview.Intent != api.ActionIntentPreview || preview.Title == nil || *preview.Title != "Preview changes" ||
 		preview.Description == nil || *preview.Description != "Creates a Terraform plan." ||
 		preview.DocumentationURL == nil ||
@@ -174,7 +190,7 @@ func TestExplainTargetActionReturnsAuthoritativeExplanation(t *testing.T) {
 	targetID := uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1202")
 	catalogs := &recordingCatalogService{
 		explanation: catalog.Explanation{
-			SchemaVersion: 3,
+			SchemaVersion: 4,
 			Level:         catalog.ValidationLevelDeployment,
 			Intent:        catalog.ExplainedValue[string]{Value: "preview", Resolved: true},
 			Process: catalog.ProcessExplanation{

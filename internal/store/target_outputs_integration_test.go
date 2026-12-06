@@ -36,7 +36,7 @@ func TestPublishedTargetOutputsIntegration(t *testing.T) {
 	definitions := persistedCatalog("1.14.3")
 	producer := definitions.Targets[0]
 	producer.Metadata.Name = "iam"
-	output := catalog.Artifact{Path: "/slipramp/artifacts/arn", MediaType: "text/plain", Publish: true, Sensitive: true}
+	output := catalog.Artifact{MediaType: "text/plain", Publish: true, Sensitive: true}
 	producer.Spec.Actions = map[string]catalog.Action{
 		"apply": {
 			Intent: "reconcile", Command: []string{"./apply.sh"},
@@ -51,9 +51,8 @@ func TestPublishedTargetOutputsIntegration(t *testing.T) {
 		"deploy": {
 			Intent: "reconcile", Command: []string{"./deploy.sh"},
 			Inputs: map[string]catalog.Input{
-				"config-arn": {
-					TargetOutput: &catalog.TargetOutputReference{Target: "iam", Action: "apply", Name: "user-arn"},
-					MountPath:    "/slipramp/inputs/arn",
+				"user-arn": {
+					TargetOutput: &catalog.TargetOutputReference{Target: "iam", Action: "apply"},
 				},
 			},
 		},
@@ -94,6 +93,9 @@ func TestPublishedTargetOutputsIntegration(t *testing.T) {
 		if record.ID != created.ID {
 			t.Fatal("claimed a different producer Run")
 		}
+		if path := record.ExecutionSpec().Artifacts["user-arn"].Path; path != "/slipramp/artifacts/user-arn" {
+			t.Fatalf("producer output path = %q", path)
+		}
 		upload := artifact.UploadRequest{
 			ExecutionID: record.ExecutionID, Name: "user-arn", Body: strings.NewReader(value), SizeBytes: int64(len(value)),
 			SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(value))),
@@ -105,11 +107,14 @@ func TestPublishedTargetOutputsIntegration(t *testing.T) {
 	}
 	assertInput := func(record run.Run, value string, producerRunID uuid.UUID, sensitive bool) {
 		t.Helper()
-		binding := record.Snapshot.Inputs["config-arn"]
+		if path := record.ExecutionSpec().InputMounts["user-arn"]; path != "/slipramp/inputs/user-arn" {
+			t.Fatalf("consumer mount path = %q", path)
+		}
+		binding := record.Snapshot.Inputs["user-arn"]
 		if binding.ProducerRunID != producerRunID || binding.Sensitive != sensitive {
 			t.Fatalf("Run %s input producer = %s, sensitive = %t", record.ID, binding.ProducerRunID, binding.Sensitive)
 		}
-		content, err := artifacts.OpenInput(ctx, record.ExecutionID, "config-arn")
+		content, err := artifacts.OpenInput(ctx, record.ExecutionID, "user-arn")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -140,7 +145,7 @@ func TestPublishedTargetOutputsIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if queued.CatalogRevisionID != consumerRevision || queued.Snapshot.Inputs["config-arn"].CatalogRevisionID != producerRevision {
+	if queued.CatalogRevisionID != consumerRevision || queued.Snapshot.Inputs["user-arn"].CatalogRevisionID != producerRevision {
 		t.Fatal("consumer or producer Git revision changed")
 	}
 	second := claimTestExecution(t, db)

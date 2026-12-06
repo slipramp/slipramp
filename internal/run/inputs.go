@@ -82,36 +82,27 @@ func sameOptionalString(left, right *string) bool {
 	return *left == *right
 }
 
-func validateArtifactInputs(action catalog.EffectiveAction, inputs map[string]ArtifactInput) error {
-	explicit := catalog.ExplicitInputCount(action.Inputs)
-	if len(inputs) != explicit {
-		return fmt.Errorf("%w: action requires %d explicit input bindings", ErrInvalidInputs, explicit)
+func validateArtifactInputs(targetName string, action catalog.EffectiveAction, inputs map[string]ArtifactInput) error {
+	manualInputs := catalog.ManualInputNames(action.Inputs)
+	if len(inputs) != len(manualInputs) {
+		return fmt.Errorf("%w: action requires %d explicit input bindings", ErrInvalidInputs, len(manualInputs))
 	}
 
-	for _, name := range slices.Sorted(maps.Keys(action.Inputs)) {
-		declaration := action.Inputs[name]
-		if declaration.TargetOutput != nil {
-			continue
-		}
+	for _, name := range manualInputs {
+		ref := action.Inputs[name].Producer(targetName, name)
 		input, found := inputs[name]
 		if !found {
 			return fmt.Errorf("%w: required input %q was not supplied", ErrInvalidInputs, name)
 		}
 
-		if input.Name != name || input.ActionName != declaration.Artifact.FromAction {
+		if input.Name != ref.Name || input.ActionName != ref.Action {
 			return fmt.Errorf(
 				"%w: input %q must select artifact %q from action %q",
 				ErrInvalidInputs,
 				name,
-				name,
-				declaration.Artifact.FromAction,
+				ref.Name,
+				ref.Action,
 			)
-		}
-	}
-
-	for name := range inputs {
-		if _, declared := action.Inputs[name]; !declared {
-			return fmt.Errorf("%w: input %q is not declared by the action", ErrInvalidInputs, name)
 		}
 	}
 

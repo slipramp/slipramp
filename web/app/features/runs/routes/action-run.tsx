@@ -109,7 +109,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
     return { error: "This action is no longer available.", values: {} };
   }
 
-  if (Object.values(actionDefinition.inputs ?? {}).some((input) => input.artifact)) {
+  if (target.status.manualInputs[params.actionName]?.length) {
     return {
       error:
         "This action requires artifact inputs and must be started from a compatible producing Run.",
@@ -250,7 +250,7 @@ export default function ActionRun({ actionData, loaderData, params }: Route.Comp
             actionDefinition={actionDefinition}
             error={actionData?.error}
             submittedValues={actionData?.values}
-            inputs={loaderData.explanation.inputs.filter(({ input }) => input.value.artifact)}
+            inputs={loaderData.explanation.inputs.filter((input) => input.requiresSelection)}
             targetURL={targetURL}
           />
           <ActionContext explanation={loaderData.explanation} />

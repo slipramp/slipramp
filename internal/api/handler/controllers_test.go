@@ -360,8 +360,10 @@ func TestRunAssignmentProjectsPlanAndApply(t *testing.T) {
 		}
 		switch kind {
 		case run.ExecutionPlan:
-			if assignment.Action.Intent != api.ActionIntentPreview || assignment.Action.Artifacts == nil ||
-				(*assignment.Action.Artifacts)["saved"].Path != "/plan" || assignment.Action.Inputs != nil {
+			if assignment.Action.Intent != api.ActionIntentPreview || assignment.Action.Artifacts == nil || assignment.Action.Inputs != nil {
+				t.Fatalf("plan action = %+v", assignment.Action)
+			}
+			if path := (*assignment.Action.Artifacts)["saved"].Path; path == nil || *path != "/plan" {
 				t.Fatalf("plan action = %+v", assignment.Action)
 			}
 		case run.ExecutionApply:

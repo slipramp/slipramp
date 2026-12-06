@@ -18,10 +18,10 @@ func bindPublishedOutputs(ctx context.Context, queries *storedb.Queries, record 
 	if record.RerunMode != nil && *record.RerunMode == run.RerunModeExact {
 		return nil
 	}
-	refs := map[string]*catalog.TargetOutputReference{}
+	refs := map[string]catalog.TargetOutputReference{}
 	for name, input := range record.Snapshot.Action.Inputs {
-		if input.TargetOutput != nil {
-			refs[name] = input.TargetOutput
+		if !input.RequiresSelection() {
+			refs[name] = input.Producer(record.Snapshot.Target.Metadata.Name, name)
 		}
 	}
 	if len(refs) == 0 {

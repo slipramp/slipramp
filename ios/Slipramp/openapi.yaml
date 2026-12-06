@@ -7050,7 +7050,7 @@ components:
       properties:
         schemaVersion:
           type: integer
-          const: 3
+          const: 4
         validationLevel:
           type: string
           enum:
@@ -9950,8 +9950,6 @@ components:
       description: Declared purpose of the Action, frozen when a Run is created.
     ArtifactDeclaration:
       type: object
-      required:
-        - path
       properties:
         description:
           type: string
@@ -9960,6 +9958,7 @@ components:
         path:
           type: string
           minLength: 1
+          description: Defaults to /slipramp/artifacts/<artifact-name>.
         mediaType:
           type: string
           minLength: 1
@@ -9986,12 +9985,12 @@ components:
       type: object
       required:
         - fromPlan
-        - mountPath
       properties:
         fromPlan:
           type: string
         mountPath:
           type: string
+          description: Defaults to /slipramp/inputs/<input-name>.
     ApplyPhase:
       type: object
       required:
@@ -10086,7 +10085,6 @@ components:
       required:
         - target
         - action
-        - name
       properties:
         target:
           $ref: '#/components/schemas/CatalogName'
@@ -10094,14 +10092,25 @@ components:
           $ref: '#/components/schemas/CatalogName'
         name:
           $ref: '#/components/schemas/CatalogName'
+          description: Defaults to the consuming input name.
     ArtifactInput:
       type: object
       description: Select exactly one explicit Artifact or published Target output.
       additionalProperties: false
-      minProperties: 2
-      maxProperties: 2
-      required:
-        - mountPath
+      if:
+        properties:
+          artifact: {}
+        required:
+          - artifact
+      then:
+        properties:
+          targetOutput:
+            not: {}
+      else:
+        properties:
+          targetOutput: {}
+        required:
+          - targetOutput
       properties:
         artifact:
           $ref: '#/components/schemas/ArtifactInputSource'
@@ -10109,6 +10118,7 @@ components:
           $ref: '#/components/schemas/TargetOutputReference'
         mountPath:
           type: string
+          description: Defaults to /slipramp/inputs/<input-name>.
           minLength: 1
     GitTrigger:
       type: object
@@ -10352,7 +10362,15 @@ components:
       required:
         - desiredCommit
         - reconciliation
+        - manualInputs
       properties:
+        manualInputs:
+          type: object
+          description: Input names requiring an explicit Artifact ID, keyed by Action. Actions without manual inputs are omitted.
+          additionalProperties:
+            type: array
+            items:
+              type: string
         desiredCommit:
           $ref: '#/components/schemas/GitCommit'
           description: Latest accepted Git commit whose changed paths matched this target's watch patterns, or the commit where the target most recently became active. This is a target-scoped relevance marker for scheduling and Git delivery coalescing, not an applied-infrastructure or Run checkout revision.
@@ -10817,11 +10835,15 @@ components:
       type: object
       additionalProperties: false
       required:
+        - requiresSelection
         - name
         - input
         - compatibility
         - producer
       properties:
+        requiresSelection:
+          type: boolean
+          description: The caller must select an Artifact ID for this input.
         name:
           type: string
         input:
@@ -11870,6 +11892,7 @@ components:
     RunArtifactInput:
       type: object
       required:
+        - requiresSelection
         - artifactId
         - producerRunId
         - name
@@ -11884,6 +11907,9 @@ components:
         artifactId:
           type: string
           format: uuid
+        requiresSelection:
+          type: boolean
+          description: The caller selected the Artifact ID for this input.
         targetOutput:
           $ref: '#/components/schemas/TargetOutputReference'
         producerRunId:

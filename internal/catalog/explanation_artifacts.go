@@ -8,7 +8,7 @@ import (
 func (b explanationBuilder) inputCompatibility(inputName string) ExplainedValue[string] {
 	actionName := b.action.Name
 	input := b.target.Spec.Actions[actionName].Inputs[inputName]
-	if input.TargetOutput != nil {
+	if !input.RequiresSelection() {
 		return explained("published-at-run-creation", b.actionOrigin(".inputs."+inputName+".targetOutput"))
 	}
 	if input.Artifact.Compatibility == "" {
@@ -32,13 +32,15 @@ func (b explanationBuilder) explainArtifacts(result *Explanation) {
 	}
 	for _, name := range slices.Sorted(maps.Keys(b.action.Inputs)) {
 		input := b.action.Inputs[name]
-		targetName, actionName, outputName := input.producer(b.target.Metadata.Name, name)
-		target, _ := b.catalog.targetNamed(targetName)
+		ref := input.Producer(b.target.Metadata.Name, name)
+		target, _ := b.catalog.targetNamed(ref.Target)
 		source := explanationBuilder{catalog: b.catalog, target: target}
 		result.Inputs = append(result.Inputs, InputExplanation{
-			Name: name, Input: explained(input, b.actionOrigin(".inputs."+name)),
-			Compatibility: b.inputCompatibility(name),
-			Producer:      source.explainedOutput(actionName, outputName),
+			Name:              name,
+			Input:             explained(input, b.actionOrigin(".inputs."+name)),
+			Compatibility:     b.inputCompatibility(name),
+			Producer:          source.explainedOutput(ref.Action, ref.Name),
+			RequiresSelection: input.RequiresSelection(),
 		})
 	}
 }
@@ -52,7 +54,7 @@ func (b explanationBuilder) explainedOutput(actionName, name string) ExplainedVa
 	origin := b.targetOrigin("spec.actions." + actionName + field + name)
 	origin.Kind = "action-declaration"
 	origin.Name = b.target.Metadata.Name + "/" + actionName
-	return explained(action.OutputArtifacts()[name], origin)
+	return explained(action.OutputArtifacts()[name].withDefaultPath(name), origin)
 }
 
 func (b explanationBuilder) artifactConsumers() map[string][]ArtifactConsumer {
@@ -65,26 +67,21 @@ func (b explanationBuilder) artifactConsumers() map[string][]ArtifactConsumer {
 			action := target.Spec.Actions[actionName]
 			for _, inputName := range slices.Sorted(maps.Keys(action.Inputs)) {
 				input := action.Inputs[inputName]
-				producerTarget, producerAction, outputName := input.producer(target.Metadata.Name, inputName)
-				if producerTarget != b.target.Metadata.Name || producerAction != b.action.Name {
+				ref := input.Producer(target.Metadata.Name, inputName)
+				if ref.Target != b.target.Metadata.Name || ref.Action != b.action.Name {
 					continue
 				}
 				consumer := explanationBuilder{
 					catalog: b.catalog, target: target, action: EffectiveAction{Name: actionName},
 				}
-				consumers[outputName] = append(consumers[outputName], ArtifactConsumer{
-					Target: target.Metadata.Name, Action: actionName, MountPath: input.MountPath,
+				consumers[ref.Name] = append(consumers[ref.Name], ArtifactConsumer{
+					Target:        target.Metadata.Name,
+					Action:        actionName,
+					MountPath:     inputMountPath(inputName, input.MountPath),
 					Compatibility: consumer.inputCompatibility(inputName),
 				})
 			}
 		}
 	}
 	return consumers
-}
-
-func (i Input) producer(targetName, inputName string) (string, string, string) {
-	if ref := i.TargetOutput; ref != nil {
-		return ref.Target, ref.Action, ref.Name
-	}
-	return targetName, i.Artifact.FromAction, inputName
 }

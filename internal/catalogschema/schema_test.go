@@ -39,6 +39,31 @@ func TestPublishedSchemaAcceptsCatalogExamples(t *testing.T) {
 	}
 }
 
+func TestPublishedSchemaAcceptsArtifactDefaults(t *testing.T) {
+	t.Parallel()
+	var document any
+	if err := yaml.Unmarshal([]byte(`
+apiVersion: slipramp.com/v1alpha1
+kind: Target
+metadata: {name: hosts}
+spec:
+  actions:
+    deploy:
+      intent: reconcile
+      command: [deploy]
+      artifacts:
+        report: {}
+      inputs:
+        user-arn: {targetOutput: {target: iam, action: apply}}
+        plan: {artifact: {fromAction: preview}}
+`), &document); err != nil {
+		t.Fatal(err)
+	}
+	if err := loadPublishedSchema(t).Validate(document); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestPublishedSchemaAcceptsScheduledTrigger(t *testing.T) {
 	t.Parallel()
 

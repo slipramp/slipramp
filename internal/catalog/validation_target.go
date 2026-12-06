@@ -259,7 +259,7 @@ func validateActionPortable(
 	if action.Phases == nil {
 		add(".command", "catalog.command.invalid", validateCommand(actionName, action.Command))
 	} else {
-		addFindings(validateActionPhases(actionName, action))
+		addFindings(validateActionPhases(actionName, action, effective.Phases))
 	}
 
 	var runtime Runtime
@@ -341,12 +341,12 @@ func validateActionPortable(
 	if runtimeFound {
 		addFindings(validateParameters(actionName, action.Parameters, runtime))
 	}
-	addFindings(validateArtifacts(actionName, action.Artifacts))
-	addFindings(validateInputs(actionName, action.Inputs))
-	for _, inputName := range slices.Sorted(maps.Keys(action.Inputs)) {
-		item := action.Inputs[inputName]
-		for _, artifactName := range slices.Sorted(maps.Keys(action.Artifacts)) {
-			artifact := action.Artifacts[artifactName]
+	addFindings(validateArtifacts(actionName, effective.Artifacts))
+	addFindings(validateInputs(actionName, effective.Inputs))
+	for _, inputName := range slices.Sorted(maps.Keys(effective.Inputs)) {
+		item := effective.Inputs[inputName]
+		for _, artifactName := range slices.Sorted(maps.Keys(effective.Artifacts)) {
+			artifact := effective.Artifacts[artifactName]
 			if item.MountPath == artifact.Path &&
 				validateContainerPath("input mountPath", item.MountPath) == nil &&
 				validateContainerPath("artifact path", artifact.Path) == nil {
@@ -468,6 +468,7 @@ func effectiveCredentialFieldPath(target Target, actionName, credentialName stri
 func validateTriggers(target Target, actionName string, action Action) []validationFinding {
 	findings := []validationFinding{}
 	seen := make(map[string]int, len(action.Triggers))
+	hasManualInputs := len(ManualInputNames(action.Inputs)) > 0
 	for index, trigger := range action.Triggers {
 		basePath := fmt.Sprintf(".triggers.%d", index)
 		if err := kubevalidate.DNSLabel(fmt.Sprintf("action %q trigger name", actionName), trigger.Name); err != nil {
@@ -592,7 +593,7 @@ func validateTriggers(target Target, actionName string, action Action) []validat
 				),
 			})
 		}
-		hasUnsupportedInputs := ExplicitInputCount(action.Inputs) > 0 || (trigger.PullRequest != nil && len(action.Inputs) > 0)
+		hasUnsupportedInputs := hasManualInputs || (trigger.PullRequest != nil && len(action.Inputs) > 0)
 		if variantCount > 0 && hasUnsupportedInputs {
 			findings = append(findings, validationFinding{
 				fieldPath: basePath,
@@ -704,7 +705,8 @@ func validateInputReferences(input Catalog, target Target) Diagnostics {
 		for _, inputName := range slices.Sorted(maps.Keys(action.Inputs)) {
 			item := action.Inputs[inputName]
 			base := "spec.actions." + actionName + ".inputs." + inputName
-			if ref := item.TargetOutput; ref != nil {
+			ref := item.Producer(target.Metadata.Name, inputName)
+			if !item.RequiresSelection() {
 				producer, _ := input.targetNamed(ref.Target)
 				output := producer.Spec.Actions[ref.Action].OutputArtifacts()[ref.Name]
 				if !output.Publish {
@@ -712,15 +714,13 @@ func validateInputReferences(input Catalog, target Target) Diagnostics {
 						base+".targetOutput", "catalog.input.output-not-published",
 						fmt.Errorf("input %q references undeclared publication %s/%s/%s", inputName, ref.Target, ref.Action, ref.Name)))
 				}
-			}
-			if item.Artifact == nil {
 				continue
 			}
 			fieldPath := base + ".artifact.fromAction"
-			if kubevalidate.DNSLabel("source action", item.Artifact.FromAction) != nil {
+			if kubevalidate.DNSLabel("source action", ref.Action) != nil {
 				continue
 			}
-			sourceAction, found := target.Spec.Actions[item.Artifact.FromAction]
+			sourceAction, found := target.Spec.Actions[ref.Action]
 			if !found {
 				diagnostics = append(diagnostics, errorDiagnostic(
 					input,
@@ -733,13 +733,13 @@ func validateInputReferences(input Catalog, target Target) Diagnostics {
 						"action %q input %q references undefined action %q",
 						actionName,
 						inputName,
-						item.Artifact.FromAction,
+						ref.Action,
 					),
 				))
 				continue
 			}
 			outputs := sourceAction.OutputArtifacts()
-			if _, found := outputs[inputName]; !found {
+			if _, found := outputs[ref.Name]; !found {
 				diagnostic := errorDiagnostic(
 					input,
 					TargetKind,
@@ -751,8 +751,8 @@ func validateInputReferences(input Catalog, target Target) Diagnostics {
 						"action %q input %q references missing artifact %q on action %q",
 						actionName,
 						inputName,
-						inputName,
-						item.Artifact.FromAction,
+						ref.Name,
+						ref.Action,
 					),
 				)
 				diagnostic.Related = []RelatedLocation{{
@@ -760,7 +760,7 @@ func validateInputReferences(input Catalog, target Target) Diagnostics {
 					Location: input.location(
 						TargetKind,
 						target.Metadata.Name,
-						"spec.actions."+item.Artifact.FromAction,
+						"spec.actions."+ref.Action,
 						target.Source,
 					),
 				}}

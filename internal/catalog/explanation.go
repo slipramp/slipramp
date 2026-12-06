@@ -117,10 +117,11 @@ type OutputExplanation struct {
 }
 
 type InputExplanation struct {
-	Name          string                   `json:"name"`
-	Input         ExplainedValue[Input]    `json:"input"`
-	Compatibility ExplainedValue[string]   `json:"compatibility"`
-	Producer      ExplainedValue[Artifact] `json:"producer"`
+	Name              string                   `json:"name"`
+	Input             ExplainedValue[Input]    `json:"input"`
+	Compatibility     ExplainedValue[string]   `json:"compatibility"`
+	Producer          ExplainedValue[Artifact] `json:"producer"`
+	RequiresSelection bool                     `json:"requiresSelection"`
 }
 
 const missingPlacementReason = "installation configuration not supplied; deployment checks skipped"
@@ -289,7 +290,7 @@ func (b explanationBuilder) explain(r Result, parameters ResolvedParameters, cfg
 		environment[name] = explained(value, b.runtimeOrigin("environment."+name))
 	}
 	result := Explanation{
-		SchemaVersion:          3,
+		SchemaVersion:          4,
 		Level:                  r.Level,
 		Target:                 explained(b.target.Metadata, b.targetOrigin("metadata")),
 		Action:                 explained(b.action.Name, b.actionOrigin("")),

@@ -24,9 +24,8 @@ func TestRunCreateValidatesAndSubmitsParameters(t *testing.T) {
 			spec := target["definition"].(map[string]any)["spec"].(map[string]any)
 			preview := spec["actions"].(map[string]any)["preview"].(map[string]any)
 			preview["inputs"] = map[string]any{
-				"identity": map[string]any{
-					"targetOutput": map[string]string{"target": "iam", "action": "apply", "name": "user-arn"},
-					"mountPath":    "/slipramp/inputs/user-arn",
+				"user-arn": map[string]any{
+					"targetOutput": map[string]string{"target": "iam", "action": "apply"},
 				},
 			}
 			writeJSON(t, writer, http.StatusOK, target)
@@ -86,6 +85,26 @@ func TestRunCreateValidatesAndSubmitsParameters(t *testing.T) {
 	)
 	if code != cli.ExitInvalid || !strings.Contains(stderr, "required parameter \"mode\"") {
 		t.Fatalf("missing parameter exit = %d, stderr = %q", code, stderr)
+	}
+}
+
+func TestRunCreateReportsManualInputNames(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Method != http.MethodGet {
+			t.Errorf("unexpected %s request", request.Method)
+		}
+		target := runTargetResponse()
+		status := target["definition"].(map[string]any)["status"].(map[string]any)
+		status["manualInputs"] = map[string][]string{"preview": {"plan", "state"}}
+		writeJSON(t, writer, http.StatusOK, target)
+	}))
+	defer server.Close()
+
+	code, _, stderr := runRemoteApp(t, context.Background(), server,
+		"run", "create", "--target", testTargetID, "--action", "preview")
+	if code != cli.ExitInvalid || !strings.Contains(stderr, "plan, state") || !strings.Contains(stderr, "--input") {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 }
 

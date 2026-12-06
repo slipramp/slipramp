@@ -43,6 +43,10 @@ key so rejected or concurrent requests cannot overwrite accepted contents. A
 failed upload leaves no authoritative Artifact record; orphan reconciliation
 removes abandoned objects after a grace period and a final PostgreSQL check.
 
+An output path defaults to `/slipramp/artifacts/<artifact-name>`. An input mount
+path defaults to `/slipramp/inputs/<input-name>`, including in the apply phase.
+Catalog validation and Run snapshots use the resolved paths.
+
 An explicit Artifact input selects one retained Artifact. Its declaration names a
 producer Action and compatibility rule. The supported rule is
 `exact-catalog-revision`: the consumer is pinned to the producer's Target,
@@ -66,9 +70,13 @@ allow it.
 
 An Action publishes a declared Artifact with `publish: true`. Within the same
 Repository a consuming Action can declare a `targetOutput` input naming that
-Target, Action, and Artifact, with its own input name and mount path. Catalog
-validation checks that the producer declares the publication. Each input takes
-exactly one source.
+Target and Action. The producer Artifact name defaults to the consumer's input
+name. Set `targetOutput.name` when the names differ. Catalog validation checks
+that the producer declares the publication. Each input takes exactly one source.
+
+Target status lists the input names that require manual Artifact selection for
+each Action. Action explanations and frozen Run inputs expose the same selection
+requirement per input.
 
 PostgreSQL tracks the current Artifact ID for each declared publication. A
 successful terminal Run observation updates the references for its sealed,
