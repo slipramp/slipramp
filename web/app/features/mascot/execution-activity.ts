@@ -71,6 +71,7 @@ export type ExecutionAnimationPose =
   | "grillmaster-flip"
   | "wok-toss"
   | "kebab-turn"
+  | "gingerbread-rack"
   | "beer-sip"
   | "pennant-wave"
   | "check-badge"
@@ -183,6 +184,7 @@ export const executionAnimationPosePools = {
     "grillmaster-flip",
     "wok-toss",
     "kebab-turn",
+    "gingerbread-rack",
   ],
   celebrating: [
     "beer-sip",

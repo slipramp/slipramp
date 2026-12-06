@@ -18,7 +18,7 @@ struct MascotPoseDefinition: Equatable, Sendable {
 }
 
 enum MascotCatalog {
-    static let poseCount = 106
+    static let poseCount = 107
 
     private static let definitions: [String: MascotPoseDefinition] = [
         "phone-scroll": MascotPoseDefinition(
@@ -429,6 +429,12 @@ enum MascotCatalog {
             frameStarts: [0, 0.27083333, 0.47916667, 0.72916667],
             scale: 1
         ),
+        "gingerbread-rack": MascotPoseDefinition(
+            name: "gingerbread-rack",
+            duration: 2.48,
+            frameStarts: [0, 0.25, 0.5, 0.75],
+            scale: 1
+        ),
         "beer-sip": MascotPoseDefinition(
             name: "beer-sip",
             duration: 2.8,
@@ -734,6 +740,7 @@ enum MascotCatalog {
             "grillmaster-flip",
             "wok-toss",
             "kebab-turn",
+            "gingerbread-rack",
         ],
         .celebrating: [
             "beer-sip",

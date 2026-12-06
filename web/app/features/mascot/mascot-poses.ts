@@ -126,6 +126,7 @@ const mascotPoseMetadata = {
   "grillmaster-flip": { label: "Grillmaster flip", tags: ["food-and-drink"] },
   "wok-toss": { label: "Wok toss", tags: ["food-and-drink"] },
   "kebab-turn": { label: "Kebab turn", tags: ["food-and-drink"] },
+  "gingerbread-rack": { label: "Gingerbread rack", tags: ["computers", "food-and-drink"] },
   "beer-sip": { label: "Beer sip", tags: ["food-and-drink"] },
   "pennant-wave": { label: "Pennant wave", tags: ["leisure"] },
   "check-badge": { label: "Check badge", tags: ["construction"] },

@@ -409,6 +409,12 @@
       "sourceSHA256": "9c93a1d77fb608c73e76bdf7015172592f5b661864e77d65a8504f96e2dcec19"
     },
     {
+      "bytes": 82234,
+      "name": "slipramp-axolotl-gingerbread-rack.webp",
+      "outputSHA256": "8b0a73f5e28edf41ffc12637c1f3d9d429f07a68fc1d6df4425bb03eacd16871",
+      "sourceSHA256": "76e7b15823d2fd9935f4c6e5536eea468f4109a3f85db75b927ff482151fa8e4"
+    },
+    {
       "bytes": 96046,
       "name": "slipramp-axolotl-beer-sip.webp",
       "outputSHA256": "57b5b98449d4e5d3b68dbbc1febc684e8d612c029e6901a5101c5f8658f889ca",

@@ -118,6 +118,7 @@ test("working animation variants are stable and spread across IDs", () => {
       "grillmaster-flip",
       "wok-toss",
       "kebab-turn",
+      "gingerbread-rack",
     ]),
   );
 });

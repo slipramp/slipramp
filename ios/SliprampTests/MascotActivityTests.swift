@@ -11,7 +11,7 @@ final class MascotActivityTests: XCTestCase {
         )
         XCTAssertEqual(
             MascotActivityResolver.pose(for: .working, identity: identity).name,
-            "jackhammer-ride"
+            "breaker-bar-bounce"
         )
         XCTAssertEqual(
             MascotActivityResolver.pose(for: .celebrating, identity: identity).name,
@@ -36,7 +36,7 @@ final class MascotActivityTests: XCTestCase {
         )
 
         XCTAssertEqual(names.count, MascotCatalog.poseCount)
-        XCTAssertEqual(MascotCatalog.poseCount, 106)
+        XCTAssertEqual(MascotCatalog.poseCount, 107)
         XCTAssertTrue(MascotAnimation.allCases.allSatisfy {
             !MascotCatalog.poses(for: $0).isEmpty
         })

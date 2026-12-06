@@ -409,6 +409,12 @@
   animation-duration: 2.4s;
 }
 
+.sprite[data-pose="gingerbread-rack"] {
+  background-image: url("./assets/slipramp-axolotl-gingerbread-rack.webp");
+  animation-name: even-frames;
+  animation-duration: 2.48s;
+}
+
 .sprite[data-pose="beer-sip"] {
   background-image: url("./assets/slipramp-axolotl-beer-sip.webp");
   animation-duration: 2.8s;

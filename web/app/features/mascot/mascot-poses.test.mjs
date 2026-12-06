@@ -54,6 +54,7 @@ test("every gallery tag is assigned to at least one pose", () => {
   assert.ok(findMascotPose("grillmaster-flip")?.tags.includes("food-and-drink"));
   assert.ok(findMascotPose("wok-toss")?.tags.includes("food-and-drink"));
   assert.ok(findMascotPose("kebab-turn")?.tags.includes("food-and-drink"));
+  assert.deepEqual(findMascotPose("gingerbread-rack")?.tags, ["computers", "food-and-drink"]);
   assert.ok(findMascotPose("runway-marshal")?.tags.includes("aviation"));
   assert.ok(findMascotPose("window-seat-dreamer")?.tags.includes("aviation"));
   assert.ok(findMascotPose("inflight-laptop-typing")?.tags.includes("aviation"));
