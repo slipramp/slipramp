@@ -1999,6 +1999,74 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/targets/{targetId}/run-commits:
+    get:
+      operationId: listTargetRunCommits
+      summary: List commits executed by a Target
+      description: Groups Runs for one durable Target by their exact checkout commit, newest Run first. Pagination counts commits. A Target with no Runs returns an empty list.
+      security:
+        - ProductSession: []
+        - ProductBearer: []
+      tags:
+        - Runs
+      parameters:
+        - name: targetId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 25
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Checkout commits with Run counts and latest Run times.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TargetRunCommitList'
+        '400':
+          description: The list window is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: A valid product session or bearer credential is required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The authenticated principal cannot read product state.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: The HTTP method is not supported for this resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Run history could not be loaded.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/clusters:
     get:
       operationId: listClusters
@@ -11122,6 +11190,47 @@ components:
         - unknown
         - different-or-unknown
       description: Select synced, out-of-sync, or unknown targets, or show out-of-sync and unknown targets together. All options require a current sync Action.
+    TargetRunCommit:
+      type: object
+      required:
+        - repositoryId
+        - commit
+        - runCount
+        - latestRunAt
+      properties:
+        repositoryId:
+          type: string
+          format: uuid
+        commit:
+          $ref: '#/components/schemas/GitCommit'
+        runCount:
+          type: integer
+          minimum: 1
+        latestRunAt:
+          type: string
+          format: date-time
+          description: Creation time of the newest Run in the group.
+    TargetRunCommitList:
+      type: object
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TargetRunCommit'
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+        offset:
+          type: integer
+          minimum: 0
     ClusterPlacementScheduling:
       type: object
       additionalProperties: false

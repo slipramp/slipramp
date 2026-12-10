@@ -48,7 +48,7 @@ export function RunHistoryTable({
 
   return (
     <Paper withBorder>
-      <Table.ScrollContainer minWidth={minWidth} type="native">
+      <Table.ScrollContainer minWidth={minWidth} pos="relative" type="native">
         <Table verticalSpacing="sm">
           <Table.Thead>
             <Table.Tr>

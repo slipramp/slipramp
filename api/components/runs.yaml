@@ -524,3 +524,42 @@ CatalogName:
   minLength: 1
   maxLength: 63
   pattern: ^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$
+
+TargetRunCommitList:
+  type: object
+  required:
+    - items
+    - total
+    - limit
+    - offset
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/TargetRunCommit"
+    total:
+      type: integer
+      minimum: 0
+    limit:
+      type: integer
+      minimum: 1
+    offset:
+      type: integer
+      minimum: 0
+
+TargetRunCommit:
+  type: object
+  required: [repositoryId, commit, runCount, latestRunAt]
+  properties:
+    repositoryId:
+      type: string
+      format: uuid
+    commit:
+      $ref: ./common.yaml#/GitCommit
+    runCount:
+      type: integer
+      minimum: 1
+    latestRunAt:
+      type: string
+      format: date-time
+      description: Creation time of the newest Run in the group.

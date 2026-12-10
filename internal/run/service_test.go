@@ -174,6 +174,10 @@ func (s *recordingRuns) GetRun(context.Context, uuid.UUID) (Run, error) {
 	return s.loaded, nil
 }
 
+func (*recordingRuns) ListTargetRunCommits(context.Context, uuid.UUID, int32, int32) (CommitGroupList, error) {
+	return CommitGroupList{}, nil
+}
+
 func (s *recordingRuns) ListRuns(_ context.Context, filter RunListFilter) (RunList, error) {
 	s.listFilter = filter
 

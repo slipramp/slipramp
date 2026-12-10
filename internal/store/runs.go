@@ -14,6 +14,7 @@ import (
 
 	"github.com/slipramp/slipramp/internal/notification"
 	"github.com/slipramp/slipramp/internal/productidentity"
+	"github.com/slipramp/slipramp/internal/repository"
 	"github.com/slipramp/slipramp/internal/run"
 	"github.com/slipramp/slipramp/internal/store/storedb"
 )
@@ -47,6 +48,34 @@ func getRun(ctx context.Context, queries *storedb.Queries, id pgtype.UUID) (run.
 	}
 
 	return record, nil
+}
+
+func (d *Database) ListTargetRunCommits(
+	ctx context.Context, targetID uuid.UUID, limit, offset int32,
+) (run.CommitGroupList, error) {
+	id := databaseUUID(targetID)
+	rows, err := d.queries.ListTargetRunCommits(ctx, storedb.ListTargetRunCommitsParams{
+		TargetID:     id,
+		ResultLimit:  limit,
+		ResultOffset: offset,
+	})
+	if err != nil {
+		return run.CommitGroupList{}, fmt.Errorf("list Target Run commits: %w", err)
+	}
+	total, err := d.queries.CountTargetRunCommits(ctx, id)
+	if err != nil {
+		return run.CommitGroupList{}, fmt.Errorf("count Target Run commits: %w", err)
+	}
+
+	items := make([]run.CommitGroup, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, run.CommitGroup{
+			Key:         repository.CommitKey{RepositoryID: row.RepositoryID.Bytes, SHA: row.CommitSha},
+			RunCount:    row.RunCount,
+			LatestRunAt: row.LatestRunAt.Time,
+		})
+	}
+	return run.CommitGroupList{Items: items, Total: total}, nil
 }
 
 func (d *Database) ListRuns(ctx context.Context, filter run.RunListFilter) (run.RunList, error) {

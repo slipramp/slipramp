@@ -166,6 +166,19 @@ func (q *Queries) CountRuns(ctx context.Context, arg CountRunsParams) (int64, er
 	return count, err
 }
 
+const countTargetRunCommits = `-- name: CountTargetRunCommits :one
+SELECT count(DISTINCT commit_sha)
+FROM runs
+WHERE target_id = $1
+`
+
+func (q *Queries) CountTargetRunCommits(ctx context.Context, targetID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countTargetRunCommits, targetID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createInitialExecution = `-- name: CreateInitialExecution :exec
 INSERT INTO run_executions (id, run_id, kind, phase, created_at)
 SELECT CASE WHEN r.current_execution_kind = 'command' THEN r.id ELSE gen_random_uuid() END,
@@ -1253,6 +1266,53 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]RunDetail
 			&i.OutcomeMessage,
 			&i.ExitCode,
 			&i.ExecutionID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTargetRunCommits = `-- name: ListTargetRunCommits :many
+SELECT repository_id, commit_sha, count(*) AS run_count, max(created_at)::timestamptz AS latest_run_at
+FROM runs
+WHERE target_id = $1
+GROUP BY repository_id, commit_sha
+ORDER BY latest_run_at DESC, commit_sha
+LIMIT $3::integer OFFSET $2::integer
+`
+
+type ListTargetRunCommitsParams struct {
+	TargetID     pgtype.UUID
+	ResultOffset int32
+	ResultLimit  int32
+}
+
+type ListTargetRunCommitsRow struct {
+	RepositoryID pgtype.UUID
+	CommitSha    string
+	RunCount     int64
+	LatestRunAt  pgtype.Timestamptz
+}
+
+func (q *Queries) ListTargetRunCommits(ctx context.Context, arg ListTargetRunCommitsParams) ([]ListTargetRunCommitsRow, error) {
+	rows, err := q.db.Query(ctx, listTargetRunCommits, arg.TargetID, arg.ResultOffset, arg.ResultLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTargetRunCommitsRow
+	for rows.Next() {
+		var i ListTargetRunCommitsRow
+		if err := rows.Scan(
+			&i.RepositoryID,
+			&i.CommitSha,
+			&i.RunCount,
+			&i.LatestRunAt,
 		); err != nil {
 			return nil, err
 		}

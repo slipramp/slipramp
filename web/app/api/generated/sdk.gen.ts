@@ -199,6 +199,9 @@ import type {
   ListRunsData,
   ListRunsErrors,
   ListRunsResponses,
+  ListTargetRunCommitsData,
+  ListTargetRunCommitsErrors,
+  ListTargetRunCommitsResponses,
   ListTargetsData,
   ListTargetsErrors,
   ListTargetsResponses,
@@ -1350,6 +1353,35 @@ export const getTarget = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/api/v1/targets/{targetId}",
+    ...options,
+  });
+
+/**
+ * List commits executed by a Target
+ *
+ * Groups Runs for one durable Target by their exact checkout commit, newest Run first. Pagination counts commits. A Target with no Runs returns an empty list.
+ */
+export const listTargetRunCommits = <ThrowOnError extends boolean = false>(
+  options: Options<ListTargetRunCommitsData, ThrowOnError>,
+): RequestResult<ListTargetRunCommitsResponses, ListTargetRunCommitsErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    ListTargetRunCommitsResponses,
+    ListTargetRunCommitsErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: "cookie",
+        name: "slipramp_session",
+        type: "apiKey",
+      },
+      {
+        key: "ProductBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/api/v1/targets/{targetId}/run-commits",
     ...options,
   });
 

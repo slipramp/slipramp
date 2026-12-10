@@ -4,15 +4,34 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/slipramp/slipramp/internal/repository"
 )
 
+type CommitGroup struct {
+	Key         repository.CommitKey
+	RunCount    int64
+	LatestRunAt time.Time
+}
+
+type CommitGroupList struct {
+	Items []CommitGroup
+	Total int64
+}
+
 type HistoryStore interface {
+	ListTargetRunCommits(context.Context, uuid.UUID, int32, int32) (CommitGroupList, error)
 	GetRun(context.Context, uuid.UUID) (Run, error)
 	ListRuns(context.Context, RunListFilter) (RunList, error)
+}
+
+func (s *Service) ListTargetRunCommits(
+	ctx context.Context, targetID uuid.UUID, limit, offset int32,
+) (CommitGroupList, error) {
+	return s.history.ListTargetRunCommits(ctx, targetID, limit, offset)
 }
 
 func (s *Service) GetRun(ctx context.Context, runID uuid.UUID) (Run, error) {

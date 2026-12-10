@@ -2281,6 +2281,23 @@ export type ServerGateLockRequest = {
  */
 export type TargetSyncStatusFilter = "matched" | "different" | "unknown" | "different-or-unknown";
 
+export type TargetRunCommit = {
+  repositoryId: string;
+  commit: GitCommit;
+  runCount: number;
+  /**
+   * Creation time of the newest Run in the group.
+   */
+  latestRunAt: string;
+};
+
+export type TargetRunCommitList = {
+  items: Array<TargetRunCommit>;
+  total: number;
+  limit: number;
+  offset: number;
+};
+
 export type ClusterPlacementScheduling = {
   name: CatalogName;
   namespace: CatalogName;
@@ -4943,6 +4960,54 @@ export type GetTargetResponses = {
 };
 
 export type GetTargetResponse = GetTargetResponses[keyof GetTargetResponses];
+
+export type ListTargetRunCommitsData = {
+  body?: never;
+  path: {
+    targetId: string;
+  };
+  query?: {
+    limit?: number;
+    offset?: number;
+  };
+  url: "/api/v1/targets/{targetId}/run-commits";
+};
+
+export type ListTargetRunCommitsErrors = {
+  /**
+   * The list window is invalid.
+   */
+  400: Problem;
+  /**
+   * A valid product session or bearer credential is required.
+   */
+  401: Problem;
+  /**
+   * The authenticated principal cannot read product state.
+   */
+  403: Problem;
+  /**
+   * The HTTP method is not supported for this resource.
+   */
+  405: Problem;
+  /**
+   * Run history could not be loaded.
+   */
+  500: Problem;
+};
+
+export type ListTargetRunCommitsError =
+  ListTargetRunCommitsErrors[keyof ListTargetRunCommitsErrors];
+
+export type ListTargetRunCommitsResponses = {
+  /**
+   * Checkout commits with Run counts and latest Run times.
+   */
+  200: TargetRunCommitList;
+};
+
+export type ListTargetRunCommitsResponse =
+  ListTargetRunCommitsResponses[keyof ListTargetRunCommitsResponses];
 
 export type ListClustersData = {
   body?: never;

@@ -25,6 +25,7 @@ import (
 )
 
 type RunService interface {
+	ListTargetRunCommits(context.Context, uuid.UUID, int32, int32) (run.CommitGroupList, error)
 	ClusterScheduling(ctx context.Context, clusterName string) (run.ClusterScheduling, error)
 	CreateRun(ctx context.Context, request run.CreateRequest) (run.Run, error)
 	RerunRun(ctx context.Context, request run.RerunRequest) (run.Run, error)
@@ -161,6 +162,42 @@ func (h *Handler) RerunRun(
 	}
 
 	return api.RerunRun201JSONResponse(body), nil
+}
+
+func (h *Handler) ListTargetRunCommits(
+	ctx context.Context, request api.ListTargetRunCommitsRequestObject,
+) (api.ListTargetRunCommitsResponseObject, error) {
+	limit, offset, err := listWindow(request.Params.Limit, request.Params.Offset)
+	if err != nil {
+		problem := NewProblem(http.StatusBadRequest, err.Error())
+		return api.ListTargetRunCommits400ApplicationProblemPlusJSONResponse(problem), nil
+	}
+	page, err := h.runs.ListTargetRunCommits(ctx, request.TargetID, int32(limit), int32(offset))
+	if err != nil {
+		return nil, err
+	}
+
+	keys := make([]repository.CommitKey, 0, len(page.Items))
+	for _, group := range page.Items {
+		keys = append(keys, group.Key)
+	}
+	commits, err := h.commitResponses(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.TargetRunCommit, 0, len(page.Items))
+	for _, group := range page.Items {
+		items = append(items, api.TargetRunCommit{
+			Commit:       commits[group.Key],
+			RepositoryID: group.Key.RepositoryID,
+			RunCount:     int(group.RunCount),
+			LatestRunAt:  group.LatestRunAt,
+		})
+	}
+
+	return api.ListTargetRunCommits200JSONResponse{
+		Items: items, Total: int(page.Total), Limit: limit, Offset: offset,
+	}, nil
 }
 
 func (h *Handler) ListRuns(

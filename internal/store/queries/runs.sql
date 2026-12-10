@@ -90,6 +90,19 @@ SELECT *
 FROM run_details
 WHERE id = sqlc.arg(id);
 
+-- name: ListTargetRunCommits :many
+SELECT repository_id, commit_sha, count(*) AS run_count, max(created_at)::timestamptz AS latest_run_at
+FROM runs
+WHERE target_id = sqlc.arg(target_id)
+GROUP BY repository_id, commit_sha
+ORDER BY latest_run_at DESC, commit_sha
+LIMIT sqlc.arg(result_limit)::integer OFFSET sqlc.arg(result_offset)::integer;
+
+-- name: CountTargetRunCommits :one
+SELECT count(DISTINCT commit_sha)
+FROM runs
+WHERE target_id = sqlc.arg(target_id);
+
 -- name: ListRuns :many
 SELECT *
 FROM run_details

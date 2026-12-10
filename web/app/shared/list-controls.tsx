@@ -286,6 +286,7 @@ export function ListPagination({
   noun,
   page,
   pageParam = "page",
+  updatePageParams,
   pageSize,
   total,
 }: Readonly<{
@@ -293,6 +294,7 @@ export function ListPagination({
   noun: string;
   page: number;
   pageParam?: string;
+  updatePageParams?: (params: URLSearchParams) => void;
   pageSize: number;
   total: number;
 }>) {
@@ -304,6 +306,7 @@ export function ListPagination({
   const changePage = useCallback(
     (nextPage: number) => {
       const nextSearchParams = new URLSearchParams(searchParams);
+      updatePageParams?.(nextSearchParams);
       if (nextPage === 1) {
         nextSearchParams.delete(pageParam);
       } else {
@@ -311,7 +314,7 @@ export function ListPagination({
       }
       setSearchParams(nextSearchParams);
     },
-    [pageParam, searchParams, setSearchParams],
+    [pageParam, updatePageParams, searchParams, setSearchParams],
   );
 
   useEffect(() => {

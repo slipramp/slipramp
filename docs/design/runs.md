@@ -71,6 +71,10 @@ filtering requires a source that carries a named automatic trigger, currently
 `git`, `pull-request` or `schedule`. This allows `limit=1` to select the exact latest Run for one
 named trigger without maintaining a separate latest-result projection.
 
+The Runs tab on a Target groups its Runs by checkout commit and orders commits
+by their newest Run. Commit groups and the Runs inside each group paginate
+independently. A rerun of an older checkout brings that commit back to the top.
+
 Run creation inserts a queued `command` or `plan` execution. The Run references its
 current execution by kind. A command execution uses the Run UUID so a
 Controller can recover an existing Job by its deterministic name. The
