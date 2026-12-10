@@ -57,6 +57,7 @@ var productOperationPermissions = map[string]productidentity.Permission{
 	"GetInbox":                       productidentity.PermissionRead,
 	"ListNotificationDeliveries":     productidentity.PermissionRead,
 	"AcknowledgeInboxProblems":       productidentity.PermissionInboxWrite,
+	"ListTargetRunCommits":           productidentity.PermissionRead,
 	"ListRuns":                       productidentity.PermissionRead,
 	"GetRun":                         productidentity.PermissionRead,
 	"ListRunArtifacts":               productidentity.PermissionRead,

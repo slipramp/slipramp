@@ -37,7 +37,7 @@ func TestEffectiveActionAppliesDefaultsWithoutMutatingTarget(t *testing.T) {
 		},
 		Inputs: map[string]catalog.Input{
 			"plan": {
-				Artifact:  catalog.ArtifactReference{FromAction: "preview"},
+				Artifact:  &catalog.ArtifactReference{FromAction: "preview"},
 				MountPath: "/inputs/plan",
 			},
 		},

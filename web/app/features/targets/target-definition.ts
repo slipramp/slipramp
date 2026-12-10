@@ -10,6 +10,7 @@ import type {
   ResourceRequirements,
   ScheduleTrigger,
   TargetDefinition,
+  TargetOutputReference,
   TargetSpec,
 } from "~/api/generated";
 
@@ -92,12 +93,20 @@ const artifactOrder = {
   path: 1,
   mediaType: 2,
   sensitive: 3,
+  publish: 4,
 } satisfies FieldOrder<ArtifactDeclaration>;
 
 const artifactInputOrder = {
   artifact: 0,
-  mountPath: 1,
+  targetOutput: 1,
+  mountPath: 2,
 } satisfies FieldOrder<ArtifactInput>;
+
+const targetOutputOrder = {
+  target: 0,
+  action: 1,
+  name: 2,
+} satisfies FieldOrder<TargetOutputReference>;
 
 const artifactInputSourceOrder = {
   fromAction: 0,
@@ -180,7 +189,10 @@ function canonicalArtifact(artifact: ArtifactDeclaration) {
 function canonicalArtifactInput(input: ArtifactInput) {
   const canonical: ArtifactInput = {
     ...input,
-    artifact: reorderFields(input.artifact, artifactInputSourceOrder),
+    targetOutput: input.targetOutput
+      ? reorderFields(input.targetOutput, targetOutputOrder)
+      : undefined,
+    artifact: input.artifact ? reorderFields(input.artifact, artifactInputSourceOrder) : undefined,
   };
 
   return reorderFields(canonical, artifactInputOrder);

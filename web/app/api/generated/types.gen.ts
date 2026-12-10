@@ -465,7 +465,7 @@ export type CatalogRevision = {
 };
 
 export type CatalogExplanation = {
-  schemaVersion: 2;
+  schemaVersion: 4;
   validationLevel: "portable" | "deployment";
   target: ExplainedResourceMetadata;
   action: ExplainedString;
@@ -960,7 +960,7 @@ export type RunCreate = {
     [key: string]: ParameterValue;
   };
   /**
-   * Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision.
+   * Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision. Published Target outputs bind automatically and must be omitted here.
    */
   inputs?: {
     [key: string]: string;
@@ -969,7 +969,7 @@ export type RunCreate = {
 
 export type RunRerun = {
   /**
-   * Exact reuses the original Run's frozen commit, catalog, parameters, artifact inputs, and execution configuration. Latest resolves the original target, action, and parameters against the active catalog and current placement configuration.
+   * Exact reuses the original Run's frozen commit, catalog, parameters, artifact inputs, and execution configuration. Latest resolves the original target, action, and parameters against the active catalog and current placement configuration and current published Target outputs.
    */
   mode: RunRerunMode;
 };
@@ -1744,9 +1744,16 @@ export type ActionIntent = "preview" | "reconcile" | "operation";
 
 export type ArtifactDeclaration = {
   description?: string;
-  path: string;
+  /**
+   * Defaults to /slipramp/artifacts/<artifact-name>.
+   */
+  path?: string;
   mediaType?: string;
   sensitive?: boolean;
+  /**
+   * Publish this Artifact on successful Run completion.
+   */
+  publish?: boolean;
 };
 
 export type PlanPhase = {
@@ -1758,7 +1765,10 @@ export type PlanPhase = {
 
 export type ApplyInput = {
   fromPlan: string;
-  mountPath: string;
+  /**
+   * Defaults to /slipramp/inputs/<input-name>.
+   */
+  mountPath?: string;
 };
 
 export type ApplyPhase = {
@@ -1796,9 +1806,27 @@ export type ArtifactInputSource = {
   compatibility?: "exact-catalog-revision";
 };
 
+export type CatalogName = string;
+
+export type TargetOutputReference = {
+  target: CatalogName;
+  action: CatalogName;
+  /**
+   * Defaults to the consuming input name.
+   */
+  name?: CatalogName;
+};
+
+/**
+ * Select exactly one explicit Artifact or published Target output.
+ */
 export type ArtifactInput = {
-  artifact: ArtifactInputSource;
-  mountPath: string;
+  artifact?: ArtifactInputSource;
+  targetOutput?: TargetOutputReference;
+  /**
+   * Defaults to /slipramp/inputs/<input-name>.
+   */
+  mountPath?: string;
 };
 
 /**
@@ -1843,8 +1871,6 @@ export type ActionTrigger = {
     [key: string]: ParameterValue;
   };
 };
-
-export type CatalogName = string;
 
 export type Action = {
   /**
@@ -1935,6 +1961,12 @@ export type TargetReconciliationStatus = {
 };
 
 export type TargetStatus = {
+  /**
+   * Input names requiring an explicit Artifact ID, keyed by Action. Actions without manual inputs are omitted.
+   */
+  manualInputs: {
+    [key: string]: Array<string>;
+  };
   /**
    * Latest accepted Git commit whose changed paths matched this target's watch patterns, or the commit where the target most recently became active. This is a target-scoped relevance marker for scheduling and Git delivery coalescing, not an applied-infrastructure or Run checkout revision.
    */
@@ -2110,6 +2142,7 @@ export type ExplainedArtifact = {
 };
 
 export type ArtifactConsumerExplanation = {
+  target: string;
   action: string;
   mountPath: string;
   compatibility: ExplainedString;
@@ -2130,6 +2163,10 @@ export type ExplainedArtifactInput = {
 };
 
 export type InputExplanation = {
+  /**
+   * The caller must select an Artifact ID for this input.
+   */
+  requiresSelection: boolean;
   name: string;
   input: ExplainedArtifactInput;
   compatibility: ExplainedString;
@@ -2243,6 +2280,23 @@ export type ServerGateLockRequest = {
  * Select synced, out-of-sync, or unknown targets, or show out-of-sync and unknown targets together. All options require a current sync Action.
  */
 export type TargetSyncStatusFilter = "matched" | "different" | "unknown" | "different-or-unknown";
+
+export type TargetRunCommit = {
+  repositoryId: string;
+  commit: GitCommit;
+  runCount: number;
+  /**
+   * Creation time of the newest Run in the group.
+   */
+  latestRunAt: string;
+};
+
+export type TargetRunCommitList = {
+  items: Array<TargetRunCommit>;
+  total: number;
+  limit: number;
+  offset: number;
+};
 
 export type ClusterPlacementScheduling = {
   name: CatalogName;
@@ -2694,6 +2748,11 @@ export type GateEvidence =
 
 export type RunArtifactInput = {
   artifactId: string;
+  /**
+   * The caller selected the Artifact ID for this input.
+   */
+  requiresSelection: boolean;
+  targetOutput?: TargetOutputReference;
   producerRunId: string;
   name: CatalogName;
   /**
@@ -4901,6 +4960,54 @@ export type GetTargetResponses = {
 };
 
 export type GetTargetResponse = GetTargetResponses[keyof GetTargetResponses];
+
+export type ListTargetRunCommitsData = {
+  body?: never;
+  path: {
+    targetId: string;
+  };
+  query?: {
+    limit?: number;
+    offset?: number;
+  };
+  url: "/api/v1/targets/{targetId}/run-commits";
+};
+
+export type ListTargetRunCommitsErrors = {
+  /**
+   * The list window is invalid.
+   */
+  400: Problem;
+  /**
+   * A valid product session or bearer credential is required.
+   */
+  401: Problem;
+  /**
+   * The authenticated principal cannot read product state.
+   */
+  403: Problem;
+  /**
+   * The HTTP method is not supported for this resource.
+   */
+  405: Problem;
+  /**
+   * Run history could not be loaded.
+   */
+  500: Problem;
+};
+
+export type ListTargetRunCommitsError =
+  ListTargetRunCommitsErrors[keyof ListTargetRunCommitsErrors];
+
+export type ListTargetRunCommitsResponses = {
+  /**
+   * Checkout commits with Run counts and latest Run times.
+   */
+  200: TargetRunCommitList;
+};
+
+export type ListTargetRunCommitsResponse =
+  ListTargetRunCommitsResponses[keyof ListTargetRunCommitsResponses];
 
 export type ListClustersData = {
   body?: never;

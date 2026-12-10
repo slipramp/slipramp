@@ -1489,7 +1489,13 @@ function InputTable({
                 </Table.Td>
                 <Table.Td>
                   <Anchor component={Link} to={`/runs/${input.producerRunId}`}>
-                    {input.producerRunId.slice(0, 8)}
+                    {input.targetOutput
+                      ? [
+                          input.targetOutput.target,
+                          input.targetOutput.action,
+                          input.targetOutput.name,
+                        ].join("/")
+                      : input.producerRunId.slice(0, 8)}
                   </Anchor>
                 </Table.Td>
                 <Table.Td>{formatBinarySize(input.sizeBytes)}</Table.Td>

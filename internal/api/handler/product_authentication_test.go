@@ -4,15 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/slipramp/slipramp/internal/api"
+	"github.com/slipramp/slipramp/internal/artifact"
 	"github.com/slipramp/slipramp/internal/productidentity"
 )
 
@@ -432,8 +435,29 @@ func TestSensitiveArtifactAuthorization(t *testing.T) {
 			if test.authentication != nil {
 				ctx = context.WithValue(ctx, productAuthenticationContextKey{}, *test.authentication)
 			}
-			if got := canDownloadSensitiveArtifact(ctx); got != test.want {
-				t.Errorf("canDownloadSensitiveArtifact() = %t, want %t", got, test.want)
+			const value = "private-output-fixture"
+			id := uuid.New()
+			content := artifact.Content{
+				Artifact: artifact.Artifact{
+					ID: id, Name: "identity", Sensitive: true, SizeBytes: int64(len(value)), SHA256: new("digest"),
+				},
+				Body: io.NopCloser(strings.NewReader(value)),
+			}
+			handler := newHandler(Dependencies{Artifacts: &recordingArtifactService{content: content}})
+			response, err := handler.DownloadArtifact(ctx, api.DownloadArtifactRequestObject{ArtifactID: id})
+			if err != nil {
+				t.Fatal(err)
+			}
+			writer := httptest.NewRecorder()
+			if err := response.VisitDownloadArtifactResponse(writer); err != nil {
+				t.Fatal(err)
+			}
+			if test.want {
+				if writer.Code != http.StatusOK || writer.Body.String() != value {
+					t.Errorf("authorized sensitive download failed, status %d", writer.Code)
+				}
+			} else if writer.Code != http.StatusForbidden || strings.Contains(writer.Body.String(), value) {
+				t.Errorf("forbidden response must exclude sensitive contents, status %d", writer.Code)
 			}
 		})
 	}

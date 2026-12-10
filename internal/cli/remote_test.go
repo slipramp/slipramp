@@ -58,6 +58,7 @@ func runTargetResponse() map[string]any {
 			"apiVersion": "slipramp.com/v1alpha1", "kind": "Target",
 			"metadata": map[string]any{"name": "storage"}, "source": map[string]any{"path": ".slipramp/storage.yaml", "document": 1},
 			"status": map[string]any{
+				"manualInputs":   map[string][]string{},
 				"desiredCommit":  map[string]any{"sha": strings.Repeat("b", 40)},
 				"reconciliation": map[string]any{"comparison": "unknown"},
 			},

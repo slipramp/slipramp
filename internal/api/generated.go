@@ -2617,8 +2617,10 @@ type AnsibleTaskResultOutcome string
 
 // ApplyInput defines model for ApplyInput.
 type ApplyInput struct {
-	FromPlan  string `json:"fromPlan"`
-	MountPath string `json:"mountPath"`
+	FromPlan string `json:"fromPlan"`
+
+	// MountPath Defaults to /slipramp/inputs/<input-name>.
+	MountPath *string `json:"mountPath,omitempty"`
 }
 
 // ApplyPhase defines model for ApplyPhase.
@@ -2663,20 +2665,29 @@ type ArtifactConsumerExplanation struct {
 	Action        string          `json:"action"`
 	Compatibility ExplainedString `json:"compatibility"`
 	MountPath     string          `json:"mountPath"`
+	Target        string          `json:"target"`
 }
 
 // ArtifactDeclaration defines model for ArtifactDeclaration.
 type ArtifactDeclaration struct {
 	Description *string `json:"description,omitempty"`
 	MediaType   *string `json:"mediaType,omitempty"`
-	Path        string  `json:"path"`
-	Sensitive   *bool   `json:"sensitive,omitempty"`
+
+	// Path Defaults to /slipramp/artifacts/<artifact-name>.
+	Path *string `json:"path,omitempty"`
+
+	// Publish Publish this Artifact on successful Run completion.
+	Publish   *bool `json:"publish,omitempty"`
+	Sensitive *bool `json:"sensitive,omitempty"`
 }
 
-// ArtifactInput defines model for ArtifactInput.
+// ArtifactInput Select exactly one explicit Artifact or published Target output.
 type ArtifactInput struct {
-	Artifact  ArtifactInputSource `json:"artifact"`
-	MountPath string              `json:"mountPath"`
+	Artifact *ArtifactInputSource `json:"artifact,omitempty"`
+
+	// MountPath Defaults to /slipramp/inputs/<input-name>.
+	MountPath    *string                `json:"mountPath,omitempty"`
+	TargetOutput *TargetOutputReference `json:"targetOutput,omitempty"`
 }
 
 // ArtifactInputSource defines model for ArtifactInputSource.
@@ -2990,7 +3001,9 @@ type ExplainedArtifactInput struct {
 	Provenance       []ExplanationOrigin `json:"provenance"`
 	Resolved         bool                `json:"resolved"`
 	UnresolvedReason *string             `json:"unresolvedReason,omitempty"`
-	Value            ArtifactInput       `json:"value"`
+
+	// Value Select exactly one explicit Artifact or published Target output.
+	Value ArtifactInput `json:"value"`
 }
 
 // ExplainedBoolean defines model for ExplainedBoolean.
@@ -3381,6 +3394,9 @@ type InputExplanation struct {
 	Input         ExplainedArtifactInput `json:"input"`
 	Name          string                 `json:"name"`
 	Producer      ExplainedArtifact      `json:"producer"`
+
+	// RequiresSelection The caller must select an Artifact ID for this input.
+	RequiresSelection bool `json:"requiresSelection"`
 }
 
 // KargoIntegrationHealth defines model for KargoIntegrationHealth.
@@ -5004,14 +5020,18 @@ type RunArtifactInput struct {
 	Commit            GitCommit          `json:"commit"`
 
 	// Description Frozen description of the producer's artifact declaration.
-	Description    *string                        `json:"description,omitempty"`
-	MediaType      string                         `json:"mediaType"`
-	Name           CatalogName                    `json:"name"`
-	ProducerRunID  openapi_types.UUID             `json:"producerRunId"`
-	RetentionState RunArtifactInputRetentionState `json:"retentionState"`
-	Sensitive      bool                           `json:"sensitive"`
-	Sha256         string                         `json:"sha256"`
-	SizeBytes      int64                          `json:"sizeBytes"`
+	Description   *string            `json:"description,omitempty"`
+	MediaType     string             `json:"mediaType"`
+	Name          CatalogName        `json:"name"`
+	ProducerRunID openapi_types.UUID `json:"producerRunId"`
+
+	// RequiresSelection The caller selected the Artifact ID for this input.
+	RequiresSelection bool                           `json:"requiresSelection"`
+	RetentionState    RunArtifactInputRetentionState `json:"retentionState"`
+	Sensitive         bool                           `json:"sensitive"`
+	Sha256            string                         `json:"sha256"`
+	SizeBytes         int64                          `json:"sizeBytes"`
+	TargetOutput      *TargetOutputReference         `json:"targetOutput,omitempty"`
 }
 
 // RunArtifactInputRetentionState defines model for RunArtifactInput.RetentionState.
@@ -5111,7 +5131,7 @@ type RunAssignmentTarget struct {
 type RunCreate struct {
 	Action CatalogName `json:"action"`
 
-	// Inputs Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision.
+	// Inputs Explicit bindings from declared input names to sealed artifacts. Exact catalog compatibility pins the new Run to the producer's commit and catalog revision. Published Target outputs bind automatically and must be omitted here.
 	Inputs *map[string]openapi_types.UUID `json:"inputs,omitempty"`
 
 	// Parameters Values for parameters declared by the selected action.
@@ -5197,7 +5217,7 @@ type RunReportSummary struct {
 
 // RunRerun defines model for RunRerun.
 type RunRerun struct {
-	// Mode Exact reuses the original Run's frozen commit, catalog, parameters, artifact inputs, and execution configuration. Latest resolves the original target, action, and parameters against the active catalog and current placement configuration.
+	// Mode Exact reuses the original Run's frozen commit, catalog, parameters, artifact inputs, and execution configuration. Latest resolves the original target, action, and parameters against the active catalog and current placement configuration and current published Target outputs.
 	Mode RunRerunMode `json:"mode"`
 }
 
@@ -5493,6 +5513,15 @@ type TargetDefinitionAPIVersion string
 // TargetDefinitionKind defines model for TargetDefinition.Kind.
 type TargetDefinitionKind string
 
+// TargetOutputReference defines model for TargetOutputReference.
+type TargetOutputReference struct {
+	Action CatalogName `json:"action"`
+
+	// Name Defaults to the consuming input name.
+	Name   *CatalogName `json:"name,omitempty"`
+	Target CatalogName  `json:"target"`
+}
+
 // TargetReconciliationStatus defines model for TargetReconciliationStatus.
 type TargetReconciliationStatus struct {
 	// Comparison Factual comparison of the active Target's desired relevance commit with its last successful sync Run marker. Archived Targets, Targets without a current sync Action, and Targets without a trustworthy successful marker report unknown.
@@ -5507,6 +5536,24 @@ type TargetReconciliationStatus struct {
 
 // TargetReconciliationStatusComparison Factual comparison of the active Target's desired relevance commit with its last successful sync Run marker. Archived Targets, Targets without a current sync Action, and Targets without a trustworthy successful marker report unknown.
 type TargetReconciliationStatusComparison string
+
+// TargetRunCommit defines model for TargetRunCommit.
+type TargetRunCommit struct {
+	Commit GitCommit `json:"commit"`
+
+	// LatestRunAt Creation time of the newest Run in the group.
+	LatestRunAt  time.Time          `json:"latestRunAt"`
+	RepositoryID openapi_types.UUID `json:"repositoryId"`
+	RunCount     int                `json:"runCount"`
+}
+
+// TargetRunCommitList defines model for TargetRunCommitList.
+type TargetRunCommitList struct {
+	Items  []TargetRunCommit `json:"items"`
+	Limit  int               `json:"limit"`
+	Offset int               `json:"offset"`
+	Total  int               `json:"total"`
+}
 
 // TargetSearchResult defines model for TargetSearchResult.
 type TargetSearchResult struct {
@@ -5542,7 +5589,10 @@ type TargetSpecQueue string
 // TargetStatus defines model for TargetStatus.
 type TargetStatus struct {
 	// DesiredCommit Latest accepted Git commit whose changed paths matched this target's watch patterns, or the commit where the target most recently became active. This is a target-scoped relevance marker for scheduling and Git delivery coalescing, not an applied-infrastructure or Run checkout revision.
-	DesiredCommit  GitCommit                  `json:"desiredCommit"`
+	DesiredCommit GitCommit `json:"desiredCommit"`
+
+	// ManualInputs Input names requiring an explicit Artifact ID, keyed by Action. Actions without manual inputs are omitted.
+	ManualInputs   map[string][]string        `json:"manualInputs"`
 	Reconciliation TargetReconciliationStatus `json:"reconciliation"`
 }
 
@@ -6055,6 +6105,12 @@ type ListTargetsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Offset Zero-based offset into the matching target summaries.
+	Offset *int32 `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListTargetRunCommitsParams defines parameters for ListTargetRunCommits.
+type ListTargetRunCommitsParams struct {
+	Limit  *int   `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *int32 `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
@@ -7466,7 +7522,7 @@ type ClientInterface interface {
 
 	// CreateRunWithBody Create an action run
 	//
-	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7475,7 +7531,7 @@ type ClientInterface interface {
 
 	// CreateRun Create an action run
 	//
-	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7527,7 +7583,7 @@ type ClientInterface interface {
 
 	// RerunRunWithBody Rerun a finished Run
 	//
-	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7536,7 +7592,7 @@ type ClientInterface interface {
 
 	// RerunRun Rerun a finished Run
 	//
-	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7602,6 +7658,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/targets/{targetId}/actions/{actionName}/explanation (the `ExplainTargetAction` operationId).
 	ExplainTargetAction(ctx context.Context, targetID openapi_types.UUID, actionName CatalogName, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListTargetRunCommits List commits executed by a Target
+	//
+	// Groups Runs for one durable Target by their exact checkout commit, newest Run first. Pagination counts commits. A Target with no Runs returns an empty list.
+	//
+	// Corresponds with GET /api/v1/targets/{targetId}/run-commits (the `ListTargetRunCommits` operationId).
+	ListTargetRunCommits(ctx context.Context, targetID openapi_types.UUID, params *ListTargetRunCommitsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// EnrollControllerWithBody Enroll a cluster controller
 	//
@@ -9448,7 +9511,7 @@ func (c *Client) ListRuns(ctx context.Context, params *ListRunsParams, reqEditor
 
 // CreateRunWithBody Create an action run
 //
-// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9467,7 +9530,7 @@ func (c *Client) CreateRunWithBody(ctx context.Context, params *CreateRunParams,
 
 // CreateRun Create an action run
 //
-// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9599,7 +9662,7 @@ func (c *Client) StreamRunLog(ctx context.Context, runID openapi_types.UUID, par
 
 // RerunRunWithBody Rerun a finished Run
 //
-// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9618,7 +9681,7 @@ func (c *Client) RerunRunWithBody(ctx context.Context, runID openapi_types.UUID,
 
 // RerunRun Rerun a finished Run
 //
-// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9765,6 +9828,23 @@ func (c *Client) GetTarget(ctx context.Context, targetID openapi_types.UUID, req
 // Corresponds with GET /api/v1/targets/{targetId}/actions/{actionName}/explanation (the `ExplainTargetAction` operationId).
 func (c *Client) ExplainTargetAction(ctx context.Context, targetID openapi_types.UUID, actionName CatalogName, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewExplainTargetActionRequest(c.Server, targetID, actionName)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListTargetRunCommits List commits executed by a Target
+//
+// Groups Runs for one durable Target by their exact checkout commit, newest Run first. Pagination counts commits. A Target with no Runs returns an empty list.
+//
+// Corresponds with GET /api/v1/targets/{targetId}/run-commits (the `ListTargetRunCommits` operationId).
+func (c *Client) ListTargetRunCommits(ctx context.Context, targetID openapi_types.UUID, params *ListTargetRunCommitsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListTargetRunCommitsRequest(c.Server, targetID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -15080,6 +15160,79 @@ func NewExplainTargetActionRequest(server string, targetID openapi_types.UUID, a
 	return req, nil
 }
 
+// NewListTargetRunCommitsRequest constructs an http.Request for the ListTargetRunCommits method
+func NewListTargetRunCommitsRequest(server string, targetID openapi_types.UUID, params *ListTargetRunCommitsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "targetId", targetID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/targets/%s/run-commits", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewEnrollControllerRequest calls the generic EnrollController builder with application/json body
 func NewEnrollControllerRequest(server string, body EnrollControllerJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -16598,7 +16751,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateRunWithBodyWithResponse Create an action run
 	//
-	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16607,7 +16760,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateRunWithResponse Create an action run
 	//
-	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+	// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16669,7 +16822,7 @@ type ClientWithResponsesInterface interface {
 
 	// RerunRunWithBodyWithResponse Rerun a finished Run
 	//
-	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16678,7 +16831,7 @@ type ClientWithResponsesInterface interface {
 
 	// RerunRunWithResponse Rerun a finished Run
 	//
-	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+	// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16752,6 +16905,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/targets/{targetId}/actions/{actionName}/explanation (the `ExplainTargetAction` operationId).
 	ExplainTargetActionWithResponse(ctx context.Context, targetID openapi_types.UUID, actionName CatalogName, reqEditors ...RequestEditorFn) (*ExplainTargetActionResponse, error)
+
+	// ListTargetRunCommitsWithResponse List commits executed by a Target
+	//
+	// Groups Runs for one durable Target by their exact checkout commit, newest Run first. Pagination counts commits. A Target with no Runs returns an empty list.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/targets/{targetId}/run-commits (the `ListTargetRunCommits` operationId).
+	ListTargetRunCommitsWithResponse(ctx context.Context, targetID openapi_types.UUID, params *ListTargetRunCommitsParams, reqEditors ...RequestEditorFn) (*ListTargetRunCommitsResponse, error)
 
 	// EnrollControllerWithBodyWithResponse Enroll a cluster controller
 	//
@@ -23997,6 +24159,82 @@ func (r ExplainTargetActionResponse) ContentType() string {
 	return ""
 }
 
+type ListTargetRunCommitsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TargetRunCommitList
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *Problem
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Problem
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *Problem
+	// ApplicationProblemJSON405 the response for an HTTP 405 `application/problem+json` response
+	ApplicationProblemJSON405 *Problem
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListTargetRunCommitsResponse) GetJSON200() *TargetRunCommitList {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListTargetRunCommitsResponse) GetApplicationProblemJSON400() *Problem {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListTargetRunCommitsResponse) GetApplicationProblemJSON401() *Problem {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListTargetRunCommitsResponse) GetApplicationProblemJSON403() *Problem {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON405 returns the response for an HTTP 405 `application/problem+json` response
+func (r ListTargetRunCommitsResponse) GetApplicationProblemJSON405() *Problem {
+	return r.ApplicationProblemJSON405
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ListTargetRunCommitsResponse) GetApplicationProblemJSON500() *Problem {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ListTargetRunCommitsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListTargetRunCommitsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListTargetRunCommitsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListTargetRunCommitsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type EnrollControllerResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -26512,7 +26750,7 @@ func (c *ClientWithResponses) ListRunsWithResponse(ctx context.Context, params *
 
 // CreateRunWithBodyWithResponse Create an action run
 //
-// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26527,7 +26765,7 @@ func (c *ClientWithResponses) CreateRunWithBodyWithResponse(ctx context.Context,
 
 // CreateRunWithResponse Create an action run
 //
-// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
+// Resolves an action against the repository's active catalog revision, or the producing revision when explicit artifact inputs are selected, resolves published Target outputs, and persists an immutable queued Run. The Run remains pinned to the resolved catalog revision and Git commit even if the repository refreshes later.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26637,7 +26875,7 @@ func (c *ClientWithResponses) StreamRunLogWithResponse(ctx context.Context, runI
 
 // RerunRunWithBodyWithResponse Rerun a finished Run
 //
-// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26652,7 +26890,7 @@ func (c *ClientWithResponses) RerunRunWithBodyWithResponse(ctx context.Context, 
 
 // RerunRunWithResponse Rerun a finished Run
 //
-// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has artifact inputs.
+// Creates a new immutable queued Run from a finished Run. Exact mode reuses the original frozen execution snapshot. Latest mode resolves the same target, action, and parameters against the active catalog and current placement configuration. Latest mode is unavailable when the original Run has explicitly selected artifact inputs.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26779,6 +27017,21 @@ func (c *ClientWithResponses) ExplainTargetActionWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseExplainTargetActionResponse(rsp)
+}
+
+// ListTargetRunCommitsWithResponse List commits executed by a Target
+//
+// Groups Runs for one durable Target by their exact checkout commit, newest Run first. Pagination counts commits. A Target with no Runs returns an empty list.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/targets/{targetId}/run-commits (the `ListTargetRunCommits` operationId).
+func (c *ClientWithResponses) ListTargetRunCommitsWithResponse(ctx context.Context, targetID openapi_types.UUID, params *ListTargetRunCommitsParams, reqEditors ...RequestEditorFn) (*ListTargetRunCommitsResponse, error) {
+	rsp, err := c.ListTargetRunCommits(ctx, targetID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListTargetRunCommitsResponse(rsp)
 }
 
 // EnrollControllerWithBodyWithResponse Enroll a cluster controller
@@ -32974,6 +33227,67 @@ func ParseExplainTargetActionResponse(rsp *http.Response) (*ExplainTargetActionR
 	return response, nil
 }
 
+// ParseListTargetRunCommitsResponse parses an HTTP response from a ListTargetRunCommitsWithResponse call
+func ParseListTargetRunCommitsResponse(rsp *http.Response) (*ListTargetRunCommitsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListTargetRunCommitsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TargetRunCommitList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseEnrollControllerResponse parses an HTTP response from a EnrollControllerWithResponse call
 func ParseEnrollControllerResponse(rsp *http.Response) (*EnrollControllerResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -34176,6 +34490,9 @@ type ServerInterface interface {
 	// ExplainTargetAction Explain an Action from an active Target
 	// (GET /api/v1/targets/{targetId}/actions/{actionName}/explanation)
 	ExplainTargetAction(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID, actionName CatalogName)
+	// ListTargetRunCommits List commits executed by a Target
+	// (GET /api/v1/targets/{targetId}/run-commits)
+	ListTargetRunCommits(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID, params ListTargetRunCommitsParams)
 	// EnrollController Enroll a cluster controller
 	// (POST /controller/v1/enroll)
 	EnrollController(w http.ResponseWriter, r *http.Request)
@@ -37860,6 +38177,61 @@ func (siw *ServerInterfaceWrapper) ExplainTargetAction(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListTargetRunCommits operation middleware
+func (siw *ServerInterfaceWrapper) ListTargetRunCommits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "targetId" -------------
+	var targetID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "targetId", r.PathValue("targetId"), &targetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "targetId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTargetRunCommitsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTargetRunCommits(w, r, targetID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // EnrollController operation middleware
 func (siw *ServerInterfaceWrapper) EnrollController(w http.ResponseWriter, r *http.Request) {
 
@@ -38439,6 +38811,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/gate-scopes/stages/{stageId}/window", wrapper.SetStageGateWindow)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets", wrapper.ListTargets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets/{targetId}", wrapper.GetTarget)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets/{targetId}/run-commits", wrapper.ListTargetRunCommits)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/clusters", wrapper.ListClusters)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/clusters/{clusterName}/scheduling", wrapper.GetClusterScheduling)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/placements", wrapper.ListPlacements)
@@ -47609,6 +47982,99 @@ func (response ExplainTargetAction500ApplicationProblemPlusJSONResponse) VisitEx
 	return err
 }
 
+type ListTargetRunCommitsRequestObject struct {
+	TargetID openapi_types.UUID `json:"targetId"`
+	Params   ListTargetRunCommitsParams
+}
+
+type ListTargetRunCommitsResponseObject interface {
+	VisitListTargetRunCommitsResponse(w http.ResponseWriter) error
+}
+
+type ListTargetRunCommits200JSONResponse TargetRunCommitList
+
+func (response ListTargetRunCommits200JSONResponse) VisitListTargetRunCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTargetRunCommits400ApplicationProblemPlusJSONResponse Problem
+
+func (response ListTargetRunCommits400ApplicationProblemPlusJSONResponse) VisitListTargetRunCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTargetRunCommits401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListTargetRunCommits401ApplicationProblemPlusJSONResponse) VisitListTargetRunCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTargetRunCommits403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListTargetRunCommits403ApplicationProblemPlusJSONResponse) VisitListTargetRunCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTargetRunCommits405ApplicationProblemPlusJSONResponse Problem
+
+func (response ListTargetRunCommits405ApplicationProblemPlusJSONResponse) VisitListTargetRunCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTargetRunCommits500ApplicationProblemPlusJSONResponse Problem
+
+func (response ListTargetRunCommits500ApplicationProblemPlusJSONResponse) VisitListTargetRunCommitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type EnrollControllerRequestObject struct {
 	Body *EnrollControllerJSONRequestBody
 }
@@ -49354,6 +49820,9 @@ type StrictServerInterface interface {
 	// ExplainTargetAction Explain an Action from an active Target
 	// (GET /api/v1/targets/{targetId}/actions/{actionName}/explanation)
 	ExplainTargetAction(ctx context.Context, request ExplainTargetActionRequestObject) (ExplainTargetActionResponseObject, error)
+	// ListTargetRunCommits List commits executed by a Target
+	// (GET /api/v1/targets/{targetId}/run-commits)
+	ListTargetRunCommits(ctx context.Context, request ListTargetRunCommitsRequestObject) (ListTargetRunCommitsResponseObject, error)
 	// EnrollController Enroll a cluster controller
 	// (POST /controller/v1/enroll)
 	EnrollController(ctx context.Context, request EnrollControllerRequestObject) (EnrollControllerResponseObject, error)
@@ -51910,6 +52379,33 @@ func (sh *strictHandler) ExplainTargetAction(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExplainTargetActionResponseObject); ok {
 		if err := validResponse.VisitExplainTargetActionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTargetRunCommits operation middleware
+func (sh *strictHandler) ListTargetRunCommits(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID, params ListTargetRunCommitsParams) {
+	var request ListTargetRunCommitsRequestObject
+
+	request.TargetID = targetID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListTargetRunCommits(ctx, request.(ListTargetRunCommitsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTargetRunCommits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTargetRunCommitsResponseObject); ok {
+		if err := validResponse.VisitListTargetRunCommitsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

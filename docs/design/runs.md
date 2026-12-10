@@ -71,6 +71,10 @@ filtering requires a source that carries a named automatic trigger, currently
 `git`, `pull-request` or `schedule`. This allows `limit=1` to select the exact latest Run for one
 named trigger without maintaining a separate latest-result projection.
 
+The Runs tab on a Target groups its Runs by checkout commit and orders commits
+by their newest Run. Commit groups and the Runs inside each group paginate
+independently. A rerun of an older checkout brings that commit back to the top.
+
 Run creation inserts a queued `command` or `plan` execution. The Run references its
 current execution by kind. A command execution uses the Run UUID so a
 Controller can recover an existing Job by its deterministic name. The
@@ -136,8 +140,9 @@ operator cancellation intent.
 ## Reconciliation markers
 
 `sync` is an optional recognized Action name. Each new Run freezes the Target's
-desired relevance commit independently from its checkout commit. An input-bound
-Run inherits the producing Run's marker, and multiple inputs must agree.
+desired relevance commit independently from its checkout commit. Explicitly selected
+Artifact inputs inherit the producing Run's marker and must agree. Published
+Target outputs supply data independently of that marker.
 
 Assignment of a `sync` Run advances the Target's last-attempted checkpoint.
 Successful completion advances its last-successful checkpoint. Failed,
@@ -163,7 +168,7 @@ Finished Runs support two explicit modes:
   reapplies parameter values, and captures current Placement configuration and
   Target relevance.
 
-Latest reruns reject Artifact inputs because those inputs pin the consumer to
+Latest reruns resolve published Target outputs again. They reject explicitly selected Artifact inputs because those inputs pin the consumer to
 the producing revision. Both modes create a new Run linked to its immediate
 parent and derive source and actor from the new request.
 
@@ -171,7 +176,7 @@ parent and derive source and actor from the new request.
 
 A named Action trigger uses `git: {}`, optional static parameters, and optional
 `review: required`. The containing Target supplies required `watch` patterns.
-Triggered Actions cannot require Artifact inputs. Catalog validation normalizes
+Triggered Actions may consume published Target outputs and cannot require explicit Artifact selection. Catalog validation normalizes
 static parameters with the ordinary Run rules.
 
 After initial indexing, an accepted changed head atomically activates the
@@ -226,7 +231,7 @@ parameters. Cron uses exactly five fields—minute, hour, day of month, month, a
 day of week—and is always evaluated in UTC. Timezone configuration and
 seconds-level schedules are not supported. A trigger selects exactly one of
 `git` or `schedule`; `review: required` remains Git-only. Scheduled Actions may
-have any intent but cannot require Artifact inputs. Static parameters use the
+have any intent and may consume published Target outputs. Explicit Artifact selection is unavailable. Static parameters use the
 ordinary catalog parameter normalization and validation rules.
 
 The Server keeps the next future occurrence for each active named schedule. On
@@ -288,8 +293,9 @@ The accepted base catalog supplies each matched Target's preview Action, Runtime
 Placement, Gates, credentials and static parameters. The Controller checks out
 the PR head. The Run records both SHAs, the catalog revision, PR number, trigger
 and delivery ID. A base awaiting repository refresh delays admission. PRs leave
-tracked-branch relevance and reconciliation history untouched. Artifact inputs
-must match the consumer's checkout commit as well as its catalog revision.
+tracked-branch relevance and reconciliation history untouched. Pull request
+triggers require Actions without Artifact inputs. Their off-branch results
+remain available on the preview Run and cannot replace published Target outputs.
 
 PostgreSQL records the current matches. Run creation links its delivery in the
 same transaction. A new head or base cancels older queued PR Runs and lets

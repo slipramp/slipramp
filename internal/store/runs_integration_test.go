@@ -411,6 +411,47 @@ func TestRunPersistenceIntegration(t *testing.T) {
 	assertRunCount(t, database, 2)
 }
 
+func TestTargetRunCommitHistoryIntegration(t *testing.T) {
+	ctx, _, database := openIntegrationDatabase(t)
+	defer database.Close()
+
+	at := time.Now().UTC().Truncate(time.Second)
+	repo, revision := uuid.New(), uuid.New()
+	createGateTestRepository(t, database, repo, revision, at)
+	target := activeTargetID(t, database, repo, "network")
+	older, newer := strings.Repeat("a", 40), strings.Repeat("b", 40)
+	for i, sha := range []string{older, newer, older} {
+		createdAt := at.Add(time.Duration(i) * time.Minute)
+		createReconciliationRun(t, ctx, database, repo, target, revision, sha, newer, "preview", createdAt)
+	}
+
+	for offset, want := range []struct {
+		sha    string
+		count  int64
+		latest time.Time
+	}{
+		{older, 2, at.Add(2 * time.Minute)},
+		{newer, 1, at.Add(time.Minute)},
+	} {
+		page, err := database.ListTargetRunCommits(ctx, target, 1, int32(offset))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if page.Total != 2 || len(page.Items) != 1 {
+			t.Fatalf("commit page %d = %+v", offset, page)
+		}
+		group := page.Items[0]
+		if group.Key.RepositoryID != repo || group.Key.SHA != want.sha ||
+			group.RunCount != want.count || !group.LatestRunAt.Equal(want.latest) {
+			t.Errorf("group = %+v, want %+v", group, want)
+		}
+	}
+	empty, err := database.ListTargetRunCommits(ctx, uuid.New(), 1, 0)
+	if err != nil || empty.Total != 0 || len(empty.Items) != 0 {
+		t.Fatalf("other Target history = %+v, error = %v", empty, err)
+	}
+}
+
 func TestRunAttributionPersistenceIntegration(t *testing.T) {
 	ctx, _, database := openIntegrationDatabase(t)
 	defer database.Close()

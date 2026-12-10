@@ -59,7 +59,7 @@ CatalogExplanation:
   properties:
     schemaVersion:
       type: integer
-      const: 2
+      const: 4
     validationLevel:
       type: string
       enum:
@@ -543,9 +543,12 @@ ArtifactConsumerExplanation:
   additionalProperties: false
   required:
     - action
+    - target
     - mountPath
     - compatibility
   properties:
+    target:
+      type: string
     action:
       type: string
     mountPath:
@@ -596,11 +599,15 @@ InputExplanation:
   type: object
   additionalProperties: false
   required:
+    - requiresSelection
     - name
     - input
     - compatibility
     - producer
   properties:
+    requiresSelection:
+      type: boolean
+      description: The caller must select an Artifact ID for this input.
     name:
       type: string
     input:
@@ -848,7 +855,15 @@ TargetStatus:
   required:
     - desiredCommit
     - reconciliation
+    - manualInputs
   properties:
+    manualInputs:
+      type: object
+      description: Input names requiring an explicit Artifact ID, keyed by Action. Actions without manual inputs are omitted.
+      additionalProperties:
+        type: array
+        items:
+          type: string
     desiredCommit:
       $ref: ./common.yaml#/GitCommit
       description: >-
@@ -1205,12 +1220,13 @@ ApplyPhase:
 
 ApplyInput:
   type: object
-  required: [fromPlan, mountPath]
+  required: [fromPlan]
   properties:
     fromPlan:
       type: string
     mountPath:
       type: string
+      description: Defaults to /slipramp/inputs/<input-name>.
 
 ActionTrigger:
   type: object
@@ -1334,8 +1350,6 @@ ParameterArgument:
 
 ArtifactDeclaration:
   type: object
-  required:
-    - path
   properties:
     description:
       type: string
@@ -1344,22 +1358,52 @@ ArtifactDeclaration:
     path:
       type: string
       minLength: 1
+      description: Defaults to /slipramp/artifacts/<artifact-name>.
     mediaType:
       type: string
       minLength: 1
     sensitive:
       type: boolean
+    publish:
+      type: boolean
+      description: Publish this Artifact on successful Run completion.
+
+TargetOutputReference:
+  type: object
+  additionalProperties: false
+  required: [target, action]
+  properties:
+    target:
+      $ref: ./runs.yaml#/CatalogName
+    action:
+      $ref: ./runs.yaml#/CatalogName
+    name:
+      $ref: ./runs.yaml#/CatalogName
+      description: Defaults to the consuming input name.
 
 ArtifactInput:
   type: object
-  required:
-    - artifact
-    - mountPath
+  description: Select exactly one explicit Artifact or published Target output.
+  additionalProperties: false
+  if:
+    properties:
+      artifact: {}
+    required: [artifact]
+  then:
+    properties:
+      targetOutput: {not: {}}
+  else:
+    properties:
+      targetOutput: {}
+    required: [targetOutput]
   properties:
     artifact:
       $ref: "#/ArtifactInputSource"
+    targetOutput:
+      $ref: "#/TargetOutputReference"
     mountPath:
       type: string
+      description: Defaults to /slipramp/inputs/<input-name>.
       minLength: 1
 
 ArtifactInputSource:

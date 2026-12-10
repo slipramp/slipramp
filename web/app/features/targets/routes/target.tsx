@@ -3,6 +3,7 @@ import {
   IconAdjustmentsHorizontal,
   IconFileCode,
   IconListDetails,
+  IconGitCommit,
   IconLock,
 } from "@tabler/icons-react";
 import { Link, Outlet, useLocation } from "react-router";
@@ -126,6 +127,14 @@ export default function TargetDetail({ loaderData }: Route.ComponentProps) {
             value="overview"
           >
             Overview
+          </Tabs.Tab>
+          <Tabs.Tab
+            leftSection={<IconGitCommit aria-hidden size={16} />}
+            renderRoot={(props) => <Link {...props} to={`${targetPath}/runs`} />}
+            style={{ flexShrink: 0 }}
+            value="runs"
+          >
+            Runs
           </Tabs.Tab>
           <Tabs.Tab
             leftSection={<IconLock aria-hidden size={16} />}

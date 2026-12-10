@@ -43,7 +43,11 @@ key so rejected or concurrent requests cannot overwrite accepted contents. A
 failed upload leaves no authoritative Artifact record; orphan reconciliation
 removes abandoned objects after a grace period and a final PostgreSQL check.
 
-An input explicitly selects one retained Artifact. Its declaration names a
+An output path defaults to `/slipramp/artifacts/<artifact-name>`. An input mount
+path defaults to `/slipramp/inputs/<input-name>`, including in the apply phase.
+Catalog validation and Run snapshots use the resolved paths.
+
+An explicit Artifact input selects one retained Artifact. Its declaration names a
 producer Action and compatibility rule. The supported rule is
 `exact-catalog-revision`: the consumer is pinned to the producer's Target,
 commit, catalog revision, and relevance marker. Multiple inputs must agree on
@@ -61,6 +65,42 @@ logs can also be downloaded by ID.
 
 Direct Actions remain independently runnable when their catalog declarations
 allow it.
+
+### Published Target outputs
+
+An Action publishes a declared Artifact with `publish: true`. Within the same
+Repository a consuming Action can declare a `targetOutput` input naming that
+Target and Action. The producer Artifact name defaults to the consumer's input
+name. Set `targetOutput.name` when the names differ. Catalog validation checks
+that the producer declares the publication. Each input takes exactly one source.
+
+Target status lists the input names that require manual Artifact selection for
+each Action. Action explanations and frozen Run inputs expose the same selection
+requirement per input.
+
+PostgreSQL tracks the current Artifact ID for each declared publication. A
+successful terminal Run observation updates the references for its sealed,
+published outputs in the same transaction as the outcome. The most recently
+recorded success supplies the value, including when multiple Runs overlap.
+Replayed observations and unsuccessful Runs leave the publication intact.
+For phased Actions, a declared plan output becomes current when apply succeeds.
+Runs checking out a pull request head different from their catalog commit
+leave tracked-branch publications intact.
+Catalog activation removes retired declarations and releases their current Artifacts.
+A reintroduced declaration requires a new publication.
+
+Creating a consumer Run freezes the current published Artifact IDs, digests,
+and producing Run provenance in the same transaction as the Run. If a required
+publication has no value, creation fails and identifies the missing source.
+The consumer uses its own Git revision and relevance marker unless explicitly
+selected Artifacts also pin its revision. Publishing does not trigger Runs.
+Execution credentials can download only the bindings frozen for that Run.
+
+A published output inherits `sensitive: true` from the producing Run's
+Artifact declaration. Product downloads require sensitive Artifact read access.
+The consuming Run receives the original bytes at its declared mount path.
+Changing sensitivity in Git affects future producer Runs. Each existing Artifact
+and its consumer bindings retain the sensitivity recorded at upload.
 
 ## Structured reports
 
@@ -120,8 +160,9 @@ clears object-location metadata, including log-chunk transfer records. Artifact
 history, report summaries, and provenance remain after byte deletion.
 
 Artifacts cannot expire while their producing or consuming Run is unfinished or
-while a nonterminal Promotion protects them. S3 lifecycle rules do not expire
-owned objects independently.
+while a nonterminal Promotion protects them. Current published Target outputs
+remain retained until replaced or their declaration or Repository is removed.
+S3 lifecycle rules do not expire owned objects independently.
 
 Storage usage is derived from authoritative metadata for retained and
 not-yet-deleted content, including durable prefixes of open or failed logs. It

@@ -27,7 +27,7 @@ func TestCreateRunPinsArtifactInputToProducerRevision(t *testing.T) {
 		Command: []string{"terraform", "apply"},
 		Inputs: map[string]catalog.Input{
 			"plan": {
-				Artifact:  catalog.ArtifactReference{FromAction: "preview"},
+				Artifact:  &catalog.ArtifactReference{FromAction: "preview"},
 				MountPath: "/inputs/plan.tfplan",
 			},
 		},
@@ -78,7 +78,7 @@ func TestCreateRunRejectsIncompatibleArtifactInput(t *testing.T) {
 		Command: []string{"terraform", "apply"},
 		Inputs: map[string]catalog.Input{
 			"plan": {
-				Artifact:  catalog.ArtifactReference{FromAction: "preview"},
+				Artifact:  &catalog.ArtifactReference{FromAction: "preview"},
 				MountPath: "/inputs/plan.tfplan",
 			},
 		},

@@ -386,6 +386,13 @@ func catalogTargetResponse(
 		return api.TargetDefinition{}, err
 	}
 
+	manualInputs := make(map[string][]string)
+	for name, action := range target.Spec.Actions {
+		if names := catalog.ManualInputNames(action.Inputs); len(names) > 0 {
+			manualInputs[name] = names
+		}
+	}
+
 	return api.TargetDefinition{
 		APIVersion: api.TargetDefinitionAPIVersion(target.APIVersion),
 		Kind:       api.TargetDefinitionKind(target.Kind),
@@ -404,6 +411,7 @@ func catalogTargetResponse(
 		},
 		Source: catalogSourceResponse(target.Source),
 		Status: api.TargetStatus{
+			ManualInputs:  manualInputs,
 			DesiredCommit: commits[commitKey(repositoryID, state.DesiredCommitSHA)],
 			Reconciliation: targetReconciliationStatusResponse(
 				target,
@@ -534,7 +542,7 @@ func catalogPhasesResponse(phases *catalog.ActionPhases) *api.ActionPhases {
 	}
 	inputs := make(map[string]api.ApplyInput, len(phases.Apply.Inputs))
 	for name, input := range phases.Apply.Inputs {
-		inputs[name] = api.ApplyInput{FromPlan: input.FromPlan, MountPath: input.MountPath}
+		inputs[name] = api.ApplyInput{FromPlan: input.FromPlan, MountPath: optionalString(input.MountPath)}
 	}
 	return &api.ActionPhases{
 		Plan: api.PlanPhase{Command: phases.Plan.Command, Artifacts: catalogArtifactsResponse(phases.Plan.Artifacts)},
@@ -640,9 +648,10 @@ func catalogArtifactsResponse(artifacts map[string]catalog.Artifact) *map[string
 	for name, artifact := range artifacts {
 		result[name] = api.ArtifactDeclaration{
 			Description: optionalString(artifact.Description),
-			Path:        artifact.Path,
+			Path:        optionalString(artifact.Path),
 			MediaType:   optionalString(artifact.MediaType),
 			Sensitive:   optionalBool(artifact.Sensitive),
+			Publish:     optionalBool(artifact.Publish),
 		}
 	}
 
@@ -656,16 +665,22 @@ func catalogInputsResponse(inputs map[string]catalog.Input) *map[string]api.Arti
 
 	result := make(map[string]api.ArtifactInput, len(inputs))
 	for name, input := range inputs {
-		result[name] = api.ArtifactInput{
-			Artifact: api.ArtifactInputSource{
-				FromAction:    input.Artifact.FromAction,
-				Compatibility: optionalCatalogCompatibility(input.Artifact.Compatibility),
-			},
-			MountPath: input.MountPath,
+		value := api.ArtifactInput{MountPath: optionalString(input.MountPath)}
+		if ref := input.Artifact; ref != nil {
+			value.Artifact = &api.ArtifactInputSource{FromAction: ref.FromAction, Compatibility: optionalCatalogCompatibility(ref.Compatibility)}
 		}
+		value.TargetOutput = catalogTargetOutputResponse(input.TargetOutput)
+		result[name] = value
 	}
 
 	return &result
+}
+
+func catalogTargetOutputResponse(ref *catalog.TargetOutputReference) *api.TargetOutputReference {
+	if ref == nil {
+		return nil
+	}
+	return &api.TargetOutputReference{Target: ref.Target, Action: ref.Action, Name: optionalString(ref.Name)}
 }
 
 func catalogMetadataResponse(metadata catalog.Metadata) api.ResourceMetadata {

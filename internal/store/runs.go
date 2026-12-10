@@ -14,6 +14,7 @@ import (
 
 	"github.com/slipramp/slipramp/internal/notification"
 	"github.com/slipramp/slipramp/internal/productidentity"
+	"github.com/slipramp/slipramp/internal/repository"
 	"github.com/slipramp/slipramp/internal/run"
 	"github.com/slipramp/slipramp/internal/store/storedb"
 )
@@ -47,6 +48,34 @@ func getRun(ctx context.Context, queries *storedb.Queries, id pgtype.UUID) (run.
 	}
 
 	return record, nil
+}
+
+func (d *Database) ListTargetRunCommits(
+	ctx context.Context, targetID uuid.UUID, limit, offset int32,
+) (run.CommitGroupList, error) {
+	id := databaseUUID(targetID)
+	rows, err := d.queries.ListTargetRunCommits(ctx, storedb.ListTargetRunCommitsParams{
+		TargetID:     id,
+		ResultLimit:  limit,
+		ResultOffset: offset,
+	})
+	if err != nil {
+		return run.CommitGroupList{}, fmt.Errorf("list Target Run commits: %w", err)
+	}
+	total, err := d.queries.CountTargetRunCommits(ctx, id)
+	if err != nil {
+		return run.CommitGroupList{}, fmt.Errorf("count Target Run commits: %w", err)
+	}
+
+	items := make([]run.CommitGroup, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, run.CommitGroup{
+			Key:         repository.CommitKey{RepositoryID: row.RepositoryID.Bytes, SHA: row.CommitSha},
+			RunCount:    row.RunCount,
+			LatestRunAt: row.LatestRunAt.Time,
+		})
+	}
+	return run.CommitGroupList{Items: items, Total: total}, nil
 }
 
 func (d *Database) ListRuns(ctx context.Context, filter run.RunListFilter) (run.RunList, error) {
@@ -146,7 +175,11 @@ func (d *Database) ListRuns(ctx context.Context, filter run.RunListFilter) (run.
 }
 
 func (d *Database) GetArtifactInputCandidate(ctx context.Context, artifactID uuid.UUID) (run.ArtifactInput, error) {
-	row, err := d.queries.GetArtifactInputCandidate(ctx, databaseUUID(artifactID))
+	return artifactInputCandidate(ctx, d.queries, artifactID)
+}
+
+func artifactInputCandidate(ctx context.Context, queries *storedb.Queries, artifactID uuid.UUID) (run.ArtifactInput, error) {
+	row, err := queries.GetArtifactInputCandidate(ctx, databaseUUID(artifactID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return run.ArtifactInput{}, run.ErrArtifactNotFound
 	}
@@ -158,6 +191,7 @@ func (d *Database) GetArtifactInputCandidate(ctx context.Context, artifactID uui
 	}
 
 	return run.ArtifactInput{
+		Description:              row.Description,
 		ArtifactID:               uuid.UUID(row.ArtifactID.Bytes),
 		ProducerRunID:            uuid.UUID(row.ProducerRunID.Bytes),
 		Name:                     row.Name,
@@ -220,11 +254,6 @@ func (d *Database) CreateRun(
 		return run.Run{}, fmt.Errorf("marshal run parameters: %w", err)
 	}
 
-	snapshot, err := json.Marshal(record.Snapshot)
-	if err != nil {
-		return run.Run{}, fmt.Errorf("marshal run snapshot: %w", err)
-	}
-
 	createdByPrincipalID, createdBySnapshot, err := actorDatabaseFields(record.CreatedBy)
 	if err != nil {
 		return run.Run{}, fmt.Errorf("encode Run creator: %w", err)
@@ -266,6 +295,15 @@ func (d *Database) CreateRun(
 			return run.Run{}, run.ErrGitRunSuperseded
 		}
 	}
+	if err := bindPublishedOutputs(ctx, queries, &record); err != nil {
+		return run.Run{}, err
+	}
+
+	snapshot, err := json.Marshal(record.Snapshot)
+	if err != nil {
+		return run.Run{}, fmt.Errorf("marshal run snapshot: %w", err)
+	}
+
 	kind := run.ExecutionCommand
 	if record.Snapshot.Action.Phases != nil {
 		kind = run.ExecutionPlan

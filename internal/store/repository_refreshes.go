@@ -312,6 +312,9 @@ func updateTargetStates(
 		}
 	}
 
+	if err := queries.SyncTargetOutputDeclarations(ctx, repositoryID); err != nil {
+		return nil, fmt.Errorf("update published Target output declarations: %w", err)
+	}
 	return changedTargetIDs, nil
 }
 

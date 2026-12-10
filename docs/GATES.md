@@ -176,7 +176,7 @@ WHERE phase IN ('queued', 'assigned')
 Let these Runs advance past assignment, or cancel them if the work is no longer
 wanted. A catalog refresh only changes future Runs. For a finished Run that
 lacks intent, use a latest rerun against the corrected Action when eligible.
-For a Run with Artifact inputs, create fresh inputs against the corrected revision.
+For a Run with explicitly selected Artifact inputs, create fresh inputs against the corrected revision.
 
 ## Configure a source
 

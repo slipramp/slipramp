@@ -141,7 +141,7 @@ export default function TargetOverview({ loaderData }: Route.ComponentProps) {
         showSource
         showTarget={false}
         title="Active runs"
-        viewAllTo={`/runs?targetId=${record.id}`}
+        viewAllTo={`/targets/${record.id}/runs`}
       />
 
       {loaderData.scheduledRuns.length > 0 ? (

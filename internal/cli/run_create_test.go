@@ -20,7 +20,15 @@ func TestRunCreateValidatesAndSubmitsParameters(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch {
 		case request.Method == http.MethodGet && request.URL.Path == "/api/v1/targets/"+testTargetID:
-			writeJSON(t, writer, http.StatusOK, runTargetResponse())
+			target := runTargetResponse()
+			spec := target["definition"].(map[string]any)["spec"].(map[string]any)
+			preview := spec["actions"].(map[string]any)["preview"].(map[string]any)
+			preview["inputs"] = map[string]any{
+				"user-arn": map[string]any{
+					"targetOutput": map[string]string{"target": "iam", "action": "apply"},
+				},
+			}
+			writeJSON(t, writer, http.StatusOK, target)
 		case request.Method == http.MethodPost && request.URL.Path == "/api/v1/runs":
 			if got := request.Header.Get("Idempotency-Key"); got != explicitKey {
 				t.Errorf("Idempotency-Key = %q", got)
@@ -51,6 +59,9 @@ func TestRunCreateValidatesAndSubmitsParameters(t *testing.T) {
 			t.Errorf("output missing %q: %q", want, output)
 		}
 	}
+	if inputs := createdBody["inputs"].(map[string]any); len(inputs) != 0 {
+		t.Errorf("client selected published inputs: %#v", inputs)
+	}
 	parameters := createdBody["parameters"].(map[string]any)
 	if parameters["force"] != true || parameters["count"] != 2.5 || parameters["mode"] != "safe" {
 		t.Errorf("parameters = %#v", parameters)
@@ -74,6 +85,26 @@ func TestRunCreateValidatesAndSubmitsParameters(t *testing.T) {
 	)
 	if code != cli.ExitInvalid || !strings.Contains(stderr, "required parameter \"mode\"") {
 		t.Fatalf("missing parameter exit = %d, stderr = %q", code, stderr)
+	}
+}
+
+func TestRunCreateReportsManualInputNames(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Method != http.MethodGet {
+			t.Errorf("unexpected %s request", request.Method)
+		}
+		target := runTargetResponse()
+		status := target["definition"].(map[string]any)["status"].(map[string]any)
+		status["manualInputs"] = map[string][]string{"preview": {"plan", "state"}}
+		writeJSON(t, writer, http.StatusOK, target)
+	}))
+	defer server.Close()
+
+	code, _, stderr := runRemoteApp(t, context.Background(), server,
+		"run", "create", "--target", testTargetID, "--action", "preview")
+	if code != cli.ExitInvalid || !strings.Contains(stderr, "plan, state") || !strings.Contains(stderr, "--input") {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 }
 

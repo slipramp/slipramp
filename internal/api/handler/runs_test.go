@@ -117,7 +117,8 @@ func TestRunArtifactLinksUseFrozenDeclarations(t *testing.T) {
 					Intent: "reconcile",
 					Title:  "Apply approved plan",
 					Inputs: map[string]catalog.Input{
-						"plan": {Artifact: catalog.ArtifactReference{FromAction: "produce"}},
+						"arn":  {TargetOutput: &catalog.TargetOutputReference{Target: "iam", Action: "apply"}},
+						"plan": {Artifact: &catalog.ArtifactReference{FromAction: "produce"}},
 					},
 				},
 				"apply-with-approval": {
@@ -125,7 +126,7 @@ func TestRunArtifactLinksUseFrozenDeclarations(t *testing.T) {
 						"ticket": {Type: catalog.ParameterTypeString, Required: true},
 					},
 					Inputs: map[string]catalog.Input{
-						"plan": {Artifact: catalog.ArtifactReference{FromAction: "produce"}},
+						"plan": {Artifact: &catalog.ArtifactReference{FromAction: "produce"}},
 					},
 				},
 				"deploy": {
@@ -133,13 +134,13 @@ func TestRunArtifactLinksUseFrozenDeclarations(t *testing.T) {
 						"force": {Type: catalog.ParameterTypeBoolean},
 					},
 					Inputs: map[string]catalog.Input{
-						"plan": {Artifact: catalog.ArtifactReference{FromAction: "produce"}},
+						"plan": {Artifact: &catalog.ArtifactReference{FromAction: "produce"}},
 					},
 				},
 				"combine": {
 					Inputs: map[string]catalog.Input{
-						"plan":  {Artifact: catalog.ArtifactReference{FromAction: "produce"}},
-						"state": {Artifact: catalog.ArtifactReference{FromAction: "inspect"}},
+						"plan":  {Artifact: &catalog.ArtifactReference{FromAction: "produce"}},
+						"state": {Artifact: &catalog.ArtifactReference{FromAction: "inspect"}},
 					},
 				},
 			}}}
@@ -162,11 +163,17 @@ func TestRunArtifactLinksUseFrozenDeclarations(t *testing.T) {
 			apply, _ := target.EffectiveAction("apply")
 			inputs := runInputResponse(run.Snapshot{
 				Target: target, Action: apply,
-				Inputs: map[string]run.ArtifactInput{"plan": {ArtifactID: artifactID, Name: "plan"}},
+				Inputs: map[string]run.ArtifactInput{"plan": {ArtifactID: artifactID, Name: "plan"}, "arn": {Name: "arn"}},
 			}, nil)
 			input := inputs["plan"]
-			if input.ArtifactID != artifactID || input.Description == nil || *input.Description != outputs["plan"].Description {
+			if !input.RequiresSelection || input.ArtifactID != artifactID ||
+				input.Description == nil || *input.Description != outputs["plan"].Description {
 				t.Errorf("bound input = %#v", input)
+			}
+			published := inputs["arn"]
+			if published.RequiresSelection || published.TargetOutput == nil || published.TargetOutput.Name == nil ||
+				*published.TargetOutput.Name != "arn" {
+				t.Errorf("published input = %#v", published)
 			}
 		})
 	}

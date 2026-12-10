@@ -23,7 +23,7 @@ RunCreate:
       description: >-
         Explicit bindings from declared input names to sealed artifacts. Exact
         catalog compatibility pins the new Run to the producer's commit and
-        catalog revision.
+        catalog revision. Published Target outputs bind automatically and must be omitted here.
 
 RunRerun:
   type: object
@@ -36,7 +36,7 @@ RunRerun:
         Exact reuses the original Run's frozen commit, catalog, parameters,
         artifact inputs, and execution configuration. Latest resolves the
         original target, action, and parameters against the active catalog and
-        current placement configuration.
+        current placement configuration and current published Target outputs.
 
 RunRerunMode:
   type: string
@@ -366,6 +366,7 @@ RunOutcome:
 RunArtifactInput:
   type: object
   required:
+    - requiresSelection
     - artifactId
     - producerRunId
     - name
@@ -380,6 +381,11 @@ RunArtifactInput:
     artifactId:
       type: string
       format: uuid
+    requiresSelection:
+      type: boolean
+      description: The caller selected the Artifact ID for this input.
+    targetOutput:
+      $ref: ./catalog.yaml#/TargetOutputReference
     producerRunId:
       type: string
       format: uuid
@@ -518,3 +524,42 @@ CatalogName:
   minLength: 1
   maxLength: 63
   pattern: ^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$
+
+TargetRunCommitList:
+  type: object
+  required:
+    - items
+    - total
+    - limit
+    - offset
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/TargetRunCommit"
+    total:
+      type: integer
+      minimum: 0
+    limit:
+      type: integer
+      minimum: 1
+    offset:
+      type: integer
+      minimum: 0
+
+TargetRunCommit:
+  type: object
+  required: [repositoryId, commit, runCount, latestRunAt]
+  properties:
+    repositoryId:
+      type: string
+      format: uuid
+    commit:
+      $ref: ./common.yaml#/GitCommit
+    runCount:
+      type: integer
+      minimum: 1
+    latestRunAt:
+      type: string
+      format: date-time
+      description: Creation time of the newest Run in the group.

@@ -19,6 +19,7 @@ import (
 	"github.com/slipramp/slipramp/internal/catalog"
 	"github.com/slipramp/slipramp/internal/cluster"
 	"github.com/slipramp/slipramp/internal/productidentity"
+	"github.com/slipramp/slipramp/internal/repository"
 	"github.com/slipramp/slipramp/internal/run"
 )
 
@@ -333,6 +334,44 @@ func TestCreateRunMapsExpectedFailures(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestListTargetRunCommits(t *testing.T) {
+	t.Parallel()
+
+	targetID := uuid.New()
+	key := repository.CommitKey{RepositoryID: uuid.New(), SHA: strings.Repeat("a", 40)}
+	at := time.Now().UTC()
+	runs := &recordingRunService{commitGroups: run.CommitGroupList{
+		Items: []run.CommitGroup{{Key: key, RunCount: 3, LatestRunAt: at}}, Total: 2,
+	}}
+	handler := newAdminTestHandler(&recordingClusterService{}, nil, nil, nil, runs, nil, nil)
+	path := "/api/v1/targets/" + targetID.String() + "/run-commits"
+	response := httptest.NewRecorder()
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path+"?limit=1&offset=1", nil)
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", response.Code, response.Body)
+	}
+	var result api.TargetRunCommitList
+	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Total != 2 || result.Limit != 1 || result.Offset != 1 || len(result.Items) != 1 {
+		t.Fatalf("commit page = %+v", result)
+	}
+	item := result.Items[0]
+	if item.RepositoryID != key.RepositoryID || item.Commit.Sha != key.SHA ||
+		item.RunCount != 3 || !item.LatestRunAt.Equal(at) {
+		t.Errorf("commit group = %+v", item)
+	}
+	filter := runs.listFilter
+	if filter.TargetID == nil || *filter.TargetID != targetID || filter.Limit != 1 || filter.Offset != 1 {
+		t.Errorf("history filter = %+v", filter)
+	}
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path+"?limit=0", nil))
+	assertProblem(t, response, http.StatusBadRequest)
 }
 
 func TestListRunsReturnsFilteredHistory(t *testing.T) {
@@ -914,6 +953,7 @@ type recordingRunService struct {
 	canceled      run.Run
 	cancelError   error
 	cancelCalls   int
+	commitGroups  run.CommitGroupList
 	listFilter    run.RunListFilter
 	listed        []run.Run
 	listError     error
@@ -939,6 +979,13 @@ func (s *recordingRunService) DecideRunReview(
 	s.reviewRequest = request
 
 	return s.reviewed, s.reviewError
+}
+
+func (s *recordingRunService) ListTargetRunCommits(
+	_ context.Context, targetID uuid.UUID, limit, offset int32,
+) (run.CommitGroupList, error) {
+	s.listFilter = run.RunListFilter{TargetID: &targetID, Limit: limit, Offset: offset}
+	return s.commitGroups, s.listError
 }
 
 func (s *recordingRunService) ListRuns(_ context.Context, filter run.RunListFilter) (run.RunList, error) {
