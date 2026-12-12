@@ -53,7 +53,8 @@ func runTargetResponse() map[string]any {
 	return map[string]any{
 		"id": testTargetID, "repositoryId": "018f90ff-9fd8-7b5f-b7e1-f32ff54c1201",
 		"repositoryName": "infrastructure", "catalogRevisionId": "018f90ff-9fd8-7b5f-b7e1-f32ff54c1204",
-		"catalogCommit": map[string]any{"sha": strings.Repeat("a", 40)},
+		"catalogCommit":   map[string]any{"sha": strings.Repeat("a", 40)},
+		"hasDependencies": false,
 		"definition": map[string]any{
 			"apiVersion": "slipramp.com/v1alpha1", "kind": "Target",
 			"metadata": map[string]any{"name": "storage"}, "source": map[string]any{"path": ".slipramp/storage.yaml", "document": 1},

@@ -23,6 +23,7 @@ type TargetSummary struct {
 	LastAttemptedSync  *SyncRunCheckpoint
 	LastSuccessfulSync *SyncRunCheckpoint
 	ArchivedAt         *time.Time
+	HasDependencies    bool
 	Target             Target
 }
 

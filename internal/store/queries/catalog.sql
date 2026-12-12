@@ -290,6 +290,11 @@ SELECT
     catalog_revisions.commit_sha AS catalog_commit_sha,
     targets.desired_commit_sha,
     targets.archived_at,
+    EXISTS (
+        SELECT FROM target_dependencies d
+        WHERE d.repository_id = targets.repository_id
+          AND (d.consumer_id = targets.id OR d.producer_id = targets.id)
+    ) AS has_dependencies,
     catalog_targets.definition
 FROM targets
 JOIN repositories

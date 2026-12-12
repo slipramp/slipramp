@@ -448,7 +448,7 @@ func TestGetTargetReturnsArchivedDefinition(t *testing.T) {
 	}
 	if body.ID != targetID || body.RepositoryID != repositoryID ||
 		body.RepositoryName != "infrastructure" || body.CatalogRevisionID != revisionID ||
-		body.ArchivedAt == nil || !body.ArchivedAt.Equal(archivedAt) ||
+		body.ArchivedAt == nil || !body.ArchivedAt.Equal(archivedAt) || body.HasDependencies ||
 		body.Definition.Metadata.Name != "network" || body.CatalogCommit.Sha != commitSHA {
 		t.Errorf("Target response = %#v", body)
 	}
@@ -504,6 +504,7 @@ func TestGetTargetExposesLatestSyncFailureAndMatchingSuccess(t *testing.T) {
 		CatalogRevisionID: revisionID,
 		CatalogCommitSHA:  commitSHA,
 		DesiredCommitSHA:  commitSHA,
+		HasDependencies:   true,
 		LastAttemptedSync: &catalog.SyncRunCheckpoint{
 			RunID:              attemptedRunID,
 			RelevanceCommitSHA: &commitSHA,
@@ -548,6 +549,9 @@ func TestGetTargetExposesLatestSyncFailureAndMatchingSuccess(t *testing.T) {
 	var body api.Target
 	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
 		t.Fatalf("decode response: %v", err)
+	}
+	if !body.HasDependencies {
+		t.Error("expected the Target to report dependencies")
 	}
 	status := body.Definition.Status.Reconciliation
 	if status.Comparison != api.TargetReconciliationStatusComparisonMatched ||

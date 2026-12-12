@@ -7373,6 +7373,7 @@ components:
         - repositoryName
         - catalogRevisionId
         - catalogCommit
+        - hasDependencies
         - definition
       properties:
         id:
@@ -7394,6 +7395,9 @@ components:
           type: string
           format: date-time
           description: Present when the Target is absent from the active repository catalog.
+        hasDependencies:
+          type: boolean
+          description: Whether the Target has upstream requirements or downstream consumers in the active catalog.
         definition:
           $ref: '#/components/schemas/TargetDefinition'
     TargetDefinition:

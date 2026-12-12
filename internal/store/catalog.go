@@ -231,6 +231,7 @@ func (d *Database) GetTarget(ctx context.Context, targetID uuid.UUID) (catalog.T
 	if err != nil {
 		return catalog.TargetSummary{}, err
 	}
+	result.HasDependencies = row.HasDependencies
 
 	return attachTargetSyncCheckpoints(ctx, d.queries, result)
 }

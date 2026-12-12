@@ -146,14 +146,16 @@ export default function TargetDetail({ loaderData }: Route.ComponentProps) {
           >
             Outputs
           </Tabs.Tab>
-          <Tabs.Tab
-            leftSection={<IconHierarchy aria-hidden size={16} />}
-            renderRoot={(props) => <Link {...props} to={`${targetPath}/dependencies`} />}
-            style={{ flexShrink: 0 }}
-            value="dependencies"
-          >
-            Dependencies
-          </Tabs.Tab>
+          {record.hasDependencies && (
+            <Tabs.Tab
+              leftSection={<IconHierarchy aria-hidden size={16} />}
+              renderRoot={(props) => <Link {...props} to={`${targetPath}/dependencies`} />}
+              style={{ flexShrink: 0 }}
+              value="dependencies"
+            >
+              Dependencies
+            </Tabs.Tab>
+          )}
           <Tabs.Tab
             leftSection={<IconLock aria-hidden size={16} />}
             renderRoot={(props) => <Link {...props} to={`${targetPath}/gates`} />}

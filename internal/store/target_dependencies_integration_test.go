@@ -10,6 +10,47 @@ import (
 	"github.com/slipramp/slipramp/internal/run"
 )
 
+func TestTargetDependencyPresence(t *testing.T) {
+	ctx, _, db := openIntegrationDatabase(t)
+	defer db.Close()
+
+	repo := createRefreshHistoryRepository(t, db, "dependency-presence", time.Now().UTC())
+	defs := persistedCatalog("1.14.3")
+	consumer := defs.Targets[0]
+	consumer.Metadata.Name = "hosts"
+	consumer.Source.Document = 4
+	consumer.Spec.Actions = map[string]catalog.Action{
+		"deploy": {
+			Intent:    "reconcile",
+			Command:   []string{"./deploy"},
+			DependsOn: []catalog.ActionDependency{{Target: "network", Action: "preview"}},
+		},
+	}
+	independent := defs.Targets[0]
+	independent.Metadata.Name = "storage"
+	independent.Source.Document = 5
+	defs.Targets = append(defs.Targets, consumer, independent)
+	recordRunReviewHead(t, db, repo, "a", time.Now().UTC(), defs, false)
+
+	check := func(name string, want bool) {
+		t.Helper()
+		target, err := db.GetTarget(ctx, activeTargetID(t, db, repo, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if target.HasDependencies != want {
+			t.Errorf("%s has dependencies = %v, want %v", name, target.HasDependencies, want)
+		}
+	}
+	check("network", true)
+	check("hosts", true)
+	check("storage", false)
+
+	defs.Targets = defs.Targets[:1]
+	recordRunReviewHead(t, db, repo, "b", time.Now().UTC(), defs, false)
+	check("network", false)
+}
+
 func TestTargetDependencyDeliveries(t *testing.T) {
 	ctx, _, db := openIntegrationDatabase(t)
 	defer db.Close()

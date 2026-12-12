@@ -533,6 +533,10 @@ export type Target = {
    * Present when the Target is absent from the active repository catalog.
    */
   archivedAt?: string;
+  /**
+   * Whether the Target has upstream requirements or downstream consumers in the active catalog.
+   */
+  hasDependencies: boolean;
   definition: TargetDefinition;
 };
 

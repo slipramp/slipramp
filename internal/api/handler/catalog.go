@@ -224,6 +224,7 @@ func (h *Handler) GetTarget(
 		CatalogCommit:     commits[commitKey(record.RepositoryID, record.CatalogCommitSHA)],
 		CatalogRevisionID: record.CatalogRevisionID,
 		Definition:        definition,
+		HasDependencies:   record.HasDependencies,
 		ID:                record.ID,
 		RepositoryID:      record.RepositoryID,
 		RepositoryName:    record.RepositoryName,

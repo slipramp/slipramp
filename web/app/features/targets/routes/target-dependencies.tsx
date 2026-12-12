@@ -1,19 +1,23 @@
 import { Alert, Anchor, Badge, Code, Paper, Stack, Table, Text } from "@mantine/core";
-import { Link } from "react-router";
+import { Link, replace } from "react-router";
 
 import { createServerAPIClient } from "~/api/client.server";
 import { getTargetDependencies, type TargetDependency } from "~/api/generated";
 import { shortIdentifier } from "~/shared/display";
-import { EmptyState, SectionHeader } from "~/shared/page";
+import { SectionHeader } from "~/shared/page";
 import { skipPresentationSearchParamRevalidation } from "~/shared/search-params";
 
 import type { Route } from "./+types/target-dependencies";
 
 export const shouldRevalidate = skipPresentationSearchParamRevalidation;
 
-export async function loader({ context, params, request }: Route.LoaderArgs) {
+export async function loader({ context, params, request, url }: Route.LoaderArgs) {
   const client = createServerAPIClient(request, context);
   const result = await getTargetDependencies({ client, path: { targetId: params.targetId } });
+  if (result.data?.items.length === 0) {
+    return replace(`/targets/${params.targetId}${url.search}`);
+  }
+
   return {
     items: result.data?.items,
     error: result.error?.detail ?? "Target dependencies could not be loaded.",
@@ -36,14 +40,6 @@ export default function TargetDependencies({ loaderData, params }: Route.Compone
         {error}
       </Alert>
     );
-  if (!items.length) {
-    return (
-      <EmptyState
-        title="No dependencies"
-        description="This Target has no upstream requirements or downstream consumers."
-      />
-    );
-  }
   return (
     <Stack gap="xl">
       <DependencyTable

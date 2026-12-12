@@ -1049,6 +1049,10 @@ internal enum Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Target/archivedAt`.
             internal var archivedAt: Foundation.Date?
+            /// Whether the Target has upstream requirements or downstream consumers in the active catalog.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Target/hasDependencies`.
+            internal var hasDependencies: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/Target/definition`.
             internal var definition: Components.Schemas.TargetDefinition
             /// Creates a new `Target`.
@@ -1060,6 +1064,7 @@ internal enum Components {
             ///   - catalogRevisionId:
             ///   - catalogCommit:
             ///   - archivedAt: Present when the Target is absent from the active repository catalog.
+            ///   - hasDependencies: Whether the Target has upstream requirements or downstream consumers in the active catalog.
             ///   - definition:
             internal init(
                 id: Swift.String,
@@ -1068,6 +1073,7 @@ internal enum Components {
                 catalogRevisionId: Swift.String,
                 catalogCommit: Components.Schemas.GitCommit,
                 archivedAt: Foundation.Date? = nil,
+                hasDependencies: Swift.Bool,
                 definition: Components.Schemas.TargetDefinition
             ) {
                 self.id = id
@@ -1076,6 +1082,7 @@ internal enum Components {
                 self.catalogRevisionId = catalogRevisionId
                 self.catalogCommit = catalogCommit
                 self.archivedAt = archivedAt
+                self.hasDependencies = hasDependencies
                 self.definition = definition
             }
             internal enum CodingKeys: String, CodingKey {
@@ -1085,6 +1092,7 @@ internal enum Components {
                 case catalogRevisionId
                 case catalogCommit
                 case archivedAt
+                case hasDependencies
                 case definition
             }
         }

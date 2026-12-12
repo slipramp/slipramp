@@ -188,7 +188,9 @@ starting monitoring. Starting monitoring never runs the baseline for you.
 All Targets in a dependency chain must be in the same Repository. Cycles
 fail catalog validation.
 
-Open **Dependencies** on a Target to follow upstream and downstream links.
+The **Dependencies** tab appears when a Target has upstream requirements or
+downstream consumers. Open it to follow links in either direction.
+
 **Waiting** means upstream work is pending. **Blocked** indicates a failed
 or canceled upstream attempt. **Missing** means the required publication or
 successful Run is unavailable. **Outdated** means the consumer has yet to

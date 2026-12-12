@@ -5560,6 +5560,9 @@ type Target struct {
 	CatalogRevisionID openapi_types.UUID `json:"catalogRevisionId"`
 	Definition        TargetDefinition   `json:"definition"`
 
+	// HasDependencies Whether the Target has upstream requirements or downstream consumers in the active catalog.
+	HasDependencies bool `json:"hasDependencies"`
+
 	// ID Stable identity of the durable Target.
 	ID             openapi_types.UUID `json:"id"`
 	RepositoryID   openapi_types.UUID `json:"repositoryId"`
