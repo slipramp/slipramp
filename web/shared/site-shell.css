@@ -38,9 +38,12 @@
   text-decoration: none;
 }
 
-.brand img {
-  display: block;
-  object-fit: contain;
+.nav-shell .product-mark {
+  width: 36px;
+}
+
+.footer-shell .product-mark {
+  width: 30px;
 }
 
 .nav-shell nav,

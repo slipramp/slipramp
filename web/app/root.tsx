@@ -50,7 +50,7 @@ import { loadLockStatus } from "~/features/gates/gate-policy.server";
 import { pageTitle } from "~/shared/page-title";
 import { serverPerformanceMiddleware } from "~/features/performance/performance.server";
 import { sliprampTheme } from "~/features/shell/theme";
-import { ThemePresetScript } from "~/features/shell/theme-preset";
+import { ThemeFavicon, ThemePresetScript } from "~/features/shell/theme-preset";
 
 import type { Route } from "./+types/root";
 
@@ -98,7 +98,6 @@ export function Layout({ children }: Readonly<{ children: ReactNode }>) {
       <head>
         <meta charSet="utf-8" />
         <meta content="width=device-width, initial-scale=1" name="viewport" />
-        <link href="/favicon.ico" rel="icon" sizes="any" />
         <link href="/apple-touch-icon.png" rel="apple-touch-icon" />
         <ColorSchemeScript defaultColorScheme="auto" />
         <ThemePresetScript />
@@ -107,6 +106,7 @@ export function Layout({ children }: Readonly<{ children: ReactNode }>) {
       </head>
       <body>
         <MantineProvider defaultColorScheme="auto" theme={sliprampTheme}>
+          <ThemeFavicon />
           <Notifications position="top-right" />
           {children}
         </MantineProvider>

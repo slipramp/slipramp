@@ -34,7 +34,7 @@ function MascotSite() {
       <header className="site-header">
         <div className="shell nav-shell">
           <a aria-label="Slipramp home" className="brand" href="https://slipramp.com/">
-            <img alt="" aria-hidden="true" height="36" src="/slipramp-mark.png" width="36" />
+            <span aria-hidden="true" className="product-mark" />
             <span>Slipramp</span>
           </a>
           <nav aria-label="Primary navigation">
@@ -61,7 +61,7 @@ function MascotSite() {
       <footer className="site-footer">
         <div className="shell footer-shell">
           <a aria-label="Slipramp home" className="brand" href="https://slipramp.com/">
-            <img alt="" aria-hidden="true" height="30" src="/slipramp-mark.png" width="30" />
+            <span aria-hidden="true" className="product-mark" />
             <span>Slipramp</span>
           </a>
           <p>GitOps-driven infrastructure control for homelabs and teams.</p>

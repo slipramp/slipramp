@@ -14,6 +14,7 @@ import {
   Text,
   ThemeIcon,
   Tooltip,
+  isMantineColorScheme,
   useMantineColorScheme,
 } from "@mantine/core";
 import {
@@ -35,7 +36,6 @@ import {
   IconMapPin,
   IconMoon,
   IconNotification,
-  IconPalette,
   IconRocket,
   IconRoute,
   IconServer2,
@@ -49,13 +49,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Form, Link, useLocation, useNavigation } from "react-router";
 
 import type { ProductPrincipal } from "~/api/generated";
-import mascotUrl from "~/features/mascot/assets/slipramp-mascot.webp";
 import { ActivityRefreshControl, ActivityRefreshProvider } from "~/features/shell/activity-refresh";
 import { GlobalSearch } from "~/features/search/global-search";
 import { Identity } from "~/shared/identity";
 import { PerformanceFooter } from "~/features/performance/performance-footer";
 import { TimeZoneControl } from "~/features/shell/time-zone-control";
-import { useThemePreset, type ThemePreset } from "~/features/shell/theme-preset";
+import { useThemePreset } from "~/features/shell/theme-preset";
 
 type NavigationItem = {
   icon: TablerIcon;
@@ -178,8 +177,8 @@ function ProductShellLayout({
               </ActionIcon>
             </Tooltip>
             <Link aria-label="Slipramp home" className="product-brand" to="/">
-              <img alt="" aria-hidden="true" className="product-mark" src="/slipramp-mark.png" />
-              <span>Slipramp</span>
+              <span aria-hidden="true" className="product-mark" />
+              <span className="product-name">Slipramp</span>
             </Link>
             <Text c="dimmed" className="product-tagline" size="sm" visibleFrom="sm">
               Infrastructure control plane
@@ -187,12 +186,9 @@ function ProductShellLayout({
           </Group>
           <GlobalSearch kargoEnabled={kargoEnabled} />
           <Group className="product-header-controls" gap="xs" h="100%" wrap="nowrap">
-            <Box aria-hidden="true" className="product-header-mascot-slot">
-              <img alt="" className="product-header-mascot" decoding="async" src={mascotUrl} />
-            </Box>
             <ActivityRefreshControl />
             <TimeZoneControl />
-            <AppearanceControl />
+            <ThemeControl />
           </Group>
         </Box>
       </AppShell.Header>
@@ -321,9 +317,17 @@ function NavigationGroup({
   );
 }
 
-function AppearanceControl() {
+const themeOptions = [
+  { icon: IconSun, label: "Light", value: "light" },
+  { icon: IconMoon, label: "Dark", value: "dark" },
+  { icon: IconSparkles, label: "Kawaii", value: "kawaii" },
+  { icon: IconDeviceDesktop, label: "System", value: "auto" },
+];
+
+function ThemeControl() {
   const { colorScheme, setColorScheme } = useMantineColorScheme();
   const { setThemePreset, themePreset } = useThemePreset();
+  const activeTheme = themePreset === "kawaii" ? "kawaii" : colorScheme;
 
   useEffect(() => {
     if (themePreset === "kawaii" && colorScheme !== "light") {
@@ -331,22 +335,25 @@ function AppearanceControl() {
     }
   }, [colorScheme, setColorScheme, themePreset]);
 
-  function selectThemePreset(preset: ThemePreset) {
-    setThemePreset(preset);
-    if (preset === "kawaii") {
+  function selectTheme(value: string) {
+    if (value === "kawaii") {
       setColorScheme("light");
+      setThemePreset("kawaii");
+    } else if (isMantineColorScheme(value)) {
+      setThemePreset("standard");
+      setColorScheme(value);
     }
   }
 
   return (
-    <Menu position="bottom-end" shadow="md" width={200}>
+    <Menu
+      checkIcon={<IconCheck size={15} stroke={2} />}
+      position="bottom-end"
+      shadow="md"
+      width={180}
+    >
       <Menu.Target>
-        <ActionIcon
-          aria-label="Choose theme and appearance"
-          size="lg"
-          title="Choose theme and appearance"
-          variant="light"
-        >
+        <ActionIcon aria-label="Choose theme" size="lg" title="Choose theme" variant="light">
           {themePreset === "kawaii" ? (
             <IconSparkles size={19} stroke={1.8} />
           ) : (
@@ -359,46 +366,18 @@ function AppearanceControl() {
       </Menu.Target>
       <Menu.Dropdown>
         <Menu.Label>Theme</Menu.Label>
-        {(
-          [
-            { icon: IconPalette, label: "Standard", value: "standard" },
-            { icon: IconSparkles, label: "Kawaii", value: "kawaii" },
-          ] as const
-        ).map((preset) => {
-          const PresetIcon = preset.icon;
-          return (
-            <Menu.Item
-              key={preset.value}
-              leftSection={<PresetIcon size={16} stroke={1.8} />}
-              onClick={() => selectThemePreset(preset.value)}
-              rightSection={
-                themePreset === preset.value ? <IconCheck size={15} stroke={2} /> : null
-              }
+        <Menu.RadioGroup onChange={selectTheme} value={activeTheme}>
+          {themeOptions.map(({ icon: Icon, label, value }) => (
+            <Menu.RadioItem
+              closeMenuOnClick
+              key={value}
+              rightSection={<Icon size={16} stroke={1.8} />}
+              value={value}
             >
-              {preset.label}
-            </Menu.Item>
-          );
-        })}
-        <Menu.Divider />
-        <Menu.Label>
-          {themePreset === "kawaii" ? "Appearance · Kawaii is light" : "Appearance"}
-        </Menu.Label>
-        {(["auto", "light", "dark"] as const).map((scheme) => {
-          const SchemeIcon =
-            scheme === "auto" ? IconDeviceDesktop : scheme === "light" ? IconSun : IconMoon;
-
-          return (
-            <Menu.Item
-              disabled={themePreset === "kawaii" && scheme !== "light"}
-              key={scheme}
-              leftSection={<SchemeIcon size={16} stroke={1.8} />}
-              onClick={() => setColorScheme(scheme)}
-              rightSection={colorScheme === scheme ? <IconCheck size={15} stroke={2} /> : null}
-            >
-              {scheme === "auto" ? "System" : scheme[0]?.toUpperCase() + scheme.slice(1)}
-            </Menu.Item>
-          );
-        })}
+              {label}
+            </Menu.RadioItem>
+          ))}
+        </Menu.RadioGroup>
       </Menu.Dropdown>
     </Menu>
   );

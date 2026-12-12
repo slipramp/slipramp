@@ -1,6 +1,8 @@
+import { useComputedColorScheme } from "@mantine/core";
+import { useMounted } from "@mantine/hooks";
 import { useCallback, useSyncExternalStore } from "react";
 
-export type ThemePreset = "standard" | "kawaii";
+type ThemePreset = "standard" | "kawaii";
 
 const themePresetStorageKey = "slipramp-theme";
 const themePresetChangeEvent = "slipramp-theme-change";
@@ -16,6 +18,16 @@ try {
 
 export function ThemePresetScript() {
   return <script dangerouslySetInnerHTML={{ __html: themePresetScript }} />;
+}
+
+export function ThemeFavicon() {
+  const mounted = useMounted();
+  const { themePreset } = useThemePreset();
+  const scheme = useComputedColorScheme("light");
+  const variant = themePreset === "kawaii" ? "kawaii" : scheme;
+  const href = mounted ? `/favicon-${variant}.ico` : "/favicon.ico";
+
+  return <link href={href} rel="icon" sizes="any" />;
 }
 
 function parseThemePreset(value: string | null | undefined): ThemePreset {

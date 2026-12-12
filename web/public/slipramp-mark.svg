@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512" role="img" aria-labelledby="glide-title">
+  <title id="glide-title">Slipramp · Glide</title>
+  <metadata>Slipramp artwork by Ian Unruh. Glide theme adaptation, CC BY-SA 4.0. https://creativecommons.org/licenses/by-sa/4.0/</metadata>
+  <style>
+    @media (prefers-color-scheme: dark) { .glide-mark { fill: #4DABF7; } }
+  </style>
+  <path class="glide-mark" fill="#6038CE" fill-rule="evenodd" d="
+    M 55 13
+    C 62 11 68 8 75 8
+    C 87 8 94 13 94 22
+    C 94 32 82 41 66 43
+    C 54 44.5 49 45 49 49
+    C 49 53 56 54 66 56
+    C 82 59.2 89 65 89 75
+    C 89 88 75 97 57 97
+    C 39 97 29 88 5 97
+    C 16 80 31 78 45 78
+    C 55 78 59 79 59 75
+    C 59 71.5 52 71 41 68.5
+    C 26 65.1 17 61 17 51
+    C 17 44 22 39 30 35
+    C 22 36 18 43 12 43
+    C 4 43 5 34 13 31
+    C 21 28 27 34 36 27
+    C 28 29 23 26 15 26
+    C 7 26 7 16 16 16
+    C 27 16 34 25 44 20
+    C 37 20 34 15 28 14
+    C 19 12.5 22 2 31 3
+    C 41 4 44 16.1 55 13 Z
+    M 81.5 21 A 5 5 0 1 0 71.5 21 A 5 5 0 1 0 81.5 21 Z"/>
+</svg>

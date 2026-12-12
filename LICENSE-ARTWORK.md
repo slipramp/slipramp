@@ -6,7 +6,10 @@ The Slipramp artwork listed below is licensed under the [Creative Commons Attrib
 
 - `web/public/apple-touch-icon.png`
 - `web/public/favicon.ico`
-- `web/public/slipramp-mark.png`
+- `web/public/favicon-light.ico`
+- `web/public/favicon-dark.ico`
+- `web/public/favicon-kawaii.ico`
+- `web/public/slipramp-mark.svg`
 - `web/app/features/mascot/assets/`
 - `web/site/mountain-meadow.webp`
 - `web/site/lakeside.webp`
@@ -15,6 +18,8 @@ The Slipramp artwork listed below is licensed under the [Creative Commons Attrib
 - `ios/Slipramp/Resources/Mascots/`
 - `ios/Slipramp/Resources/slipramp-mark-master.png`
 - `ios/Slipramp/Resources/slipramp-mascot.png`
+
+The Glide mark, favicons, and touch icon in `web/public/` adapt the Slipramp axolotl and ramp into an S-shaped silhouette.
 
 The preferred attribution is:
 

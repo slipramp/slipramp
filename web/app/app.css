@@ -163,7 +163,6 @@ a {
 }
 
 .product-header-identity {
-  order: -2;
   margin-inline-end: auto;
 }
 
@@ -195,47 +194,6 @@ a {
 @container header-identity (width < 22rem) {
   .product-tagline {
     display: none;
-  }
-}
-
-.product-header-mascot-slot {
-  position: relative;
-  order: -1;
-  display: none;
-  align-self: stretch;
-  width: 7.25rem;
-  pointer-events: none;
-}
-
-.product-header-mascot {
-  position: absolute;
-  z-index: 2;
-  top: 0.35rem;
-  right: 0;
-  display: block;
-  width: 8.5rem;
-  max-width: calc(100% + var(--mantine-spacing-xs));
-  filter: drop-shadow(0 8px 12px rgb(181 50 104 / 13%));
-  transform-origin: 58% 12%;
-  user-select: none;
-}
-
-:root[data-slipramp-theme="kawaii"] .product-header-mascot-slot {
-  display: block;
-}
-
-:root[data-slipramp-theme="kawaii"] .product-header-mascot {
-  animation: product-header-mascot-float 4s ease-in-out infinite;
-}
-
-@keyframes product-header-mascot-float {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0);
-  }
-
-  50% {
-    transform: translateY(-2px) rotate(-1deg);
   }
 }
 
@@ -301,9 +259,21 @@ a {
 
 .product-mark {
   display: block;
+  flex: none;
+  color: light-dark(var(--mantine-color-brand-8), var(--mantine-color-brand-4));
+}
+
+.product-mark::before {
+  content: "";
+  display: block;
+  aspect-ratio: 1;
+  forced-color-adjust: preserve-parent-color;
+  background-color: currentColor;
+  mask: url("/slipramp-mark.svg") center / contain no-repeat;
+}
+
+.product-brand .product-mark {
   width: 28px;
-  height: 28px;
-  object-fit: contain;
   filter: drop-shadow(0 5px 8px var(--slipramp-brand-shadow));
 }
 
@@ -660,27 +630,17 @@ tr[id^="policy-history-"][aria-current="true"] > td {
 }
 
 @media (width < 24em) {
-  .product-brand span {
+  .product-name {
     display: none;
   }
 }
 
 @media (width < 36em) {
-  :root[data-slipramp-theme="kawaii"] .product-header-mascot-slot {
-    display: none;
-  }
-
   .target-action-buttons {
     width: 100%;
   }
 
   .target-action-buttons > * {
     flex: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root[data-slipramp-theme="kawaii"] .product-header-mascot {
-    animation: none;
   }
 }
