@@ -375,3 +375,59 @@ targetOutputs:
           application/problem+json:
             schema:
               $ref: ../components/common.yaml#/Problem
+
+targetDependencies:
+  get:
+    operationId: getTargetDependencies
+    summary: Inspect current Target dependencies
+    description: Lists direct dependencies and the last successful consumer of each publication.
+    security:
+      - ProductSession: []
+      - ProductBearer: []
+    tags:
+      - Catalog
+    parameters:
+      - name: targetId
+        in: path
+        required: true
+        description: Stable identity of the Target.
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Current upstream and downstream dependencies.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/catalog.yaml#/TargetDependencies
+      "401":
+        description: A valid product session or bearer credential is required.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "403":
+        description: The authenticated principal cannot read product state.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "404":
+        description: The Target does not exist.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "405":
+        description: The HTTP method is not supported for this resource.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "500":
+        description: The Target dependencies could not be loaded.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem

@@ -134,6 +134,12 @@ func recordCatalogRevision(
 		}
 	}
 
+	if err := queries.SupersedeRetiredDependencies(ctx, storedb.SupersedeRetiredDependenciesParams{
+		RepositoryID: repositoryID, SupersededAt: databaseTime(result.AttemptedAt),
+	}); err != nil {
+		return fmt.Errorf("retire removed dependency triggers: %w", err)
+	}
+
 	err = queries.ActivateCatalogRevision(
 		ctx,
 		storedb.ActivateCatalogRevisionParams{

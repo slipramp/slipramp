@@ -443,6 +443,8 @@ RunSource:
     type:
       $ref: "#/RunSourceType"
       description: Boundary that submitted the Run.
+    dependency:
+      $ref: "#/DependencyRunSource"
     git:
       $ref: "#/GitRunSource"
     pullRequest:
@@ -459,9 +461,24 @@ RunSourceType:
     - api
     - mcp
     - git
+    - dependency
     - schedule
     - pull-request
     - promotion
+
+DependencyRunSource:
+  type: object
+  required: [triggerName, deliveryId, producerRunId]
+  properties:
+    triggerName:
+      $ref: "#/CatalogName"
+    deliveryId:
+      type: string
+      format: uuid
+    producerRunId:
+      type: string
+      format: uuid
+      description: The successful upstream Run that first requested this delivery.
 
 GitRunSource:
   type: object

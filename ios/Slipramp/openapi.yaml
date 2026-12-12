@@ -1999,6 +1999,61 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/targets/{targetId}/dependencies:
+    get:
+      operationId: getTargetDependencies
+      summary: Inspect current Target dependencies
+      description: Lists direct dependencies and the last successful consumer of each publication.
+      security:
+        - ProductSession: []
+        - ProductBearer: []
+      tags:
+        - Catalog
+      parameters:
+        - name: targetId
+          in: path
+          required: true
+          description: Stable identity of the Target.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Current upstream and downstream dependencies.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TargetDependencies'
+        '401':
+          description: A valid product session or bearer credential is required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The authenticated principal cannot read product state.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The Target does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: The HTTP method is not supported for this resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: The Target dependencies could not be loaded.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/targets/{targetId}/outputs:
     get:
       operationId: getTargetOutputs
@@ -3261,7 +3316,7 @@ paths:
         - name: triggerName
           in: query
           required: false
-          description: Limit results to one automatic trigger name. Requires source to be git, schedule, or pull-request.
+          description: Limit results to one automatic trigger name. Requires source to be git, dependency, schedule, or pull-request.
           schema:
             $ref: '#/components/schemas/CatalogName'
         - name: commitSha
@@ -7219,6 +7274,10 @@ components:
             $ref: '#/components/schemas/InputExplanation'
         watch:
           $ref: '#/components/schemas/ExplainedStringList'
+        dependsOn:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActionDependency'
         triggers:
           type: array
           items:
@@ -10273,6 +10332,30 @@ components:
           type: string
           description: Defaults to /slipramp/inputs/<input-name>.
           minLength: 1
+    ActionDependency:
+      type: object
+      required:
+        - target
+        - action
+      properties:
+        target:
+          type: string
+        action:
+          type: string
+    DependencyTrigger:
+      type: object
+      additionalProperties: false
+      properties:
+        inputs:
+          type: array
+          items:
+            type: string
+        targets:
+          type: array
+          items:
+            type: string
+        always:
+          type: boolean
     GitTrigger:
       type: object
       additionalProperties: false
@@ -10309,13 +10392,15 @@ components:
       additionalProperties: false
       required:
         - name
-      description: Exactly one of git, schedule, or pullRequest is present.
+      description: Exactly one of git, dependency, schedule, or pullRequest is present.
       properties:
         name:
           type: string
           minLength: 1
           maxLength: 63
           pattern: ^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$
+        dependency:
+          $ref: '#/components/schemas/DependencyTrigger'
         git:
           $ref: '#/components/schemas/GitTrigger'
         pullRequest:
@@ -10326,7 +10411,7 @@ components:
           type: string
           enum:
             - required
-          description: Requires an operator decision before a Git-triggered Run becomes eligible for assignment. Absence preserves direct execution.
+          description: Requires an operator decision before a Git or dependency Run becomes eligible for assignment. Absence preserves direct execution.
         parameters:
           type: object
           additionalProperties:
@@ -10390,6 +10475,10 @@ components:
           type: object
           additionalProperties:
             $ref: '#/components/schemas/ArtifactInput'
+        dependsOn:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActionDependency'
         triggers:
           type: array
           items:
@@ -11277,6 +11366,59 @@ components:
         - unknown
         - different-or-unknown
       description: Select synced, out-of-sync, or unknown targets, or show out-of-sync and unknown targets together. All options require a current sync Action.
+    TargetDependency:
+      type: object
+      required:
+        - producerId
+        - producer
+        - consumerId
+        - consumer
+        - action
+        - status
+      properties:
+        producerId:
+          type: string
+          format: uuid
+        producer:
+          type: string
+        producerAction:
+          type: string
+        consumerId:
+          type: string
+          format: uuid
+        consumer:
+          type: string
+        action:
+          type: string
+        input:
+          type: string
+        key:
+          type: string
+        file:
+          type: string
+        status:
+          type: string
+          enum:
+            - current
+            - outdated
+            - missing
+            - waiting
+            - blocked
+        producerRunId:
+          type: string
+          format: uuid
+        consumerRunId:
+          type: string
+          format: uuid
+    TargetDependencies:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TargetDependency'
     TargetOutputPublication:
       type: object
       required:
@@ -11918,6 +12060,7 @@ components:
         - api
         - mcp
         - git
+        - dependency
         - schedule
         - pull-request
         - promotion
@@ -11935,6 +12078,22 @@ components:
         - pending
         - approved
         - rejected
+    DependencyRunSource:
+      type: object
+      required:
+        - triggerName
+        - deliveryId
+        - producerRunId
+      properties:
+        triggerName:
+          $ref: '#/components/schemas/CatalogName'
+        deliveryId:
+          type: string
+          format: uuid
+        producerRunId:
+          type: string
+          format: uuid
+          description: The successful upstream Run that first requested this delivery.
     GitRunSource:
       type: object
       required:
@@ -12003,6 +12162,8 @@ components:
         type:
           $ref: '#/components/schemas/RunSourceType'
           description: Boundary that submitted the Run.
+        dependency:
+          $ref: '#/components/schemas/DependencyRunSource'
         git:
           $ref: '#/components/schemas/GitRunSource'
         pullRequest:

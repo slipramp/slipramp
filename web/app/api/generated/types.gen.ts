@@ -483,6 +483,7 @@ export type CatalogExplanation = {
   outputs: Array<OutputExplanation>;
   inputs: Array<InputExplanation>;
   watch: ExplainedStringList;
+  dependsOn?: Array<ActionDependency>;
   triggers: Array<ExplainedActionTrigger>;
   gates: ExplainedStringList;
   diagnostics: Array<CatalogDiagnostic>;
@@ -1846,6 +1847,17 @@ export type ArtifactInput = {
   mountPath?: string;
 };
 
+export type ActionDependency = {
+  target: string;
+  action: string;
+};
+
+export type DependencyTrigger = {
+  inputs?: Array<string>;
+  targets?: Array<string>;
+  always?: boolean;
+};
+
 /**
  * Starts the Action for changes matching the Target watch patterns. By default the trigger delivers once per accepted head.
  */
@@ -1873,15 +1885,16 @@ export type ScheduleTrigger = {
 export type ParameterValue = string | boolean | number;
 
 /**
- * Exactly one of git, schedule, or pullRequest is present.
+ * Exactly one of git, dependency, schedule, or pullRequest is present.
  */
 export type ActionTrigger = {
   name: string;
+  dependency?: DependencyTrigger;
   git?: GitTrigger;
   pullRequest?: PullRequestTrigger;
   schedule?: ScheduleTrigger;
   /**
-   * Requires an operator decision before a Git-triggered Run becomes eligible for assignment. Absence preserves direct execution.
+   * Requires an operator decision before a Git or dependency Run becomes eligible for assignment. Absence preserves direct execution.
    */
   review?: "required";
   parameters?: {
@@ -1916,6 +1929,7 @@ export type Action = {
   inputs?: {
     [key: string]: ArtifactInput;
   };
+  dependsOn?: Array<ActionDependency>;
   triggers?: Array<ActionTrigger>;
   gates?: Array<CatalogName>;
 };
@@ -2299,6 +2313,25 @@ export type ServerGateLockRequest = {
  */
 export type TargetSyncStatusFilter = "matched" | "different" | "unknown" | "different-or-unknown";
 
+export type TargetDependency = {
+  producerId: string;
+  producer: string;
+  producerAction?: string;
+  consumerId: string;
+  consumer: string;
+  action: string;
+  input?: string;
+  key?: string;
+  file?: string;
+  status: "current" | "outdated" | "missing" | "waiting" | "blocked";
+  producerRunId?: string;
+  consumerRunId?: string;
+};
+
+export type TargetDependencies = {
+  items: Array<TargetDependency>;
+};
+
 export type TargetOutputPublication = {
   runId: string;
   action: CatalogName;
@@ -2674,6 +2707,7 @@ export type RunSourceType =
   | "api"
   | "mcp"
   | "git"
+  | "dependency"
   | "schedule"
   | "pull-request"
   | "promotion";
@@ -2681,6 +2715,15 @@ export type RunSourceType =
 export type RunActivityFilter = "queued" | "starting" | "running" | "canceling";
 
 export type RunReviewState = "not-required" | "pending" | "approved" | "rejected";
+
+export type DependencyRunSource = {
+  triggerName: CatalogName;
+  deliveryId: string;
+  /**
+   * The successful upstream Run that first requested this delivery.
+   */
+  producerRunId: string;
+};
 
 export type GitRunSource = {
   triggerName: CatalogName;
@@ -2725,6 +2768,7 @@ export type RunSource = {
    * Boundary that submitted the Run.
    */
   type: RunSourceType;
+  dependency?: DependencyRunSource;
   git?: GitRunSource;
   pullRequest?: PullRequestRunSource;
   schedule?: ScheduleRunSource;
@@ -5000,6 +5044,54 @@ export type GetTargetResponses = {
 
 export type GetTargetResponse = GetTargetResponses[keyof GetTargetResponses];
 
+export type GetTargetDependenciesData = {
+  body?: never;
+  path: {
+    /**
+     * Stable identity of the Target.
+     */
+    targetId: string;
+  };
+  query?: never;
+  url: "/api/v1/targets/{targetId}/dependencies";
+};
+
+export type GetTargetDependenciesErrors = {
+  /**
+   * A valid product session or bearer credential is required.
+   */
+  401: Problem;
+  /**
+   * The authenticated principal cannot read product state.
+   */
+  403: Problem;
+  /**
+   * The Target does not exist.
+   */
+  404: Problem;
+  /**
+   * The HTTP method is not supported for this resource.
+   */
+  405: Problem;
+  /**
+   * The Target dependencies could not be loaded.
+   */
+  500: Problem;
+};
+
+export type GetTargetDependenciesError =
+  GetTargetDependenciesErrors[keyof GetTargetDependenciesErrors];
+
+export type GetTargetDependenciesResponses = {
+  /**
+   * Current upstream and downstream dependencies.
+   */
+  200: TargetDependencies;
+};
+
+export type GetTargetDependenciesResponse =
+  GetTargetDependenciesResponses[keyof GetTargetDependenciesResponses];
+
 export type GetTargetOutputsData = {
   body?: never;
   path: {
@@ -6006,7 +6098,7 @@ export type ListRunsData = {
      */
     source?: RunSourceType;
     /**
-     * Limit results to one automatic trigger name. Requires source to be git, schedule, or pull-request.
+     * Limit results to one automatic trigger name. Requires source to be git, dependency, schedule, or pull-request.
      */
     triggerName?: CatalogName;
     /**

@@ -94,6 +94,18 @@ func (d *Database) ApplyRunObservation(ctx context.Context, observation run.Obse
 
 	completedSuccessfully := !isPlan && succeeded && phaseChanged
 	if completedSuccessfully {
+		_, err := queries.LockActiveRepository(ctx, current.RepositoryID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("lock publishing Repository: %w", err)
+		}
+		if err == nil {
+			err = queries.EnqueueDependencyDeliveries(ctx, storedb.EnqueueDependencyDeliveriesParams{
+				RunID: current.RunID, AttemptedAt: databaseTime(observation.ObservedAt),
+			})
+			if err != nil {
+				return fmt.Errorf("enqueue dependency deliveries: %w", err)
+			}
+		}
 		if err := queries.PublishRunOutputs(ctx, current.RunID); err != nil {
 			return fmt.Errorf("publish successful Run outputs: %w", err)
 		}

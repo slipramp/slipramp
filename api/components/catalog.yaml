@@ -105,6 +105,10 @@ CatalogExplanation:
         $ref: "#/InputExplanation"
     watch:
       $ref: "#/ExplainedStringList"
+    dependsOn:
+      type: array
+      items:
+        $ref: "#/ActionDependency"
     triggers:
       type: array
       items:
@@ -1172,6 +1176,10 @@ Action:
       type: object
       additionalProperties:
         $ref: "#/ArtifactInput"
+    dependsOn:
+      type: array
+      items:
+        $ref: "#/ActionDependency"
     triggers:
       type: array
       items:
@@ -1235,13 +1243,15 @@ ActionTrigger:
   additionalProperties: false
   required:
     - name
-  description: Exactly one of git, schedule, or pullRequest is present.
+  description: Exactly one of git, dependency, schedule, or pullRequest is present.
   properties:
     name:
       type: string
       minLength: 1
       maxLength: 63
       pattern: ^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$
+    dependency:
+      $ref: "#/DependencyTrigger"
     git:
       $ref: "#/GitTrigger"
     pullRequest:
@@ -1253,7 +1263,7 @@ ActionTrigger:
       enum:
         - required
       description: >-
-        Requires an operator decision before a Git-triggered Run becomes
+        Requires an operator decision before a Git or dependency Run becomes
         eligible for assignment. Absence preserves direct execution.
     parameters:
       type: object
@@ -1489,3 +1499,53 @@ ArtifactInputSource:
         - exact-catalog-revision
       x-enum-varnames:
         - ArtifactCompatibilityExactCatalogRevision
+
+ActionDependency:
+  type: object
+  required: [target, action]
+  properties:
+    target:
+      type: string
+    action:
+      type: string
+
+DependencyTrigger:
+  type: object
+  additionalProperties: false
+  properties:
+    inputs:
+      type: array
+      items: {type: string}
+    targets:
+      type: array
+      items: {type: string}
+    always:
+      type: boolean
+
+TargetDependencies:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/TargetDependency"
+
+TargetDependency:
+  type: object
+  required: [producerId, producer, consumerId, consumer, action, status]
+  properties:
+    producerId: {type: string, format: uuid}
+    producer: {type: string}
+    producerAction: {type: string}
+    consumerId: {type: string, format: uuid}
+    consumer: {type: string}
+    action: {type: string}
+    input: {type: string}
+    key: {type: string}
+    file: {type: string}
+    status:
+      type: string
+      enum: [current, outdated, missing, waiting, blocked]
+    producerRunId: {type: string, format: uuid}
+    consumerRunId: {type: string, format: uuid}

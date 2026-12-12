@@ -142,3 +142,7 @@ func (s *explanationStore) GetActiveTargetByName(
 func (s *explanationStore) ListActiveTargets(context.Context, TargetListFilter) (TargetList, error) {
 	return TargetList{}, nil
 }
+
+func (s *explanationStore) GetTargetDependencies(context.Context, uuid.UUID) ([]DependencyStatus, error) {
+	return nil, nil
+}

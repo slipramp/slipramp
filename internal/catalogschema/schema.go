@@ -88,7 +88,7 @@ func configurePresentationMetadata(resource *jsonschema.Schema) {
 			"intent": {Enum: []any{catalog.ActionIntentReconcile, catalog.ActionIntentOperation}},
 			"inputs": {AdditionalProperties: &jsonschema.Schema{Required: []string{"targetOutput"}}},
 			"triggers": {Items: &jsonschema.Schema{
-				Required: []string{"git"}, Not: &jsonschema.Schema{Required: []string{"review"}},
+				AnyOf: []*jsonschema.Schema{{Required: []string{"git"}}, {Required: []string{"dependency"}}}, Not: &jsonschema.Schema{Required: []string{"review"}},
 				Properties: map[string]*jsonschema.Schema{"git": {Required: []string{"delivery"}}},
 			}},
 		}, Not: &jsonschema.Schema{AnyOf: []*jsonschema.Schema{
@@ -172,15 +172,24 @@ func configurePresentationMetadata(resource *jsonschema.Schema) {
 	trigger.Properties["pullRequest"].Types = nil
 	trigger.Properties["pullRequest"].Type = "object"
 	trigger.Properties["git"].Properties["delivery"].Enum = []any{catalog.DeliveryPerCommit}
+	dependency := trigger.Properties["dependency"]
+	dependency.Types = nil
+	dependency.Type = "object"
+	dependency.AnyOf = []*jsonschema.Schema{{Required: []string{"inputs"}}, {Required: []string{"targets"}}}
+	for _, field := range []string{"inputs", "targets"} {
+		dependency.Properties[field].MinItems = new(1)
+		dependency.Properties[field].UniqueItems = true
+	}
 	trigger.OneOf = []*jsonschema.Schema{
+		{Required: []string{"dependency"}},
 		{Required: []string{"git"}},
 		{Required: []string{"schedule"}},
 		{Required: []string{"pullRequest"}},
 	}
 	trigger.If = &jsonschema.Schema{Required: []string{"review"}}
-	trigger.Then = &jsonschema.Schema{Required: []string{"git"}}
+	trigger.Then = &jsonschema.Schema{AnyOf: []*jsonschema.Schema{{Required: []string{"git"}}, {Required: []string{"dependency"}}}}
 	trigger.Properties["review"].Description =
-		"Requires an operator decision before a Git-triggered Run becomes eligible for assignment."
+		"Requires an operator decision before a Git or dependency Run becomes eligible for assignment."
 	trigger.Properties["review"].Enum = []any{catalog.ReviewRequired}
 	schedule := trigger.Properties["schedule"]
 	schedule.Description = "Runs the Action on a five-field cron expression evaluated in UTC."

@@ -40,6 +40,10 @@ WHERE run_id IS NULL
   AND superseded_at IS NULL
   AND failed_at IS NULL
   AND next_attempt_at <= sqlc.arg(attempted_at)
+  AND (per_commit OR NOT EXISTS (
+      SELECT FROM blocked_dependency_actions b
+      WHERE b.target_id = git_trigger_deliveries.target_id AND b.action_name = git_trigger_deliveries.action_name
+  ))
 ORDER BY created_at, queue_order, id
 LIMIT 1;
 
@@ -58,6 +62,7 @@ WHERE id = sqlc.arg(id)
   AND target_name = sqlc.arg(target_name)
   AND action_name = sqlc.arg(action_name)
   AND trigger_name = sqlc.arg(trigger_name)
+  AND producer_run_id IS NOT DISTINCT FROM sqlc.narg(producer_run_id)::uuid
   AND review_required = sqlc.arg(review_required)
   AND superseded_at IS NULL
   AND failed_at IS NULL
@@ -107,6 +112,7 @@ UPDATE git_trigger_deliveries AS delivery
 SET superseded_at = sqlc.arg(superseded_at)
 WHERE delivery.target_id = ANY(sqlc.arg(target_ids)::uuid[])
   AND NOT delivery.per_commit
+  AND delivery.producer_run_id IS NULL
   AND delivery.run_id IS NULL
   AND delivery.superseded_at IS NULL
   AND delivery.failed_at IS NULL;

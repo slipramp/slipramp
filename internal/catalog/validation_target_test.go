@@ -352,7 +352,7 @@ func TestValidateTriggers(t *testing.T) {
 					Schedule: &catalog.ScheduleTrigger{Cron: "0 3 * * *"},
 				})
 			},
-			wantError: "must declare exactly one of git, schedule, or pullRequest",
+			wantError: "must declare exactly one of git, dependency, schedule, or pullRequest",
 		},
 		{
 			name: "scheduled review rejected",
@@ -363,7 +363,7 @@ func TestValidateTriggers(t *testing.T) {
 					Review:   catalog.ReviewRequired,
 				})
 			},
-			wantError: "review is Git-only",
+			wantError: "Review requires a Git or dependency trigger",
 		},
 		{
 			name: "invalid review",
@@ -413,7 +413,7 @@ func TestValidateTriggers(t *testing.T) {
 			configure: func(input *catalog.Catalog) {
 				addTrigger(input, catalog.Trigger{Name: "reconcile"})
 			},
-			wantError: "must declare exactly one of git, schedule, or pullRequest",
+			wantError: "must declare exactly one of git, dependency, schedule, or pullRequest",
 		},
 		{
 			name: "empty watch",

@@ -6,7 +6,7 @@ Job behavior; [Logs and Artifacts](./artifacts.md) defines durable output.
 
 ## Immutable creation
 
-Manual, API, MCP, Git-trigger, scheduled-trigger, and Promotion preparation
+Manual, API, MCP, Git-trigger, dependency, scheduled-trigger, and Promotion preparation
 requests use one Run creation service. A request selects a durable Target UUID and Action name. The
 service resolves the active catalog, validates parameters and Artifact bindings,
 and freezes:
@@ -32,7 +32,7 @@ Promotion preparation linkage. An ambiguous response can therefore be retried
 without producing a detached execution.
 
 Run source and actor are separate facts. Browser requests use `manual`, ordinary
-API-key requests use `api`, MCP uses `mcp`, Git deliveries, PR previews and scheduled Runs
+API-key requests use `api`, MCP uses `mcp`, Git and dependency deliveries, PR previews and scheduled Runs
 have no human actor, and Promotion preparation records its Promotion source.
 Clients cannot choose a source value directly.
 
@@ -68,7 +68,7 @@ Run history is read from PostgreSQL in descending creation order. Filters may
 combine Repository, commit, input Artifact, Target, Action, source, trigger,
 Cluster, Placement, lifecycle phase, review state, and pagination. Trigger-name
 filtering requires a source that carries a named automatic trigger, currently
-`git`, `pull-request` or `schedule`. This allows `limit=1` to select the exact latest Run for one
+`git`, `dependency`, `pull-request` or `schedule`. This allows `limit=1` to select the exact latest Run for one
 named trigger without maintaining a separate latest-result projection.
 
 The Runs tab on a Target groups its Runs by checkout commit and orders commits
@@ -224,13 +224,53 @@ dispatchers record at most one transition for the attempt. Exhaustion produces
 terminal failure history. Retrying a delivery may create its immutable Run; it
 never retries the Run's infrastructure command.
 
+## Target dependencies
+
+A published input requires an available key or file. An explicit
+`dependsOn: [{target: hosts, action: deploy}]` requires a successful upstream
+Action even when there is no input. Starting a consumer never starts a producer.
+Manual and scheduled requests bind the current publications at creation.
+An unmet explicit ordering requirement fails creation.
+
+A named `dependency` trigger can watch selected `inputs` and ordering
+`targets`. A successful tracked command or apply requests delivery when
+any selected key or file appears or changes. Files compare SHA-256 digests.
+Keys compare private fingerprints of their JSON values. `always: true`
+requests delivery even for identical values. A selected ordering Target
+triggers on each success of the specified Action. PR previews, failed Runs,
+intermediate plans and repeated observations cannot propagate.
+
+PostgreSQL records the delivery in the transaction publishing the output.
+It pins the consumer's active catalog revision and records the first producer
+Run as the cause. Further changes coalesce while that named delivery is
+pending. A pending latest-wins Git delivery for the same Action with matching
+parameters and sufficient review covers the work. Retiring or changing the
+consumer Action supersedes its undispatched dependency deliveries.
+
+Latest-wins Git and dependency deliveries wait before Run creation for
+pending producers, missing outputs and unsuccessful upstream attempts.
+Waiting extends through intermediate Actions with automatic propagation.
+A later successful producer can release the wait. Waiting consumes no
+execution capacity or creation retry attempts. Per-commit Git deliveries
+keep their independent admission order.
+
+The dispatcher rechecks readiness, freezes all available inputs together,
+and links one Run using the delivery ID for idempotency. The source records
+the cause. The snapshot records the actual producer Run for each value.
+Further publications leave that snapshot unchanged. Delivery failures use
+the same bounded retry policy and history as Git deliveries.
+
+The Target dependencies endpoint lists direct upstream and downstream
+relationships. It compares each current publication to the last successful
+consumer and reports waiting, blocked, missing, outdated or current.
+These facts are independent of Git reconciliation markers.
+
 ## Scheduled Action triggers
 
 A named Action trigger may instead declare `schedule.cron` with optional static
 parameters. Cron uses exactly five fields—minute, hour, day of month, month, and
 day of week—and is always evaluated in UTC. Timezone configuration and
-seconds-level schedules are not supported. A trigger selects exactly one of
-`git` or `schedule`; `review: required` remains Git-only. Scheduled Actions may
+seconds-level schedules are not supported. Scheduled triggers cannot require review. Scheduled Actions may
 have any intent and may consume published Target outputs. Explicit Artifact selection is unavailable. Static parameters use the
 ordinary catalog parameter normalization and validation rules.
 

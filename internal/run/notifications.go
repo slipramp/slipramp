@@ -31,8 +31,14 @@ func (s *Service) planReviewRequestedNotification(record Run) (*notification.Enq
 }
 
 func runReviewRequestedEvent(record Run) (notification.Event, error) {
-	if record.ID == uuid.Nil || record.CreatedAt.IsZero() || record.Source.Type != SourceTypeGit ||
-		record.Source.Git == nil {
+	var trigger string
+	if record.Source.Git != nil {
+		trigger = record.Source.Git.TriggerName
+	}
+	if record.Source.Dependency != nil {
+		trigger = record.Source.Dependency.TriggerName
+	}
+	if record.ID == uuid.Nil || record.CreatedAt.IsZero() || trigger == "" {
 		return notification.Event{}, errors.New("reviewed Run notification snapshot is incomplete")
 	}
 
@@ -53,7 +59,7 @@ func runReviewRequestedEvent(record Run) (notification.Event, error) {
 			{Label: "Repository", Value: record.Snapshot.Repository.Name},
 			{Label: "Target", Value: record.TargetName},
 			{Label: "Action", Value: record.ActionName},
-			{Label: "Trigger", Value: record.Source.Git.TriggerName},
+			{Label: "Trigger", Value: trigger},
 			{Label: "Commit", Value: record.CommitSHA},
 		},
 		Action: notification.Action{

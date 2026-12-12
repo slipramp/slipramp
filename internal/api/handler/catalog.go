@@ -18,6 +18,7 @@ import (
 )
 
 type CatalogService interface {
+	GetTargetDependencies(context.Context, uuid.UUID) ([]catalog.DependencyStatus, error)
 	ExplainAction(
 		context.Context,
 		uuid.UUID,
@@ -517,7 +518,12 @@ func catalogActionsResponse(actions map[string]catalog.Action) (map[string]api.A
 		if action.Outputs != nil {
 			outputs = &api.ActionOutputs{Path: optionalString(action.Outputs.Path)}
 		}
+		var deps []api.ActionDependency
+		for _, dep := range action.DependsOn {
+			deps = append(deps, api.ActionDependency{Target: dep.Target, Action: dep.Action})
+		}
 		result[name] = api.Action{
+			DependsOn:        optionalSlice(deps),
 			Title:            optionalString(action.Title),
 			Description:      optionalString(action.Description),
 			DocumentationURL: optionalString(action.DocumentationURL),
@@ -590,7 +596,12 @@ func catalogTriggersResponse(triggers []catalog.Trigger) (*[]api.ActionTrigger, 
 			schedule = &api.ScheduleTrigger{Cron: trigger.Schedule.Cron}
 		}
 
+		var dependency *api.DependencyTrigger
+		if d := trigger.Dependency; d != nil {
+			dependency = &api.DependencyTrigger{Always: optionalBool(d.Always), Inputs: optionalSlice(d.Inputs), Targets: optionalSlice(d.Targets)}
+		}
 		result = append(result, api.ActionTrigger{
+			Dependency:  dependency,
 			Name:        api.CatalogName(trigger.Name),
 			Git:         git,
 			PullRequest: pullRequest,

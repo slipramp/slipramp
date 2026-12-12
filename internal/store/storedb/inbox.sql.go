@@ -111,7 +111,7 @@ func (q *Queries) ListInboxActiveRuns(ctx context.Context) ([]ListInboxActiveRun
 
 const listInboxFailedGitTriggerDeliveries = `-- name: ListInboxFailedGitTriggerDeliveries :many
 SELECT
-    delivery.id, delivery.repository_id, delivery.catalog_revision_id, delivery.target_name, delivery.action_name, delivery.trigger_name, delivery.parameters, delivery.created_at, delivery.failure_count, delivery.next_attempt_at, delivery.diagnostic, delivery.failed_at, delivery.run_id, delivery.superseded_at, delivery.target_id, delivery.review_required, delivery.per_commit, delivery.strict_fifo, delivery.queue_order,
+    delivery.id, delivery.repository_id, delivery.catalog_revision_id, delivery.target_name, delivery.action_name, delivery.trigger_name, delivery.parameters, delivery.created_at, delivery.failure_count, delivery.next_attempt_at, delivery.diagnostic, delivery.failed_at, delivery.run_id, delivery.superseded_at, delivery.target_id, delivery.review_required, delivery.per_commit, delivery.strict_fifo, delivery.queue_order, delivery.producer_run_id,
     repositories.name AS repository_name,
     catalog_revisions.commit_sha
 FROM git_trigger_deliveries AS delivery
@@ -141,6 +141,7 @@ type ListInboxFailedGitTriggerDeliveriesRow struct {
 	PerCommit         bool
 	StrictFifo        bool
 	QueueOrder        int64
+	ProducerRunID     pgtype.UUID
 	RepositoryName    string
 	CommitSha         string
 }
@@ -174,6 +175,7 @@ func (q *Queries) ListInboxFailedGitTriggerDeliveries(ctx context.Context) ([]Li
 			&i.PerCommit,
 			&i.StrictFifo,
 			&i.QueueOrder,
+			&i.ProducerRunID,
 			&i.RepositoryName,
 			&i.CommitSha,
 		); err != nil {

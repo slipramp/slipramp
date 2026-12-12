@@ -159,6 +159,7 @@ func (l Lifecycle) Validate() error {
 }
 
 type Delivery struct {
+	ProducerRunID     *uuid.UUID
 	ID                uuid.UUID
 	TargetID          uuid.UUID
 	RepositoryID      uuid.UUID

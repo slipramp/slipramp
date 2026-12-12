@@ -48,6 +48,7 @@ var productOperationPermissions = map[string]productidentity.Permission{
 	"SearchResources":                productidentity.PermissionRead,
 	"ListTargets":                    productidentity.PermissionRead,
 	"GetTarget":                      productidentity.PermissionRead,
+	"GetTargetDependencies":          productidentity.PermissionRead,
 	"GetTargetOutputs":               productidentity.PermissionRead,
 	"ListClusters":                   productidentity.PermissionRead,
 	"GetClusterScheduling":           productidentity.PermissionRead,

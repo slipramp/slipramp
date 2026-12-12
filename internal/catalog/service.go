@@ -13,6 +13,7 @@ import (
 var ErrNotFound = errors.New("active catalog not found")
 
 type Store interface {
+	GetTargetDependencies(context.Context, uuid.UUID) ([]DependencyStatus, error)
 	GetActiveCatalog(ctx context.Context, repositoryID uuid.UUID) (ActiveCatalog, error)
 	GetActiveCatalogRevision(ctx context.Context, repositoryID uuid.UUID) (Revision, error)
 	GetCatalogRevision(context.Context, uuid.UUID, uuid.UUID) (Revision, error)

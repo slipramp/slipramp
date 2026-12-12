@@ -1,6 +1,6 @@
 # Plan and apply Runs
 
-Manual, API, and per-commit Git Runs support plan and apply phases.
+Manual, API, dependency, and per-commit Git Runs support plan and apply phases.
 
 A Terraform stack that deploys every matching commit needs to plan each commit
 against the state left by its predecessor. If commits A and B land together,
@@ -17,7 +17,8 @@ strict queue holds that place through both phases and any intervening review.
 
 An Action can declare a single `command` or a fixed `plan` and `apply` pair
 under `phases`. The two phases share the Action's parameters, Runtime,
-Placement, and checkout commit. Each Job clones its own working tree. A
+Placement, and checkout commit. The plan alone receives the Action’s
+published Target inputs. Each Job clones its own working tree. A
 `fromPlan` binding names an output declared by the
 plan phase of the same Run. Catalog validation rejects missing or ambiguous
 bindings. These inputs are resolved by the Server during execution, so a Git

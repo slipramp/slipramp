@@ -120,12 +120,16 @@ func (q *Queries) FinishSupersededQueuedGitRuns(ctx context.Context, arg FinishS
 }
 
 const getEligibleGitTriggerDelivery = `-- name: GetEligibleGitTriggerDelivery :one
-SELECT id, repository_id, catalog_revision_id, target_name, action_name, trigger_name, parameters, created_at, failure_count, next_attempt_at, diagnostic, failed_at, run_id, superseded_at, target_id, review_required, per_commit, strict_fifo, queue_order
+SELECT id, repository_id, catalog_revision_id, target_name, action_name, trigger_name, parameters, created_at, failure_count, next_attempt_at, diagnostic, failed_at, run_id, superseded_at, target_id, review_required, per_commit, strict_fifo, queue_order, producer_run_id
 FROM git_trigger_deliveries
 WHERE run_id IS NULL
   AND superseded_at IS NULL
   AND failed_at IS NULL
   AND next_attempt_at <= $1
+  AND (per_commit OR NOT EXISTS (
+      SELECT FROM blocked_dependency_actions b
+      WHERE b.target_id = git_trigger_deliveries.target_id AND b.action_name = git_trigger_deliveries.action_name
+  ))
 ORDER BY created_at, queue_order, id
 LIMIT 1
 `
@@ -154,12 +158,13 @@ func (q *Queries) GetEligibleGitTriggerDelivery(ctx context.Context, attemptedAt
 		&i.PerCommit,
 		&i.StrictFifo,
 		&i.QueueOrder,
+		&i.ProducerRunID,
 	)
 	return i, err
 }
 
 const getGitTriggerDelivery = `-- name: GetGitTriggerDelivery :one
-SELECT id, repository_id, catalog_revision_id, target_name, action_name, trigger_name, parameters, created_at, failure_count, next_attempt_at, diagnostic, failed_at, run_id, superseded_at, target_id, review_required, per_commit, strict_fifo, queue_order
+SELECT id, repository_id, catalog_revision_id, target_name, action_name, trigger_name, parameters, created_at, failure_count, next_attempt_at, diagnostic, failed_at, run_id, superseded_at, target_id, review_required, per_commit, strict_fifo, queue_order, producer_run_id
 FROM git_trigger_deliveries
 WHERE id = $1
 `
@@ -187,6 +192,7 @@ func (q *Queries) GetGitTriggerDelivery(ctx context.Context, id pgtype.UUID) (Gi
 		&i.PerCommit,
 		&i.StrictFifo,
 		&i.QueueOrder,
+		&i.ProducerRunID,
 	)
 	return i, err
 }
@@ -201,11 +207,12 @@ WHERE id = $2
   AND target_name = $6
   AND action_name = $7
   AND trigger_name = $8
-  AND review_required = $9
+  AND producer_run_id IS NOT DISTINCT FROM $9::uuid
+  AND review_required = $10
   AND superseded_at IS NULL
   AND failed_at IS NULL
   AND (run_id = $1 OR (
-      run_id IS NULL AND next_attempt_at <= $10
+      run_id IS NULL AND next_attempt_at <= $11
   ))
 `
 
@@ -218,6 +225,7 @@ type LinkGitTriggerRunParams struct {
 	TargetName        string
 	ActionName        string
 	TriggerName       string
+	ProducerRunID     pgtype.UUID
 	ReviewRequired    bool
 	AttemptedAt       pgtype.Timestamptz
 }
@@ -232,6 +240,7 @@ func (q *Queries) LinkGitTriggerRun(ctx context.Context, arg LinkGitTriggerRunPa
 		arg.TargetName,
 		arg.ActionName,
 		arg.TriggerName,
+		arg.ProducerRunID,
 		arg.ReviewRequired,
 		arg.AttemptedAt,
 	)
@@ -242,7 +251,7 @@ func (q *Queries) LinkGitTriggerRun(ctx context.Context, arg LinkGitTriggerRunPa
 }
 
 const listFailedGitTriggerDeliveries = `-- name: ListFailedGitTriggerDeliveries :many
-SELECT delivery.id, delivery.repository_id, delivery.catalog_revision_id, delivery.target_name, delivery.action_name, delivery.trigger_name, delivery.parameters, delivery.created_at, delivery.failure_count, delivery.next_attempt_at, delivery.diagnostic, delivery.failed_at, delivery.run_id, delivery.superseded_at, delivery.target_id, delivery.review_required, delivery.per_commit, delivery.strict_fifo, delivery.queue_order, repositories.name AS repository_name, catalog_revisions.commit_sha
+SELECT delivery.id, delivery.repository_id, delivery.catalog_revision_id, delivery.target_name, delivery.action_name, delivery.trigger_name, delivery.parameters, delivery.created_at, delivery.failure_count, delivery.next_attempt_at, delivery.diagnostic, delivery.failed_at, delivery.run_id, delivery.superseded_at, delivery.target_id, delivery.review_required, delivery.per_commit, delivery.strict_fifo, delivery.queue_order, delivery.producer_run_id, repositories.name AS repository_name, catalog_revisions.commit_sha
 FROM git_trigger_deliveries AS delivery
 JOIN repositories ON repositories.id = delivery.repository_id
 JOIN catalog_revisions ON catalog_revisions.id = delivery.catalog_revision_id
@@ -276,6 +285,7 @@ type ListFailedGitTriggerDeliveriesRow struct {
 	PerCommit         bool
 	StrictFifo        bool
 	QueueOrder        int64
+	ProducerRunID     pgtype.UUID
 	RepositoryName    string
 	CommitSha         string
 }
@@ -309,6 +319,7 @@ func (q *Queries) ListFailedGitTriggerDeliveries(ctx context.Context, arg ListFa
 			&i.PerCommit,
 			&i.StrictFifo,
 			&i.QueueOrder,
+			&i.ProducerRunID,
 			&i.RepositoryName,
 			&i.CommitSha,
 		); err != nil {
@@ -356,7 +367,7 @@ WHERE id = $7
   AND failure_count = $8
   AND failure_count < $6::integer
   AND next_attempt_at <= $2
-RETURNING id, repository_id, catalog_revision_id, target_name, action_name, trigger_name, parameters, created_at, failure_count, next_attempt_at, diagnostic, failed_at, run_id, superseded_at, target_id, review_required, per_commit, strict_fifo, queue_order
+RETURNING id, repository_id, catalog_revision_id, target_name, action_name, trigger_name, parameters, created_at, failure_count, next_attempt_at, diagnostic, failed_at, run_id, superseded_at, target_id, review_required, per_commit, strict_fifo, queue_order, producer_run_id
 `
 
 type RecordGitTriggerDeliveryFailureParams struct {
@@ -402,6 +413,7 @@ func (q *Queries) RecordGitTriggerDeliveryFailure(ctx context.Context, arg Recor
 		&i.PerCommit,
 		&i.StrictFifo,
 		&i.QueueOrder,
+		&i.ProducerRunID,
 	)
 	return i, err
 }
@@ -433,6 +445,7 @@ UPDATE git_trigger_deliveries AS delivery
 SET superseded_at = $1
 WHERE delivery.target_id = ANY($2::uuid[])
   AND NOT delivery.per_commit
+  AND delivery.producer_run_id IS NULL
   AND delivery.run_id IS NULL
   AND delivery.superseded_at IS NULL
   AND delivery.failed_at IS NULL

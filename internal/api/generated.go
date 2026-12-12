@@ -1889,6 +1889,7 @@ func (e RunReviewState) Valid() bool {
 // Defines values for RunSourceType.
 const (
 	RunSourceTypeAPI         RunSourceType = "api"
+	RunSourceTypeDependency  RunSourceType = "dependency"
 	RunSourceTypeGit         RunSourceType = "git"
 	RunSourceTypeManual      RunSourceType = "manual"
 	RunSourceTypeMcp         RunSourceType = "mcp"
@@ -1901,6 +1902,8 @@ const (
 func (e RunSourceType) Valid() bool {
 	switch e {
 	case RunSourceTypeAPI:
+		return true
+	case RunSourceTypeDependency:
 		return true
 	case RunSourceTypeGit:
 		return true
@@ -2126,6 +2129,33 @@ const (
 func (e TargetDefinitionKind) Valid() bool {
 	switch e {
 	case TargetKindTarget:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TargetDependencyStatus.
+const (
+	TargetDependencyStatusBlocked  TargetDependencyStatus = "blocked"
+	TargetDependencyStatusCurrent  TargetDependencyStatus = "current"
+	TargetDependencyStatusMissing  TargetDependencyStatus = "missing"
+	TargetDependencyStatusOutdated TargetDependencyStatus = "outdated"
+	TargetDependencyStatusWaiting  TargetDependencyStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the TargetDependencyStatus enum.
+func (e TargetDependencyStatus) Valid() bool {
+	switch e {
+	case TargetDependencyStatusBlocked:
+		return true
+	case TargetDependencyStatusCurrent:
+		return true
+	case TargetDependencyStatusMissing:
+		return true
+	case TargetDependencyStatusOutdated:
+		return true
+	case TargetDependencyStatusWaiting:
 		return true
 	default:
 		return false
@@ -2441,6 +2471,7 @@ type Action struct {
 	Artifacts        *map[string]ArtifactDeclaration `json:"artifacts,omitempty"`
 	Command          *[]string                       `json:"command,omitempty"`
 	Credentials      *map[string]string              `json:"credentials,omitempty"`
+	DependsOn        *[]ActionDependency             `json:"dependsOn,omitempty"`
 	Description      *string                         `json:"description,omitempty"`
 	DocumentationURL *string                         `json:"documentationUrl,omitempty"`
 	Gates            *[]CatalogName                  `json:"gates,omitempty"`
@@ -2463,6 +2494,12 @@ type Action struct {
 	Triggers *[]ActionTrigger `json:"triggers,omitempty"`
 }
 
+// ActionDependency defines model for ActionDependency.
+type ActionDependency struct {
+	Action string `json:"action"`
+	Target string `json:"target"`
+}
+
 // ActionIntent Declared purpose of the Action, frozen when a Run is created.
 type ActionIntent string
 
@@ -2478,8 +2515,10 @@ type ActionPhases struct {
 	Plan  PlanPhase  `json:"plan"`
 }
 
-// ActionTrigger Exactly one of git, schedule, or pullRequest is present.
+// ActionTrigger Exactly one of git, dependency, schedule, or pullRequest is present.
 type ActionTrigger struct {
+	Dependency *DependencyTrigger `json:"dependency,omitempty"`
+
 	// Git Starts the Action for changes matching the Target watch patterns. By default the trigger delivers once per accepted head.
 	Git        *GitTrigger                `json:"git,omitempty"`
 	Name       string                     `json:"name"`
@@ -2488,12 +2527,12 @@ type ActionTrigger struct {
 	// PullRequest Preview same-repository pull requests matching Target watch patterns.
 	PullRequest *PullRequestTrigger `json:"pullRequest,omitempty"`
 
-	// Review Requires an operator decision before a Git-triggered Run becomes eligible for assignment. Absence preserves direct execution.
+	// Review Requires an operator decision before a Git or dependency Run becomes eligible for assignment. Absence preserves direct execution.
 	Review   *ActionTriggerReview `json:"review,omitempty"`
 	Schedule *ScheduleTrigger     `json:"schedule,omitempty"`
 }
 
-// ActionTriggerReview Requires an operator decision before a Git-triggered Run becomes eligible for assignment. Absence preserves direct execution.
+// ActionTriggerReview Requires an operator decision before a Git or dependency Run becomes eligible for assignment. Absence preserves direct execution.
 type ActionTriggerReview string
 
 // ActorSnapshot defines model for ActorSnapshot.
@@ -2953,8 +2992,24 @@ type CredentialSourceExplanation struct {
 	SecretName string `json:"secretName"`
 }
 
+// DependencyRunSource defines model for DependencyRunSource.
+type DependencyRunSource struct {
+	DeliveryID openapi_types.UUID `json:"deliveryId"`
+
+	// ProducerRunID The successful upstream Run that first requested this delivery.
+	ProducerRunID openapi_types.UUID `json:"producerRunId"`
+	TriggerName   CatalogName        `json:"triggerName"`
+}
+
 // DependencyStatus defines model for DependencyStatus.
 type DependencyStatus string
+
+// DependencyTrigger defines model for DependencyTrigger.
+type DependencyTrigger struct {
+	Always  *bool     `json:"always,omitempty"`
+	Inputs  *[]string `json:"inputs,omitempty"`
+	Targets *[]string `json:"targets,omitempty"`
+}
 
 // ExecutionArtifactAccess defines model for ExecutionArtifactAccess.
 type ExecutionArtifactAccess struct {
@@ -2995,7 +3050,7 @@ type ExplainedActionTrigger struct {
 	Resolved         bool                `json:"resolved"`
 	UnresolvedReason *string             `json:"unresolvedReason,omitempty"`
 
-	// Value Exactly one of git, schedule, or pullRequest is present.
+	// Value Exactly one of git, dependency, schedule, or pullRequest is present.
 	Value ActionTrigger `json:"value"`
 }
 
@@ -5260,6 +5315,7 @@ type RunReviewState string
 
 // RunSource defines model for RunSource.
 type RunSource struct {
+	Dependency  *DependencyRunSource  `json:"dependency,omitempty"`
 	Git         *GitRunSource         `json:"git,omitempty"`
 	Promotion   *PromotionRunSource   `json:"promotion,omitempty"`
 	PullRequest *PullRequestRunSource `json:"pullRequest,omitempty"`
@@ -5525,6 +5581,30 @@ type TargetDefinitionAPIVersion string
 
 // TargetDefinitionKind defines model for TargetDefinition.Kind.
 type TargetDefinitionKind string
+
+// TargetDependencies defines model for TargetDependencies.
+type TargetDependencies struct {
+	Items []TargetDependency `json:"items"`
+}
+
+// TargetDependency defines model for TargetDependency.
+type TargetDependency struct {
+	Action         string                 `json:"action"`
+	Consumer       string                 `json:"consumer"`
+	ConsumerID     openapi_types.UUID     `json:"consumerId"`
+	ConsumerRunID  *openapi_types.UUID    `json:"consumerRunId,omitempty"`
+	File           *string                `json:"file,omitempty"`
+	Input          *string                `json:"input,omitempty"`
+	Key            *string                `json:"key,omitempty"`
+	Producer       string                 `json:"producer"`
+	ProducerAction *string                `json:"producerAction,omitempty"`
+	ProducerID     openapi_types.UUID     `json:"producerId"`
+	ProducerRunID  *openapi_types.UUID    `json:"producerRunId,omitempty"`
+	Status         TargetDependencyStatus `json:"status"`
+}
+
+// TargetDependencyStatus defines model for TargetDependency.Status.
+type TargetDependencyStatus string
 
 // TargetOutput defines model for TargetOutput.
 type TargetOutput struct {
@@ -6064,7 +6144,7 @@ type ListRunsParams struct {
 	// Source Limit results to one Run source type.
 	Source *RunSourceType `form:"source,omitempty" json:"source,omitempty"`
 
-	// TriggerName Limit results to one automatic trigger name. Requires source to be git, schedule, or pull-request.
+	// TriggerName Limit results to one automatic trigger name. Requires source to be git, dependency, schedule, or pull-request.
 	TriggerName *CatalogName `form:"triggerName,omitempty" json:"triggerName,omitempty"`
 
 	// CommitSha Limit results to Runs pinned to this full Git object ID. Requires repositoryId.
@@ -7697,6 +7777,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/targets/{targetId}/actions/{actionName}/explanation (the `ExplainTargetAction` operationId).
 	ExplainTargetAction(ctx context.Context, targetID openapi_types.UUID, actionName CatalogName, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTargetDependencies Inspect current Target dependencies
+	//
+	// Lists direct dependencies and the last successful consumer of each publication.
+	//
+	// Corresponds with GET /api/v1/targets/{targetId}/dependencies (the `GetTargetDependencies` operationId).
+	GetTargetDependencies(ctx context.Context, targetID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTargetOutputs Inspect current Target outputs
 	//
@@ -9874,6 +9961,23 @@ func (c *Client) GetTarget(ctx context.Context, targetID openapi_types.UUID, req
 // Corresponds with GET /api/v1/targets/{targetId}/actions/{actionName}/explanation (the `ExplainTargetAction` operationId).
 func (c *Client) ExplainTargetAction(ctx context.Context, targetID openapi_types.UUID, actionName CatalogName, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewExplainTargetActionRequest(c.Server, targetID, actionName)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTargetDependencies Inspect current Target dependencies
+//
+// Lists direct dependencies and the last successful consumer of each publication.
+//
+// Corresponds with GET /api/v1/targets/{targetId}/dependencies (the `GetTargetDependencies` operationId).
+func (c *Client) GetTargetDependencies(ctx context.Context, targetID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTargetDependenciesRequest(c.Server, targetID)
 	if err != nil {
 		return nil, err
 	}
@@ -15223,6 +15327,40 @@ func NewExplainTargetActionRequest(server string, targetID openapi_types.UUID, a
 	return req, nil
 }
 
+// NewGetTargetDependenciesRequest constructs an http.Request for the GetTargetDependencies method
+func NewGetTargetDependenciesRequest(server string, targetID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "targetId", targetID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/targets/%s/dependencies", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetTargetOutputsRequest constructs an http.Request for the GetTargetOutputs method
 func NewGetTargetOutputsRequest(server string, targetID openapi_types.UUID) (*http.Request, error) {
 	var err error
@@ -17002,6 +17140,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/targets/{targetId}/actions/{actionName}/explanation (the `ExplainTargetAction` operationId).
 	ExplainTargetActionWithResponse(ctx context.Context, targetID openapi_types.UUID, actionName CatalogName, reqEditors ...RequestEditorFn) (*ExplainTargetActionResponse, error)
+
+	// GetTargetDependenciesWithResponse Inspect current Target dependencies
+	//
+	// Lists direct dependencies and the last successful consumer of each publication.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/targets/{targetId}/dependencies (the `GetTargetDependencies` operationId).
+	GetTargetDependenciesWithResponse(ctx context.Context, targetID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetTargetDependenciesResponse, error)
 
 	// GetTargetOutputsWithResponse Inspect current Target outputs
 	//
@@ -24265,6 +24412,82 @@ func (r ExplainTargetActionResponse) ContentType() string {
 	return ""
 }
 
+type GetTargetDependenciesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TargetDependencies
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Problem
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *Problem
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *Problem
+	// ApplicationProblemJSON405 the response for an HTTP 405 `application/problem+json` response
+	ApplicationProblemJSON405 *Problem
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTargetDependenciesResponse) GetJSON200() *TargetDependencies {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetTargetDependenciesResponse) GetApplicationProblemJSON401() *Problem {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetTargetDependenciesResponse) GetApplicationProblemJSON403() *Problem {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetTargetDependenciesResponse) GetApplicationProblemJSON404() *Problem {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON405 returns the response for an HTTP 405 `application/problem+json` response
+func (r GetTargetDependenciesResponse) GetApplicationProblemJSON405() *Problem {
+	return r.ApplicationProblemJSON405
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetTargetDependenciesResponse) GetApplicationProblemJSON500() *Problem {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTargetDependenciesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTargetDependenciesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTargetDependenciesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTargetDependenciesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetTargetOutputsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -27199,6 +27422,21 @@ func (c *ClientWithResponses) ExplainTargetActionWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseExplainTargetActionResponse(rsp)
+}
+
+// GetTargetDependenciesWithResponse Inspect current Target dependencies
+//
+// Lists direct dependencies and the last successful consumer of each publication.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/targets/{targetId}/dependencies (the `GetTargetDependencies` operationId).
+func (c *ClientWithResponses) GetTargetDependenciesWithResponse(ctx context.Context, targetID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetTargetDependenciesResponse, error) {
+	rsp, err := c.GetTargetDependencies(ctx, targetID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTargetDependenciesResponse(rsp)
 }
 
 // GetTargetOutputsWithResponse Inspect current Target outputs
@@ -33424,6 +33662,67 @@ func ParseExplainTargetActionResponse(rsp *http.Response) (*ExplainTargetActionR
 	return response, nil
 }
 
+// ParseGetTargetDependenciesResponse parses an HTTP response from a GetTargetDependenciesWithResponse call
+func ParseGetTargetDependenciesResponse(rsp *http.Response) (*GetTargetDependenciesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTargetDependenciesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TargetDependencies
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetTargetOutputsResponse parses an HTTP response from a GetTargetOutputsWithResponse call
 func ParseGetTargetOutputsResponse(rsp *http.Response) (*GetTargetOutputsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -34748,6 +35047,9 @@ type ServerInterface interface {
 	// ExplainTargetAction Explain an Action from an active Target
 	// (GET /api/v1/targets/{targetId}/actions/{actionName}/explanation)
 	ExplainTargetAction(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID, actionName CatalogName)
+	// GetTargetDependencies Inspect current Target dependencies
+	// (GET /api/v1/targets/{targetId}/dependencies)
+	GetTargetDependencies(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID)
 	// GetTargetOutputs Inspect current Target outputs
 	// (GET /api/v1/targets/{targetId}/outputs)
 	GetTargetOutputs(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID)
@@ -38438,6 +38740,32 @@ func (siw *ServerInterfaceWrapper) ExplainTargetAction(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetTargetDependencies operation middleware
+func (siw *ServerInterfaceWrapper) GetTargetDependencies(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "targetId" -------------
+	var targetID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "targetId", r.PathValue("targetId"), &targetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "targetId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTargetDependencies(w, r, targetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTargetOutputs operation middleware
 func (siw *ServerInterfaceWrapper) GetTargetOutputs(w http.ResponseWriter, r *http.Request) {
 
@@ -39098,6 +39426,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/gate-scopes/stages/{stageId}/window", wrapper.SetStageGateWindow)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets", wrapper.ListTargets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets/{targetId}", wrapper.GetTarget)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets/{targetId}/dependencies", wrapper.GetTargetDependencies)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets/{targetId}/outputs", wrapper.GetTargetOutputs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets/{targetId}/run-commits", wrapper.ListTargetRunCommits)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/clusters", wrapper.ListClusters)
@@ -48270,6 +48599,98 @@ func (response ExplainTargetAction500ApplicationProblemPlusJSONResponse) VisitEx
 	return err
 }
 
+type GetTargetDependenciesRequestObject struct {
+	TargetID openapi_types.UUID `json:"targetId"`
+}
+
+type GetTargetDependenciesResponseObject interface {
+	VisitGetTargetDependenciesResponse(w http.ResponseWriter) error
+}
+
+type GetTargetDependencies200JSONResponse TargetDependencies
+
+func (response GetTargetDependencies200JSONResponse) VisitGetTargetDependenciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetDependencies401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetDependencies401ApplicationProblemPlusJSONResponse) VisitGetTargetDependenciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetDependencies403ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetDependencies403ApplicationProblemPlusJSONResponse) VisitGetTargetDependenciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetDependencies404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetDependencies404ApplicationProblemPlusJSONResponse) VisitGetTargetDependenciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetDependencies405ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetDependencies405ApplicationProblemPlusJSONResponse) VisitGetTargetDependenciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetDependencies500ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetDependencies500ApplicationProblemPlusJSONResponse) VisitGetTargetDependenciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTargetOutputsRequestObject struct {
 	TargetID openapi_types.UUID `json:"targetId"`
 }
@@ -50200,6 +50621,9 @@ type StrictServerInterface interface {
 	// ExplainTargetAction Explain an Action from an active Target
 	// (GET /api/v1/targets/{targetId}/actions/{actionName}/explanation)
 	ExplainTargetAction(ctx context.Context, request ExplainTargetActionRequestObject) (ExplainTargetActionResponseObject, error)
+	// GetTargetDependencies Inspect current Target dependencies
+	// (GET /api/v1/targets/{targetId}/dependencies)
+	GetTargetDependencies(ctx context.Context, request GetTargetDependenciesRequestObject) (GetTargetDependenciesResponseObject, error)
 	// GetTargetOutputs Inspect current Target outputs
 	// (GET /api/v1/targets/{targetId}/outputs)
 	GetTargetOutputs(ctx context.Context, request GetTargetOutputsRequestObject) (GetTargetOutputsResponseObject, error)
@@ -52762,6 +53186,32 @@ func (sh *strictHandler) ExplainTargetAction(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExplainTargetActionResponseObject); ok {
 		if err := validResponse.VisitExplainTargetActionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTargetDependencies operation middleware
+func (sh *strictHandler) GetTargetDependencies(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID) {
+	var request GetTargetDependenciesRequestObject
+
+	request.TargetID = targetID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetTargetDependencies(ctx, request.(GetTargetDependenciesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTargetDependencies")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTargetDependenciesResponseObject); ok {
+		if err := validResponse.VisitGetTargetDependenciesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -13,6 +13,9 @@ import (
 )
 
 func validateSource(source Source) error {
+	if source.Type != SourceTypeDependency && source.Dependency != nil {
+		return errors.New("unexpected dependency source details")
+	}
 	if source.Type != SourceTypePullRequest && source.PullRequest != nil {
 		return errors.New("unexpected pull request source details")
 	}
@@ -27,6 +30,12 @@ func validateSource(source Source) error {
 	case SourceTypeManual, SourceTypeAPI, SourceTypeMCP:
 		if source.Git != nil || source.Schedule != nil || source.Promotion != nil {
 			return errors.New("manual, API, and MCP sources must not contain automated-source details")
+		}
+	case SourceTypeDependency:
+		d := source.Dependency
+		if d == nil || d.TriggerName == "" || d.DeliveryID == uuid.Nil || d.ProducerRunID == uuid.Nil ||
+			source.Git != nil || source.Promotion != nil || source.Schedule != nil {
+			return errors.New("dependency source requires a trigger, delivery and producer Run")
 		}
 	case SourceTypeGit:
 		if source.Git == nil || source.Schedule != nil || source.Promotion != nil || source.Git.DeliveryID == uuid.Nil ||
@@ -70,6 +79,11 @@ func validateSourceRequest(request CreateRequest) error {
 		}
 
 		return nil
+	case SourceTypeDependency:
+		if request.Actor != nil || request.CatalogRevisionID == nil || request.IdempotencyKey == nil ||
+			*request.IdempotencyKey != request.Source.Dependency.DeliveryID.String() || len(request.Inputs) != 0 {
+			return errors.New("dependency Runs require a pinned catalog and delivery identity")
+		}
 	case SourceTypeGit:
 		if request.Actor != nil {
 			return errors.New("git-triggered Runs must not have an actor")

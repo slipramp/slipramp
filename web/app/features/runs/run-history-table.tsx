@@ -201,6 +201,7 @@ function RunSource({ run, timeZone }: Readonly<{ run: Run; timeZone: string }>) 
   const principal =
     run.createdBy?.displayName ??
     (run.source.type === "git" ||
+    run.source.type === "dependency" ||
     run.source.type === "schedule" ||
     run.source.type === "pull-request"
       ? "Automation"

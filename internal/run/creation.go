@@ -134,9 +134,10 @@ func (s *Service) createRun(
 		return Run{}, fmt.Errorf("%w: %w", ErrInvalidRequest, err)
 	}
 	orderedGit := request.Source.Type == SourceTypeGit && request.PerCommit
-	allowsPhases := request.Source.Type == SourceTypeManual || request.Source.Type == SourceTypeAPI || orderedGit
+	allowsPhases := request.Source.Type == SourceTypeManual || request.Source.Type == SourceTypeAPI ||
+		request.Source.Type == SourceTypeDependency || orderedGit
 	if action.Phases != nil && !allowsPhases {
-		return Run{}, fmt.Errorf("%w: phased Actions require manual, API, or per-commit Git creation", ErrInvalidRequest)
+		return Run{}, fmt.Errorf("%w: phased Actions require manual, API, dependency, or per-commit Git creation", ErrInvalidRequest)
 	}
 	if err := validateScheduledTriggerRequest(action, request.Source, parameters); err != nil {
 		return Run{}, err

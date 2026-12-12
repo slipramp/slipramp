@@ -64,8 +64,9 @@ func (s *Service) ListRuns(ctx context.Context, filter RunListFilter) (RunList, 
 		return RunList{}, fmt.Errorf("%w: trigger name must not have surrounding whitespace", ErrInvalidRequest)
 	}
 	if filter.TriggerName != "" &&
-		filter.SourceType != SourceTypeGit && filter.SourceType != SourceTypeSchedule && filter.SourceType != SourceTypePullRequest {
-		return RunList{}, fmt.Errorf("%w: trigger name requires a git, schedule, or pull-request source", ErrInvalidRequest)
+		filter.SourceType != SourceTypeGit && filter.SourceType != SourceTypeDependency &&
+		filter.SourceType != SourceTypeSchedule && filter.SourceType != SourceTypePullRequest {
+		return RunList{}, fmt.Errorf("%w: trigger name requires a git, dependency, schedule, or pull-request source", ErrInvalidRequest)
 	}
 	if filter.InputArtifactID != nil && *filter.InputArtifactID == uuid.Nil {
 		return RunList{}, fmt.Errorf("%w: input artifact ID must not be empty", ErrInvalidRequest)
@@ -132,7 +133,7 @@ func validPhase(phase Phase) bool {
 func validRunListSourceType(sourceType SourceType) bool {
 	switch sourceType {
 	case SourceTypeManual, SourceTypeAPI, SourceTypeMCP,
-		SourceTypeGit, SourceTypeSchedule, SourceTypePullRequest, SourceTypePromotion:
+		SourceTypeGit, SourceTypeDependency, SourceTypeSchedule, SourceTypePullRequest, SourceTypePromotion:
 		return true
 	default:
 		return false

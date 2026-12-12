@@ -34,9 +34,9 @@ func validateActionPhases(name string, action Action, phases *ActionPhases) []va
 		}
 	}
 	for i, trigger := range action.Triggers {
-		if !trigger.UsesGitDelivery(DeliveryPerCommit) || trigger.Review != "" {
+		if (trigger.Dependency == nil && !trigger.UsesGitDelivery(DeliveryPerCommit)) || trigger.Review != "" {
 			field := fmt.Sprintf(".triggers.%d", i)
-			err := fmt.Errorf("phased action %q requires per-commit Git delivery with review configured on apply", name)
+			err := fmt.Errorf("phased action %q requires dependency or per-commit Git delivery with review configured on apply", name)
 			add(field, "catalog.phases.trigger-unsupported", err)
 		}
 	}

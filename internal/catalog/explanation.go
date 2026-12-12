@@ -44,6 +44,7 @@ type Explanation struct {
 	Outputs                []OutputExplanation       `json:"outputs"`
 	Inputs                 []InputExplanation        `json:"inputs"`
 	Watch                  ExplainedValue[[]string]  `json:"watch"`
+	DependsOn              []ActionDependency        `json:"dependsOn,omitempty"`
 	Triggers               []ExplainedValue[Trigger] `json:"triggers"`
 	Gates                  ExplainedValue[[]string]  `json:"gates"`
 	Diagnostics            Diagnostics               `json:"diagnostics"`
@@ -314,6 +315,7 @@ func (b explanationBuilder) explain(r Result, parameters ResolvedParameters, cfg
 		Outputs:     []OutputExplanation{},
 		Inputs:      []InputExplanation{},
 		Watch:       explained(append([]string{}, b.target.Spec.Watch...), b.targetOrigin("spec.watch")),
+		DependsOn:   b.action.DependsOn,
 		Triggers:    []ExplainedValue[Trigger]{},
 		Gates:       explained(append([]string{}, b.action.Gates...), b.actionOrigin(".gates")),
 		Diagnostics: append(Diagnostics{}, r.Diagnostics...),

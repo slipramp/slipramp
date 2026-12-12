@@ -250,22 +250,31 @@ func (d *Database) RecordGitTriggerDeliveryFailure(
 }
 
 func linkGitTriggerRun(ctx context.Context, queries *storedb.Queries, record run.Run) error {
-	if record.Source.Type != run.SourceTypeGit {
+	if record.Source.Type != run.SourceTypeGit && record.Source.Type != run.SourceTypeDependency {
 		return nil
 	}
-	if record.Source.Git == nil || record.IdempotencyKey == nil ||
-		*record.IdempotencyKey != record.Source.Git.DeliveryID.String() {
-		return errors.New("git Run must use its delivery identity")
+	var deliveryID uuid.UUID
+	var producer pgtype.UUID
+	var trigger string
+	if d := record.Source.Dependency; d != nil {
+		deliveryID, trigger = d.DeliveryID, d.TriggerName
+		producer = databaseUUID(d.ProducerRunID)
+	} else if g := record.Source.Git; g != nil {
+		deliveryID, trigger = g.DeliveryID, g.TriggerName
+	}
+	if deliveryID == uuid.Nil || record.IdempotencyKey == nil || *record.IdempotencyKey != deliveryID.String() {
+		return errors.New("triggered Run must use its delivery identity")
 	}
 	affected, err := queries.LinkGitTriggerRun(ctx, storedb.LinkGitTriggerRunParams{
-		ID:                databaseUUID(record.Source.Git.DeliveryID),
+		ID:                databaseUUID(deliveryID),
+		ProducerRunID:     producer,
 		RunID:             databaseUUID(record.ID),
 		RepositoryID:      databaseUUID(record.RepositoryID),
 		TargetID:          databaseUUID(record.TargetID),
 		CatalogRevisionID: databaseUUID(record.CatalogRevisionID),
 		TargetName:        record.TargetName,
 		ActionName:        record.ActionName,
-		TriggerName:       record.Source.Git.TriggerName,
+		TriggerName:       trigger,
 		ReviewRequired:    record.Review.State == run.ReviewStatePending,
 		AttemptedAt:       databaseTime(record.CreatedAt),
 	})
@@ -349,6 +358,7 @@ func gitTriggerDeliveryFromRow(row storedb.GitTriggerDelivery) (gittrigger.Deliv
 	}
 
 	delivery := gittrigger.Delivery{
+		ProducerRunID:     applicationUUID(row.ProducerRunID),
 		ID:                uuid.UUID(row.ID.Bytes),
 		TargetID:          uuid.UUID(row.TargetID.Bytes),
 		RepositoryID:      uuid.UUID(row.RepositoryID.Bytes),

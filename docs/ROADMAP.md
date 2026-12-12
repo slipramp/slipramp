@@ -33,6 +33,10 @@ operator need or second integration makes their semantics concrete.
 
 ## Automatic-trigger extensions
 
+- [ ] Revisit per-commit dependency propagation if a consumer needs to
+      process every upstream publication in order. Dependency triggers
+      currently coalesce pending work and bind current inputs at dispatch.
+
 - [x] Manual and API plan/apply Runs bind sealed plan Artifacts to apply,
       retain the Target slot, and support post-plan review.
 - [x] Per-commit Git delivery admits matching first-parent commits in branch

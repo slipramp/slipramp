@@ -39,7 +39,7 @@ explicitly requested.
   execution Jobs may all run in different Clusters.
 - PostgreSQL is authoritative for product state, history, scheduling, identity,
   and Artifact metadata. S3-compatible storage holds Artifact bytes only.
-- Every Run is an immutable execution snapshot. A manual, API, or per-commit
+- Every Run is an immutable execution snapshot. A manual, API, dependency, or per-commit
   Git plan/apply Run owns two sequential Jobs and binds the plan output to apply by Artifact
   ID and digest. Jobs clone the exact Git commit
   directly; repository archives and source bundles are never copied through
@@ -117,13 +117,18 @@ their frozen Target presentation and catalog revision.
 Actions may publish a [structured output set](./design/artifacts.md#structured-keys).
 Each Target tracks the latest successful publication. A consumer can bind an
 individual key, including a sensitive one, when its Run is created.
+These bindings and explicit ordering requirements form an acyclic graph
+within a Repository. [Dependency triggers](./design/runs.md#target-dependencies)
+can start ordinary consumer Runs when a selected value changes or an upstream
+Action succeeds. A delivery can wait for multiple producers before binding
+any inputs.
 
 Actions are independent executions. Multi-step procedures belong in the invoked
 script, task runner, or container rather than a Slipramp workflow graph. A Run
 records its source; there is no separate invocation resource.
 
 Repository-defined Action triggers can react to accepted Git changes, GitHub
-pull requests, or five-field UTC cron schedules. All use ordinary Run creation.
+pull requests, upstream publications and successes, or five-field UTC cron schedules. All use ordinary Run creation.
 Scheduled Runs resolve the active Target and catalog at their occurrence.
 
 GitHub pull request previews use the accepted base catalog and check out the

@@ -66,8 +66,9 @@ const actionOrder = {
   outputs: 11,
   artifacts: 11,
   inputs: 12,
-  triggers: 13,
-  gates: 14,
+  dependsOn: 13,
+  triggers: 14,
+  gates: 15,
 } satisfies FieldOrder<Action>;
 
 const resourceRequirementsOrder = {
@@ -120,8 +121,9 @@ const triggerOrder = {
   git: 1,
   schedule: 2,
   pullRequest: 3,
-  review: 4,
-  parameters: 5,
+  dependency: 4,
+  review: 5,
+  parameters: 6,
 } satisfies FieldOrder<ActionTrigger>;
 
 const scheduleTriggerOrder = {

@@ -231,6 +231,11 @@ func (d *Database) RemoveRepository(ctx context.Context, repositoryID uuid.UUID,
 		return repository.ErrNotFound
 	}
 
+	if err := queries.SupersedeRetiredDependencies(ctx, storedb.SupersedeRetiredDependenciesParams{
+		RepositoryID: databaseUUID(repositoryID), SupersededAt: databaseTime(removedAt),
+	}); err != nil {
+		return fmt.Errorf("retire removed dependency triggers: %w", err)
+	}
 	if err := queries.RemoveRepositoryTargetOutputs(ctx, databaseUUID(repositoryID)); err != nil {
 		return fmt.Errorf("remove published Target outputs: %w", err)
 	}

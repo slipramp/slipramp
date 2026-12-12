@@ -69,6 +69,11 @@ type ArtifactReport struct {
 	CreatedAt               pgtype.Timestamptz
 }
 
+type BlockedDependencyAction struct {
+	TargetID   pgtype.UUID
+	ActionName interface{}
+}
+
 type CatalogGate struct {
 	CatalogSnapshotID string
 	Name              string
@@ -179,6 +184,7 @@ type GitTriggerDelivery struct {
 	PerCommit         bool
 	StrictFifo        bool
 	QueueOrder        int64
+	ProducerRunID     pgtype.UUID
 }
 
 type InboxProblemAcknowledgement struct {
@@ -742,6 +748,37 @@ type Target struct {
 	LastSuccessfulSyncRunID pgtype.UUID
 	MaximumActiveRuns       int32
 	StrictFifo              bool
+}
+
+type TargetDependency struct {
+	RepositoryID   pgtype.UUID
+	ConsumerID     pgtype.UUID
+	Consumer       string
+	ActionName     interface{}
+	ProducerID     pgtype.UUID
+	Producer       string
+	ProducerAction interface{}
+	InputName      interface{}
+	OutputKey      interface{}
+	FileName       interface{}
+	Triggers       interface{}
+}
+
+type TargetDependencyState struct {
+	RepositoryID   pgtype.UUID
+	ConsumerID     pgtype.UUID
+	Consumer       string
+	ActionName     interface{}
+	ProducerID     pgtype.UUID
+	Producer       string
+	ProducerAction interface{}
+	InputName      interface{}
+	OutputKey      interface{}
+	FileName       interface{}
+	Triggers       interface{}
+	ProducerRunID  pgtype.UUID
+	ArtifactID     pgtype.UUID
+	State          string
 }
 
 type TargetOutput struct {

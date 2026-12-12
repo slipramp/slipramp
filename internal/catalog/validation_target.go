@@ -505,6 +505,12 @@ func validateTriggers(target Target, actionName string, action Action) []validat
 			}
 			variantCount++
 		}
+		if trigger.Dependency != nil {
+			variantCount++
+			if err := validateDependencyTrigger(action, *trigger.Dependency); err != nil {
+				findings = append(findings, validationFinding{fieldPath: basePath + ".dependency", code: "catalog.trigger.dependency-invalid", err: err})
+			}
+		}
 		if trigger.Schedule != nil {
 			variantCount++
 		}
@@ -521,14 +527,14 @@ func validateTriggers(target Target, actionName string, action Action) []validat
 			findings = append(findings, validationFinding{
 				fieldPath: basePath,
 				code:      "catalog.trigger.source-required",
-				err:       fmt.Errorf("action %q trigger %q must declare exactly one of git, schedule, or pullRequest", actionName, trigger.Name),
+				err:       fmt.Errorf("action %q trigger %q must declare exactly one of git, dependency, schedule, or pullRequest", actionName, trigger.Name),
 			})
 		}
 		if variantCount > 1 {
 			findings = append(findings, validationFinding{
 				fieldPath: basePath,
 				code:      "catalog.trigger.source-exclusive",
-				err:       fmt.Errorf("action %q trigger %q must declare exactly one of git, schedule, or pullRequest", actionName, trigger.Name),
+				err:       fmt.Errorf("action %q trigger %q must declare exactly one of git, dependency, schedule, or pullRequest", actionName, trigger.Name),
 			})
 		}
 		if trigger.Review != "" && trigger.Review != ReviewRequired {
@@ -570,9 +576,9 @@ func validateTriggers(target Target, actionName string, action Action) []validat
 			if trigger.Review != "" {
 				findings = append(findings, validationFinding{
 					fieldPath: basePath + ".review",
-					code:      "catalog.trigger.review-git-only",
+					code:      "catalog.trigger.review-unsupported",
 					err: fmt.Errorf(
-						"action %q scheduled trigger %q cannot require review; review is Git-only",
+						"action %q scheduled trigger %q cannot require review. Review requires a Git or dependency trigger",
 						actionName,
 						trigger.Name,
 					),

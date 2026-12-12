@@ -108,8 +108,8 @@ binds the current source Artifact and that key's sensitivity at Run creation.
 A missing key prevents creation. The frozen Artifact ID, size and digest
 identify the source set. The Server verifies that source before returning
 only the selected JSON value to the execution, including for sensitive keys.
-The Harness verifies the transfer digest of the selected bytes. Replacing
-outputs has no scheduling effects.
+The Harness verifies the transfer digest of the selected bytes. Replacing outputs starts work only for opted-in
+[dependency triggers](./runs.md#target-dependencies).
 
 #### Published files
 
@@ -138,7 +138,7 @@ Creating a consumer Run freezes the current published Artifact IDs, digests,
 and producing Run provenance in the same transaction as the Run. If a required
 publication has no value, creation fails and identifies the missing source.
 The consumer uses its own Git revision and relevance marker unless explicitly
-selected Artifacts also pin its revision. Publishing does not trigger Runs.
+selected Artifacts also pin its revision. Propagation requires a dependency trigger.
 Execution credentials can download only the bindings frozen for that Run.
 
 A published output inherits `sensitive: true` from the producing Run's

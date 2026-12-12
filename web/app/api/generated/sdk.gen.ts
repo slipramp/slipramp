@@ -134,6 +134,9 @@ import type {
   GetStageGateScopeErrors,
   GetStageGateScopeResponses,
   GetTargetData,
+  GetTargetDependenciesData,
+  GetTargetDependenciesErrors,
+  GetTargetDependenciesResponses,
   GetTargetErrors,
   GetTargetGateScopeData,
   GetTargetGateScopeErrors,
@@ -1356,6 +1359,35 @@ export const getTarget = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/api/v1/targets/{targetId}",
+    ...options,
+  });
+
+/**
+ * Inspect current Target dependencies
+ *
+ * Lists direct dependencies and the last successful consumer of each publication.
+ */
+export const getTargetDependencies = <ThrowOnError extends boolean = false>(
+  options: Options<GetTargetDependenciesData, ThrowOnError>,
+): RequestResult<GetTargetDependenciesResponses, GetTargetDependenciesErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetTargetDependenciesResponses,
+    GetTargetDependenciesErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: "cookie",
+        name: "slipramp_session",
+        type: "apiKey",
+      },
+      {
+        key: "ProductBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/api/v1/targets/{targetId}/dependencies",
     ...options,
   });
 

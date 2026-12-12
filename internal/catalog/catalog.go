@@ -144,6 +144,7 @@ type Action struct {
 	Outputs          *ActionOutputs       `json:"outputs,omitempty"          yaml:"outputs,omitempty"`
 	Artifacts        map[string]Artifact  `json:"artifacts,omitempty"        yaml:"artifacts,omitempty"`
 	Inputs           map[string]Input     `json:"inputs,omitempty"           yaml:"inputs,omitempty"`
+	DependsOn        []ActionDependency   `json:"dependsOn,omitempty" yaml:"dependsOn,omitempty"`
 	Triggers         []Trigger            `json:"triggers,omitempty"         yaml:"triggers,omitempty"`
 	Gates            []string             `json:"gates,omitempty"            yaml:"gates,omitempty"`
 }
@@ -183,6 +184,7 @@ type ApplyInput struct {
 
 // Trigger declares one named source of automatic action Runs.
 type Trigger struct {
+	Dependency  *DependencyTrigger  `json:"dependency,omitempty" yaml:"dependency,omitempty"`
 	Name        string              `json:"name"                 yaml:"name"`
 	Git         *GitTrigger         `json:"git,omitempty"        yaml:"git,omitempty"`
 	PullRequest *PullRequestTrigger `json:"pullRequest,omitempty" yaml:"pullRequest,omitempty"`

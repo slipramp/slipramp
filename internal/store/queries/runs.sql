@@ -138,6 +138,7 @@ AND (
 AND (
     sqlc.narg(trigger_name)::text IS NULL
     OR source->'git'->>'triggerName' = sqlc.narg(trigger_name)
+    OR source->'dependency'->>'triggerName' = sqlc.narg(trigger_name)
     OR source->'pullRequest'->>'triggerName' = sqlc.narg(trigger_name)
     OR source->'schedule'->>'triggerName' = sqlc.narg(trigger_name)
 )
@@ -204,6 +205,7 @@ AND (
 AND (
     sqlc.narg(trigger_name)::text IS NULL
     OR source->'git'->>'triggerName' = sqlc.narg(trigger_name)
+    OR source->'dependency'->>'triggerName' = sqlc.narg(trigger_name)
     OR source->'pullRequest'->>'triggerName' = sqlc.narg(trigger_name)
     OR source->'schedule'->>'triggerName' = sqlc.narg(trigger_name)
 )

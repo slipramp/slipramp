@@ -1,4 +1,5 @@
 import { Anchor, Tooltip, UnstyledButton } from "@mantine/core";
+import { Link } from "react-router";
 import type { RunSource } from "~/api/generated";
 import { formatTimestamp } from "~/shared/display";
 
@@ -6,6 +7,15 @@ export function RunSourceLabel({
   source,
   timeZone,
 }: Readonly<{ source: RunSource; timeZone: string }>) {
+  if (source.type === "dependency") {
+    const cause = source.dependency;
+    if (!cause) return "Dependency";
+    return (
+      <Anchor component={Link} fz="inherit" to={`/runs/${cause.producerRunId}`}>
+        Dependency · {cause.triggerName}
+      </Anchor>
+    );
+  }
   if (source.type === "pull-request") {
     const pr = source.pullRequest;
     if (!pr) return "Pull request";

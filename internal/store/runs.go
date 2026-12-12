@@ -295,6 +295,9 @@ func (d *Database) CreateRun(
 			return run.Run{}, run.ErrGitRunSuperseded
 		}
 	}
+	if err := checkRunDependencies(ctx, queries, record); err != nil {
+		return run.Run{}, err
+	}
 	if err := bindPublishedOutputs(ctx, queries, &record); err != nil {
 		return run.Run{}, err
 	}

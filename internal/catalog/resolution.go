@@ -25,6 +25,7 @@ type EffectiveAction struct {
 	Outputs          *ActionOutputs `json:",omitempty"`
 	Artifacts        map[string]Artifact
 	Inputs           map[string]Input
+	DependsOn        []ActionDependency `json:",omitempty"`
 	Triggers         []Trigger
 	Gates            []string
 }
@@ -93,6 +94,7 @@ func (t Target) EffectiveAction(name string) (EffectiveAction, bool) {
 		Outputs:          outputs,
 		Artifacts:        resolveArtifacts(action.Artifacts),
 		Inputs:           resolveInputs(t.Metadata.Name, action.Inputs),
+		DependsOn:        slices.Clone(action.DependsOn),
 		Triggers:         cloneTriggers(action.Triggers),
 		Gates:            append([]string(nil), action.Gates...),
 	}, true
@@ -110,6 +112,9 @@ func cloneTriggers(input []Trigger) []Trigger {
 		if trigger.Git != nil {
 			git := *trigger.Git
 			cloned[index].Git = &git
+		}
+		if d := trigger.Dependency; d != nil {
+			cloned[index].Dependency = &DependencyTrigger{Inputs: slices.Clone(d.Inputs), Targets: slices.Clone(d.Targets), Always: d.Always}
 		}
 		if trigger.Schedule != nil {
 			schedule := *trigger.Schedule

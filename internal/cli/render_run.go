@@ -78,6 +78,9 @@ func renderRunReview(review api.RunReview) string {
 
 func renderRunSource(source api.RunSource) string {
 	result := string(source.Type)
+	if d := source.Dependency; d != nil {
+		result += fmt.Sprintf(" (trigger %s, producer %s)", d.TriggerName, d.ProducerRunID)
+	}
 	if source.Git != nil {
 		result += fmt.Sprintf(" (trigger %s, delivery %s)", source.Git.TriggerName, source.Git.DeliveryID)
 	}

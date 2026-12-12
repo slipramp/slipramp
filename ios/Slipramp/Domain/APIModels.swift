@@ -222,6 +222,8 @@ extension Components.Schemas.RunSource {
             "MCP"
         case .git:
             "Git trigger"
+        case .dependency:
+            dependency.map { "Dependency · \($0.triggerName)" } ?? "Dependency"
         case .pullRequest:
             pullRequest.map { "PR #\($0.number)" } ?? "Pull request"
         case .schedule:

@@ -133,6 +133,14 @@ func (d *Dispatcher) ProcessNext(ctx context.Context) (bool, error) {
 	}
 	startedAt := time.Now()
 
+	source := run.Source{Type: run.SourceTypeGit, Git: &run.GitRunSource{
+		TriggerName: delivery.TriggerName, DeliveryID: delivery.ID,
+	}}
+	if delivery.ProducerRunID != nil {
+		source = run.Source{Type: run.SourceTypeDependency, Dependency: &run.DependencyRunSource{
+			TriggerName: delivery.TriggerName, DeliveryID: delivery.ID, ProducerRunID: *delivery.ProducerRunID,
+		}}
+	}
 	idempotencyKey := delivery.ID.String()
 	revisionID := delivery.CatalogRevisionID
 	created, err := d.runs.CreateRun(ctx, run.CreateRequest{
@@ -143,15 +151,12 @@ func (d *Dispatcher) ProcessNext(ctx context.Context) (bool, error) {
 		CatalogRevisionID: &revisionID,
 		ReviewRequired:    delivery.ReviewRequired,
 		PerCommit:         delivery.PerCommit,
-		Source: run.Source{
-			Type: run.SourceTypeGit,
-			Git: &run.GitRunSource{
-				TriggerName: delivery.TriggerName,
-				DeliveryID:  delivery.ID,
-			},
-		},
-		IdempotencyKey: &idempotencyKey,
+		Source:            source,
+		IdempotencyKey:    &idempotencyKey,
 	})
+	if errors.Is(err, run.ErrDependencyWaiting) {
+		return true, nil
+	}
 	if errors.Is(err, run.ErrGitRunSuperseded) {
 		d.observer.ObserveGitTriggerDelivery(ctx, DeliveryAttemptSuperseded, time.Since(startedAt))
 		d.logger.Info(

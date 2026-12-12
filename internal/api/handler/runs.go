@@ -543,6 +543,9 @@ func apiRerunMode(value *run.RerunMode) *api.RunRerunMode {
 
 func apiRunSource(source run.Source, cloneURL string) api.RunSource {
 	response := api.RunSource{Type: api.RunSourceType(source.Type)}
+	if d := source.Dependency; d != nil {
+		response.Dependency = &api.DependencyRunSource{TriggerName: d.TriggerName, DeliveryID: d.DeliveryID, ProducerRunID: d.ProducerRunID}
+	}
 	if source.Git != nil {
 		response.Git = &api.GitRunSource{
 			TriggerName: api.CatalogName(source.Git.TriggerName),

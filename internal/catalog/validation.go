@@ -96,6 +96,7 @@ func ValidatePortable(input Catalog) Diagnostics {
 		diagnostics = append(diagnostics, validateTargetPortable(input, target, runtimes, gates)...)
 	}
 
+	diagnostics = append(diagnostics, validateTargetDependencies(input)...)
 	sortDiagnostics(diagnostics)
 
 	return diagnostics

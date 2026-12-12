@@ -671,6 +671,7 @@ func TestGetRepositoryCatalogMapsExpectedFailures(t *testing.T) {
 }
 
 type recordingCatalogService struct {
+	dependencies []catalog.DependencyStatus
 	calls        int
 	explainCalls int
 	repositoryID uuid.UUID
@@ -727,4 +728,9 @@ func (s *recordingCatalogService) ListTargets(
 	s.filter = filter
 
 	return s.targets, s.err
+}
+
+func (s *recordingCatalogService) GetTargetDependencies(_ context.Context, id uuid.UUID) ([]catalog.DependencyStatus, error) {
+	s.targetID = id
+	return s.dependencies, s.targetErr
 }

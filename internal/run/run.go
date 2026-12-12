@@ -34,6 +34,7 @@ const (
 	SourceTypeManual      SourceType = "manual"
 	SourceTypeAPI         SourceType = "api"
 	SourceTypeMCP         SourceType = "mcp"
+	SourceTypeDependency  SourceType = "dependency"
 	SourceTypeGit         SourceType = "git"
 	SourceTypePullRequest SourceType = "pull-request"
 	SourceTypeSchedule    SourceType = "schedule"
@@ -86,6 +87,7 @@ var (
 	ErrObservationConflict = errors.New("run observation conflict")
 	ErrReviewConflict      = errors.New("run review decision conflicts with current state")
 	ErrIdempotencyConflict = errors.New("run idempotency key conflict")
+	ErrDependencyWaiting   = errors.New("delivery has unfinished dependencies")
 	ErrGitRunSuperseded    = errors.New("git-triggered run superseded by a newer desired commit")
 	ErrScheduleOverlap     = errors.New("previous run from the named schedule is unfinished")
 	ErrScheduleNotFound    = errors.New("scheduled trigger not found in active catalog")
@@ -115,6 +117,7 @@ const (
 
 type Source struct {
 	Type        SourceType            `json:"type"`
+	Dependency  *DependencyRunSource  `json:"dependency,omitempty"`
 	Git         *GitRunSource         `json:"git,omitempty"`
 	PullRequest *PullRequestRunSource `json:"pullRequest,omitempty"`
 	Schedule    *ScheduleRunSource    `json:"schedule,omitempty"`
@@ -124,6 +127,12 @@ type Source struct {
 type GitRunSource struct {
 	TriggerName string    `json:"triggerName"`
 	DeliveryID  uuid.UUID `json:"deliveryId"`
+}
+
+type DependencyRunSource struct {
+	TriggerName   string    `json:"triggerName"`
+	DeliveryID    uuid.UUID `json:"deliveryId"`
+	ProducerRunID uuid.UUID `json:"producerRunId"`
 }
 
 type PullRequestRunSource struct {

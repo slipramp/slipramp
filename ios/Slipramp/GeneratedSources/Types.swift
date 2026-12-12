@@ -4226,6 +4226,78 @@ internal enum Components {
                 ])
             }
         }
+        /// - Remark: Generated from `#/components/schemas/ActionDependency`.
+        internal struct ActionDependency: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ActionDependency/target`.
+            internal var target: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ActionDependency/action`.
+            internal var action: Swift.String
+            /// Creates a new `ActionDependency`.
+            ///
+            /// - Parameters:
+            ///   - target:
+            ///   - action:
+            internal init(
+                target: Swift.String,
+                action: Swift.String
+            ) {
+                self.target = target
+                self.action = action
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case target
+                case action
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DependencyTrigger`.
+        internal struct DependencyTrigger: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DependencyTrigger/inputs`.
+            internal var inputs: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/DependencyTrigger/targets`.
+            internal var targets: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/DependencyTrigger/always`.
+            internal var always: Swift.Bool?
+            /// Creates a new `DependencyTrigger`.
+            ///
+            /// - Parameters:
+            ///   - inputs:
+            ///   - targets:
+            ///   - always:
+            internal init(
+                inputs: [Swift.String]? = nil,
+                targets: [Swift.String]? = nil,
+                always: Swift.Bool? = nil
+            ) {
+                self.inputs = inputs
+                self.targets = targets
+                self.always = always
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case inputs
+                case targets
+                case always
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.inputs = try container.decodeIfPresent(
+                    [Swift.String].self,
+                    forKey: .inputs
+                )
+                self.targets = try container.decodeIfPresent(
+                    [Swift.String].self,
+                    forKey: .targets
+                )
+                self.always = try container.decodeIfPresent(
+                    Swift.Bool.self,
+                    forKey: .always
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "inputs",
+                    "targets",
+                    "always"
+                ])
+            }
+        }
         /// Starts the Action for changes matching the Target watch patterns. By default the trigger delivers once per accepted head.
         ///
         /// - Remark: Generated from `#/components/schemas/GitTrigger`.
@@ -4343,25 +4415,27 @@ internal enum Components {
                 }
             }
         }
-        /// Exactly one of git, schedule, or pullRequest is present.
+        /// Exactly one of git, dependency, schedule, or pullRequest is present.
         ///
         /// - Remark: Generated from `#/components/schemas/ActionTrigger`.
         internal struct ActionTrigger: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ActionTrigger/name`.
             internal var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ActionTrigger/dependency`.
+            internal var dependency: Components.Schemas.DependencyTrigger?
             /// - Remark: Generated from `#/components/schemas/ActionTrigger/git`.
             internal var git: Components.Schemas.GitTrigger?
             /// - Remark: Generated from `#/components/schemas/ActionTrigger/pullRequest`.
             internal var pullRequest: Components.Schemas.PullRequestTrigger?
             /// - Remark: Generated from `#/components/schemas/ActionTrigger/schedule`.
             internal var schedule: Components.Schemas.ScheduleTrigger?
-            /// Requires an operator decision before a Git-triggered Run becomes eligible for assignment. Absence preserves direct execution.
+            /// Requires an operator decision before a Git or dependency Run becomes eligible for assignment. Absence preserves direct execution.
             ///
             /// - Remark: Generated from `#/components/schemas/ActionTrigger/review`.
             internal enum ReviewPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case required = "required"
             }
-            /// Requires an operator decision before a Git-triggered Run becomes eligible for assignment. Absence preserves direct execution.
+            /// Requires an operator decision before a Git or dependency Run becomes eligible for assignment. Absence preserves direct execution.
             ///
             /// - Remark: Generated from `#/components/schemas/ActionTrigger/review`.
             internal var review: Components.Schemas.ActionTrigger.ReviewPayload?
@@ -4389,13 +4463,15 @@ internal enum Components {
             ///
             /// - Parameters:
             ///   - name:
+            ///   - dependency:
             ///   - git:
             ///   - pullRequest:
             ///   - schedule:
-            ///   - review: Requires an operator decision before a Git-triggered Run becomes eligible for assignment. Absence preserves direct execution.
+            ///   - review: Requires an operator decision before a Git or dependency Run becomes eligible for assignment. Absence preserves direct execution.
             ///   - parameters:
             internal init(
                 name: Swift.String,
+                dependency: Components.Schemas.DependencyTrigger? = nil,
                 git: Components.Schemas.GitTrigger? = nil,
                 pullRequest: Components.Schemas.PullRequestTrigger? = nil,
                 schedule: Components.Schemas.ScheduleTrigger? = nil,
@@ -4403,6 +4479,7 @@ internal enum Components {
                 parameters: Components.Schemas.ActionTrigger.ParametersPayload? = nil
             ) {
                 self.name = name
+                self.dependency = dependency
                 self.git = git
                 self.pullRequest = pullRequest
                 self.schedule = schedule
@@ -4411,6 +4488,7 @@ internal enum Components {
             }
             internal enum CodingKeys: String, CodingKey {
                 case name
+                case dependency
                 case git
                 case pullRequest
                 case schedule
@@ -4422,6 +4500,10 @@ internal enum Components {
                 self.name = try container.decode(
                     Swift.String.self,
                     forKey: .name
+                )
+                self.dependency = try container.decodeIfPresent(
+                    Components.Schemas.DependencyTrigger.self,
+                    forKey: .dependency
                 )
                 self.git = try container.decodeIfPresent(
                     Components.Schemas.GitTrigger.self,
@@ -4445,6 +4527,7 @@ internal enum Components {
                 )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "name",
+                    "dependency",
                     "git",
                     "pullRequest",
                     "schedule",
@@ -4559,6 +4642,8 @@ internal enum Components {
             }
             /// - Remark: Generated from `#/components/schemas/Action/inputs`.
             internal var inputs: Components.Schemas.Action.InputsPayload?
+            /// - Remark: Generated from `#/components/schemas/Action/dependsOn`.
+            internal var dependsOn: [Components.Schemas.ActionDependency]?
             /// - Remark: Generated from `#/components/schemas/Action/triggers`.
             internal var triggers: [Components.Schemas.ActionTrigger]?
             /// - Remark: Generated from `#/components/schemas/Action/gates`.
@@ -4581,6 +4666,7 @@ internal enum Components {
             ///   - outputs:
             ///   - artifacts:
             ///   - inputs:
+            ///   - dependsOn:
             ///   - triggers:
             ///   - gates:
             internal init(
@@ -4599,6 +4685,7 @@ internal enum Components {
                 outputs: Components.Schemas.ActionOutputs? = nil,
                 artifacts: Components.Schemas.Action.ArtifactsPayload? = nil,
                 inputs: Components.Schemas.Action.InputsPayload? = nil,
+                dependsOn: [Components.Schemas.ActionDependency]? = nil,
                 triggers: [Components.Schemas.ActionTrigger]? = nil,
                 gates: [Components.Schemas.CatalogName]? = nil
             ) {
@@ -4617,6 +4704,7 @@ internal enum Components {
                 self.outputs = outputs
                 self.artifacts = artifacts
                 self.inputs = inputs
+                self.dependsOn = dependsOn
                 self.triggers = triggers
                 self.gates = gates
             }
@@ -4636,6 +4724,7 @@ internal enum Components {
                 case outputs
                 case artifacts
                 case inputs
+                case dependsOn
                 case triggers
                 case gates
             }
@@ -5235,6 +5324,7 @@ internal enum Components {
             case api = "api"
             case mcp = "mcp"
             case git = "git"
+            case dependency = "dependency"
             case schedule = "schedule"
             case pullRequest = "pull-request"
             case promotion = "promotion"
@@ -5252,6 +5342,37 @@ internal enum Components {
             case pending = "pending"
             case approved = "approved"
             case rejected = "rejected"
+        }
+        /// - Remark: Generated from `#/components/schemas/DependencyRunSource`.
+        internal struct DependencyRunSource: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DependencyRunSource/triggerName`.
+            internal var triggerName: Components.Schemas.CatalogName
+            /// - Remark: Generated from `#/components/schemas/DependencyRunSource/deliveryId`.
+            internal var deliveryId: Swift.String
+            /// The successful upstream Run that first requested this delivery.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DependencyRunSource/producerRunId`.
+            internal var producerRunId: Swift.String
+            /// Creates a new `DependencyRunSource`.
+            ///
+            /// - Parameters:
+            ///   - triggerName:
+            ///   - deliveryId:
+            ///   - producerRunId: The successful upstream Run that first requested this delivery.
+            internal init(
+                triggerName: Components.Schemas.CatalogName,
+                deliveryId: Swift.String,
+                producerRunId: Swift.String
+            ) {
+                self.triggerName = triggerName
+                self.deliveryId = deliveryId
+                self.producerRunId = producerRunId
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case triggerName
+                case deliveryId
+                case producerRunId
+            }
         }
         /// - Remark: Generated from `#/components/schemas/GitRunSource`.
         internal struct GitRunSource: Codable, Hashable, Sendable {
@@ -5387,6 +5508,8 @@ internal enum Components {
             ///
             /// - Remark: Generated from `#/components/schemas/RunSource/type`.
             internal var _type: Components.Schemas.RunSourceType
+            /// - Remark: Generated from `#/components/schemas/RunSource/dependency`.
+            internal var dependency: Components.Schemas.DependencyRunSource?
             /// - Remark: Generated from `#/components/schemas/RunSource/git`.
             internal var git: Components.Schemas.GitRunSource?
             /// - Remark: Generated from `#/components/schemas/RunSource/pullRequest`.
@@ -5399,18 +5522,21 @@ internal enum Components {
             ///
             /// - Parameters:
             ///   - _type: Boundary that submitted the Run.
+            ///   - dependency:
             ///   - git:
             ///   - pullRequest:
             ///   - schedule:
             ///   - promotion:
             internal init(
                 _type: Components.Schemas.RunSourceType,
+                dependency: Components.Schemas.DependencyRunSource? = nil,
                 git: Components.Schemas.GitRunSource? = nil,
                 pullRequest: Components.Schemas.PullRequestRunSource? = nil,
                 schedule: Components.Schemas.ScheduleRunSource? = nil,
                 promotion: Components.Schemas.PromotionRunSource? = nil
             ) {
                 self._type = _type
+                self.dependency = dependency
                 self.git = git
                 self.pullRequest = pullRequest
                 self.schedule = schedule
@@ -5418,6 +5544,7 @@ internal enum Components {
             }
             internal enum CodingKeys: String, CodingKey {
                 case _type = "type"
+                case dependency
                 case git
                 case pullRequest
                 case schedule
@@ -8767,7 +8894,7 @@ internal enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/api/v1/runs/GET/query/source`.
                 internal var source: Components.Schemas.RunSourceType?
-                /// Limit results to one automatic trigger name. Requires source to be git, schedule, or pull-request.
+                /// Limit results to one automatic trigger name. Requires source to be git, dependency, schedule, or pull-request.
                 ///
                 /// - Remark: Generated from `#/paths/api/v1/runs/GET/query/triggerName`.
                 internal var triggerName: Components.Schemas.CatalogName?
@@ -8822,7 +8949,7 @@ internal enum Operations {
                 ///   - targetId: Limit results to one durable Target.
                 ///   - action: Limit results to one Action name.
                 ///   - source: Limit results to one Run source type.
-                ///   - triggerName: Limit results to one automatic trigger name. Requires source to be git, schedule, or pull-request.
+                ///   - triggerName: Limit results to one automatic trigger name. Requires source to be git, dependency, schedule, or pull-request.
                 ///   - commitSha: Limit results to Runs pinned to this full Git object ID. Requires repositoryId.
                 ///   - inputArtifactId: Limit results to Runs that consume this exact artifact.
                 ///   - cluster: Limit results to Runs assigned to one execution cluster.

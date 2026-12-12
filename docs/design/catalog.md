@@ -134,7 +134,7 @@ an optional `targetOutput.name`. Catalog validation checks publisher declaration
 Run creation checks the current set for the requested key.
 
 An Action with `reconcile` or `operation` intent can define a fixed plan and
-apply pair for manual, API, and per-commit Git Runs. Put both commands in
+apply pair for manual, API, dependency, and per-commit Git Runs. Put both commands in
 `phases`. Action-level `inputs` bind published Target outputs for the
 plan Job alone. Their names must be distinct from apply inputs. The plan
 declares the output and each apply input names its source
@@ -196,8 +196,17 @@ An Action trigger has a DNS-label name, selects exactly one source variant, and
 may supply static parameters validated by those same parameter rules. A `git`
 trigger reacts to the containing Target's `watch` paths and may opt into Run
 review. A `schedule` trigger supplies a validated five-field UTC cron
-expression. Both variants resolve published Target outputs at Run creation and reject Actions that require explicit Artifact selection;
-scheduled triggers also reject `review` because Run review remains Git-only.
+expression. A `dependency` trigger selects published input names or ordering
+Targets declared by the Action. Git, dependency and schedule triggers resolve
+published inputs at Run creation. Automatic triggers reject explicit Artifact
+selection. A single-command Git or dependency trigger can request review.
+A phased Action puts review on apply.
+
+Published inputs and `dependsOn` entries form a directed graph of Targets in
+one Repository. The catalog rejects cycles, including self-references, and
+checks ordering Action names. Each ordering Target can appear once per Action.
+A dependency trigger selects one or more distinct `inputs` or `targets`.
+See [Target dependencies](./runs.md#target-dependencies).
 
 ```yaml
 triggers:

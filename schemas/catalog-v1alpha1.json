@@ -587,6 +587,28 @@
                       ]
                     }
                   },
+                  "dependsOn": {
+                    "type": [
+                      "null",
+                      "array"
+                    ],
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "target": {
+                          "type": "string"
+                        },
+                        "action": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "target",
+                        "action"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
                   "triggers": {
                     "type": [
                       "null",
@@ -595,6 +617,49 @@
                     "items": {
                       "type": "object",
                       "properties": {
+                        "dependency": {
+                          "type": "object",
+                          "properties": {
+                            "inputs": {
+                              "type": [
+                                "null",
+                                "array"
+                              ],
+                              "items": {
+                                "type": "string"
+                              },
+                              "minItems": 1,
+                              "uniqueItems": true
+                            },
+                            "targets": {
+                              "type": [
+                                "null",
+                                "array"
+                              ],
+                              "items": {
+                                "type": "string"
+                              },
+                              "minItems": 1,
+                              "uniqueItems": true
+                            },
+                            "always": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false,
+                          "anyOf": [
+                            {
+                              "required": [
+                                "inputs"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "targets"
+                              ]
+                            }
+                          ]
+                        },
                         "name": {
                           "type": "string"
                         },
@@ -637,7 +702,7 @@
                         },
                         "review": {
                           "type": "string",
-                          "description": "Requires an operator decision before a Git-triggered Run becomes eligible for assignment.",
+                          "description": "Requires an operator decision before a Git or dependency Run becomes eligible for assignment.",
                           "enum": [
                             "required"
                           ]
@@ -652,6 +717,11 @@
                       ],
                       "additionalProperties": false,
                       "oneOf": [
+                        {
+                          "required": [
+                            "dependency"
+                          ]
+                        },
                         {
                           "required": [
                             "git"
@@ -674,8 +744,17 @@
                         ]
                       },
                       "then": {
-                        "required": [
-                          "git"
+                        "anyOf": [
+                          {
+                            "required": [
+                              "git"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "dependency"
+                            ]
+                          }
                         ]
                       }
                     }
@@ -731,8 +810,17 @@
                               ]
                             }
                           },
-                          "required": [
-                            "git"
+                          "anyOf": [
+                            {
+                              "required": [
+                                "git"
+                              ]
+                            },
+                            {
+                              "required": [
+                                "dependency"
+                              ]
+                            }
                           ],
                           "not": {
                             "required": [
