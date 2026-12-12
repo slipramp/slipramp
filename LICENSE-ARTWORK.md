@@ -10,6 +10,7 @@ The Slipramp artwork listed below is licensed under the [Creative Commons Attrib
 - `web/app/features/mascot/assets/`
 - `web/site/mountain-meadow.webp`
 - `web/site/lakeside.webp`
+- `web/site/laptop-typing.webp` (higher-resolution adaptation of the laptop typing sprite for the public site)
 - `ios/Slipramp/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png`
 - `ios/Slipramp/Resources/Mascots/`
 - `ios/Slipramp/Resources/slipramp-mark-master.png`

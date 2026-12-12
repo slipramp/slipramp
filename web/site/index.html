@@ -5,12 +5,12 @@
     <meta content="width=device-width, initial-scale=1" name="viewport" />
     <meta
       name="description"
-      content="Slipramp is a self-hosted control plane for homelabs, teams, and AI agents. Run Terraform, OpenTofu, Ansible, and your own scripts across your Kubernetes clusters."
+      content="Preview infrastructure changes in GitHub, run Terraform and Ansible on Kubernetes, and promote tested releases with Kargo. Built for homelabs, teams, and AI agents."
     />
     <meta content="#d9efff" name="theme-color" />
     <meta content="Slipramp · A happier place for your infra" property="og:title" />
     <meta
-      content="A self-hosted GitOps control plane for homelabs, teams, and AI agents."
+      content="Preview changes before you merge, run your tools on Kubernetes, and trace every result back to Git. For homelabs, teams, and AI agents."
       property="og:description"
     />
     <meta content="website" property="og:type" />
@@ -41,8 +41,9 @@
         </button>
         <nav aria-label="Primary" id="navigation">
           <a href="/#features">Features</a>
-          <a href="/#how-it-works">How it works</a>
           <a href="/#agents">Agents</a>
+          <a href="/#kargo">Kargo</a>
+          <a href="/#how-it-works">How it works</a>
           <a href="https://github.com/slipramp/slipramp#documentation"
             >Docs <svg class="icon" aria-hidden="true"><use href="/icons.svg#external" /></svg
           ></a>
@@ -79,8 +80,11 @@
           </p>
           <h1>A happier place <span>for your infra</span></h1>
           <p class="hero-lede">
-            <span>Slipramp is a self-hosted control plane for homelabs, teams, and AI agents.</span>
-            Run Terraform, OpenTofu, Ansible, and your own scripts across your Kubernetes clusters.
+            <span
+              >Preview changes before you merge, run your tools on Kubernetes, and trace every
+              result back to Git.</span
+            >
+            Built for homelabs, teams, and AI agents.
           </p>
           <div class="hero-actions">
             <a
@@ -113,9 +117,6 @@
             <svg aria-hidden="true"><use href="/icons.svg#terraform" /></svg>Terraform
           </li>
           <li>
-            <svg aria-hidden="true"><use href="/icons.svg#opentofu" /></svg>OpenTofu
-          </li>
-          <li>
             <svg aria-hidden="true"><use href="/icons.svg#ansible" /></svg>Ansible
           </li>
           <li>
@@ -128,10 +129,6 @@
       </section>
 
       <section class="features shell" id="features">
-        <p class="eyebrow">
-          <svg class="icon" aria-hidden="true"><use href="/icons.svg#mountains" /></svg> Interactive
-          example
-        </p>
         <h2>From pull request to production.</h2>
         <nav aria-label="Feature examples">
           <a href="#pull-requests">
@@ -142,9 +139,9 @@
             <svg class="icon" aria-hidden="true"><use href="/icons.svg#plan" /></svg>
             <span><span>Plan &amp; </span>Apply</span>
           </a>
-          <a href="#target-outputs">
+          <a href="#target-outputs" aria-label="Connect your tools">
             <svg class="icon" aria-hidden="true"><use href="/icons.svg#outputs" /></svg>
-            <span><span>Target </span>Outputs</span>
+            <span>Connect<span> your tools</span></span>
           </a>
           <a href="#run-history">
             <svg class="icon" aria-hidden="true"><use href="/icons.svg#history" /></svg>
@@ -158,15 +155,15 @@
 
         <article id="pull-requests">
           <div>
-            <h3>See what will change before you merge.</h3>
+            <h3>Catch surprises in the pull request.</h3>
             <p>
-              You open a GitHub pull request to add a bucket for nightly backups. Slipramp runs a
-              Terraform preview for the affected Target and updates one comment as you push changes.
+              Adding a bucket for nightly backups? Check that Terraform will create it without
+              deleting anything else. Slipramp updates the same GitHub comment with each push.
             </p>
             <a
               href="https://github.com/slipramp/slipramp/blob/main/docs/CONFIGURATION.md#github-pull-request-previews"
             >
-              Configure PR previews
+              Add previews to GitHub
               <svg class="icon" aria-hidden="true"><use href="/icons.svg#external" /></svg>
             </a>
           </div>
@@ -204,13 +201,13 @@
 
         <article id="plan-apply">
           <div>
-            <h3>Apply the plan you reviewed.</h3>
+            <h3>Apply exactly what you approved.</h3>
             <p>
-              After you merge, Terraform creates a fresh plan. For Actions that require review,
-              Slipramp waits for approval and applies that exact plan.
+              After you merge, review the new Terraform plan for the bucket and its versioning
+              settings. Slipramp applies that saved plan. You decide which changes need review.
             </p>
             <a href="https://github.com/slipramp/slipramp/blob/main/docs/design/plan-apply-runs.md">
-              Set up plan and apply
+              Set up plan reviews
               <svg class="icon" aria-hidden="true"><use href="/icons.svg#external" /></svg>
             </a>
           </div>
@@ -231,7 +228,7 @@
             <footer>
               2 / 5
               <a href="#target-outputs"
-                >See the output
+                >Use the bucket in Ansible
                 <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg
               ></a>
             </footer>
@@ -240,27 +237,27 @@
 
         <article id="target-outputs">
           <div>
-            <h3>Pass the bucket name to Ansible.</h3>
+            <h3>Skip the copy and paste.</h3>
             <p>
-              Once Terraform succeeds, the storage Target publishes the bucket name. The next
-              Ansible Run uses that value to configure backups on your hosts. The input stays fixed
-              even if the bucket changes later.
+              Change the backup bucket in Terraform and Ansible picks up the new name on its next
+              run. Your playbook stays the same.
             </p>
             <a href="https://docs.slipramp.com/guides/use-artifacts/">
-              Connect two Targets
+              Share values between tools
               <svg class="icon" aria-hidden="true"><use href="/icons.svg#external" /></svg>
             </a>
           </div>
           <figure>
             <figcaption>
               <svg class="icon" aria-hidden="true"><use href="/icons.svg#outputs" /></svg>
-              hosts / deploy <span>catalog.yaml</span>
+              Nightly backups <span>hosts</span>
             </figcaption>
-            <pre class="example"><code><b>inputs:</b>
-  <b>bucket-name:</b>
-    <b>targetOutput:</b>
-      <b>target:</b> storage
-      <b>action:</b> sync</code></pre>
+            <div class="example">
+              <h4>Terraform created the bucket</h4>
+              <p>Bucket name <code>homelab-backups</code></p>
+              <h4>Ansible configured the hosts</h4>
+              <p>Destination <code>s3://homelab-backups</code></p>
+            </div>
             <footer>
               3 / 5
               <a href="#run-history"
@@ -273,14 +270,13 @@
 
         <article id="run-history">
           <div>
-            <h3>Trace each Run back to Git.</h3>
+            <h3>Find the commit behind a change.</h3>
             <p>
-              Which commit created the bucket? The storage Target groups Runs by checkout commit.
-              Compare the preview on the pull request with the apply on main, then open the logs and
-              Artifacts for either Run.
+              When a backup fails, start with the last change to storage. Open the logs from that
+              commit and compare what Terraform did with the preview your team reviewed.
             </p>
             <a href="https://github.com/slipramp/slipramp/blob/main/docs/CLI.md">
-              Inspect Runs in the CLI
+              Look up a run from the CLI
               <svg class="icon" aria-hidden="true"><use href="/icons.svg#external" /></svg>
             </a>
           </div>
@@ -315,8 +311,8 @@
           <div>
             <h3>Ask your agent what changed.</h3>
             <p>
-              With read-only access through MCP, your agent can check Run history and read logs. To
-              start or cancel Runs, it needs write access and the Operator role or higher.
+              Stay in your editor while your agent checks the logs and finds the commit. Read-only
+              access through MCP lets it investigate without giving it permission to make changes.
             </p>
             <a href="https://github.com/slipramp/slipramp/blob/main/docs/MCP.md">
               Connect an agent with MCP
@@ -329,15 +325,15 @@
               MCP agent <span>Read only</span>
             </figcaption>
             <div class="example">
-              <h4>What did the last storage Run change?</h4>
+              <h4>Which commit created our backup bucket?</h4>
               <div class="calls">
                 <code>list_runs</code>
                 <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg>
                 <code>read_run_log</code>
               </div>
               <p>
-                The apply log for commit e24af52 shows two new resources. Terraform created the
-                backup bucket and its versioning configuration.
+                Commit e24af52, the merge of PR #42. The Terraform log shows it created
+                homelab-backups and its versioning configuration.
               </p>
             </div>
             <footer>
@@ -351,62 +347,106 @@
         </article>
       </section>
 
+      <section class="kargo" id="kargo" aria-labelledby="kargo-title">
+        <div class="shell">
+          <div class="release-copy">
+            <p class="eyebrow">
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#package" /></svg>
+              Kargo integration
+            </p>
+            <h2 id="kargo-title">Add guardrails around app delivery.</h2>
+            <p>
+              See what’s in staging and production. When a build passes your checks, promote it
+              through your existing Kargo pipeline.
+            </p>
+            <ul>
+              <li>
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#check" /></svg> Preview
+                Git and Argo CD changes.
+              </li>
+              <li>
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#check" /></svg> Pause
+                releases or set weekly windows.
+              </li>
+              <li>
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#check" /></svg> Track
+                approvals and Kargo’s final result.
+              </li>
+            </ul>
+            <a href="https://docs.slipramp.com/concepts/promotions/">
+              Explore Kargo promotions
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg>
+            </a>
+          </div>
+          <figure class="release">
+            <figcaption>
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#pipeline" /></svg>
+              backup-api <span>Sample release</span>
+            </figcaption>
+            <ol>
+              <li>Development <code>v2.4.0</code><strong>Verified</strong></li>
+              <li>Staging <code class="staging">v2.4.0</code><strong>Verified</strong></li>
+              <li>Production <code class="production">v2.3.1</code><strong>Current</strong></li>
+            </ol>
+            <footer>
+              <output>Ready to promote</output>
+              <button class="button primary" type="button" hidden>Promote v2.4.0</button>
+            </footer>
+          </figure>
+        </div>
+      </section>
+
       <section class="workflow shell" id="how-it-works">
         <p class="eyebrow">
           <svg class="icon" aria-hidden="true"><use href="/icons.svg#pines" /></svg> How it works
         </p>
-        <h2>Your tools, on your clusters.</h2>
+        <h2>Close your laptop. The work keeps going.</h2>
         <ol>
           <li>
             <span class="pose blueprint" aria-hidden="true"></span>
-            <h3>Define Actions in Git</h3>
+            <h3>Give your scripts a harness</h3>
             <p>
-              Group commands into Targets in your Git repository. Each Action can use your existing
-              container images and scripts.
+              Your team can run Terraform and Ansible without installing either tool or storing
+              cloud API keys on their laptops.
             </p>
             <a href="https://github.com/slipramp/slipramp/tree/main/examples/infrastructure-ops"
-              >Browse an example
+              >See an example repository
               <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg
             ></a>
           </li>
           <li>
             <span class="pose marshal" aria-hidden="true"></span>
-            <h3>Start a Run</h3>
+            <h3>Automate routine jobs</h3>
             <p>
-              Start a Run from the web, CLI, API, or an AI agent via MCP. Automate recurring work
-              with Git triggers or schedules.
+              Schedule nightly backups or check your configuration whenever it changes in Git. You
+              can still run either on demand.
             </p>
-            <a href="https://github.com/slipramp/slipramp/blob/main/docs/MCP.md"
-              >Connect with MCP
+            <a
+              href="https://github.com/slipramp/slipramp/blob/main/docs/design/runs.md#scheduled-action-triggers"
+              >Set up a schedule
               <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg
             ></a>
           </li>
           <li>
             <span class="pose server" aria-hidden="true"></span>
-            <h3>Execute in Kubernetes</h3>
+            <h3>Keep your clusters private</h3>
             <p>
-              Each cluster’s Controller starts Jobs and streams logs. Every Job checks out the exact
-              Git commit for its Run.
+              Start jobs and follow live logs from one place, even when your clusters are on
+              different private networks.
             </p>
-            <a href="https://github.com/slipramp/slipramp/blob/main/docs/DESIGN.md"
-              >Explore the architecture
+            <a
+              href="https://github.com/slipramp/slipramp/blob/main/docs/INSTALLATION.md#deployment-topology"
+              >Connect a cluster
               <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg
             ></a>
           </li>
         </ol>
-        <p class="kargo">
-          Using Kargo? Promote eligible Freight to a Stage with optional reviews and release gates.
-          <a href="https://docs.slipramp.com/concepts/promotions/"
-            >Explore Promotions
-            <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg
-          ></a>
-        </p>
       </section>
 
       <section class="closing">
         <img alt="" src="/lakeside.webp" loading="lazy" width="2172" height="724" />
-        <h2>Give your tools a home.</h2>
-        <p>Self-hosted. Open source. <a href="/privacy/">No product analytics.</a></p>
+        <h2>Start with one script.</h2>
+        <p>Run it on your own cluster. <a href="/privacy/">Keep your code and logs private.</a></p>
         <a
           class="button primary"
           href="https://github.com/slipramp/slipramp/blob/main/docs/INSTALLATION.md"
