@@ -602,7 +602,7 @@ function RunWorkspace({
             <Group justify="space-between" pr="sm" wrap="nowrap">
               <Text fw={650}>Lifecycle</Text>
               <Group gap="xs" justify="flex-end">
-                <Badge color={runStatusColor(run)} variant="light">
+                <Badge className="status-badge" color={runStatusColor(run)} variant="light">
                   {lifecycleStageLabel(selectedStage, run)}
                 </Badge>
                 {phaseBadge}
@@ -831,7 +831,7 @@ function RunDetails({
 
 function RunStatusBadge({ run }: Readonly<{ run: Run }>) {
   return (
-    <Badge color={runStatusColor(run)} variant="light">
+    <Badge className="status-badge" color={runStatusColor(run)} variant="light">
       {runStatusLabel(run)}
     </Badge>
   );

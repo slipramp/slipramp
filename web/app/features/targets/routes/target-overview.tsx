@@ -262,7 +262,7 @@ function ScheduledActions({
                         )}
                       </Table.Td>
                       <Table.Td>
-                        <Badge color={presentation.color} variant="light">
+                        <Badge className="status-badge" color={presentation.color} variant="light">
                           {presentation.label}
                         </Badge>
                       </Table.Td>
@@ -310,7 +310,7 @@ function TargetReconciliation({
     <Stack gap="md">
       <SectionHeader
         actions={
-          <Badge color={presentation.color} size="lg" variant="light">
+          <Badge className="status-badge" color={presentation.color} size="lg" variant="light">
             {presentation.label}
           </Badge>
         }
@@ -370,7 +370,7 @@ function SyncCheckpoint({
               {timestampLabel} <RelativeTime inherit value={timestampValue} />
             </Text>
           ) : null}
-          <Badge color={syncCheckpointColor(checkpoint)} variant="light">
+          <Badge className="status-badge" color={syncCheckpointColor(checkpoint)} variant="light">
             {syncCheckpointResult(checkpoint)}
           </Badge>
           {checkpoint.relevanceCommit ? (

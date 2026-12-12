@@ -138,7 +138,7 @@ export function SearchParamFilters({
   const active = filters.some((filter) => filter.active);
 
   return (
-    <Paper className="filter-panel" p="md" withBorder>
+    <Paper p="md" withBorder>
       <Form ref={formRef} method="get" onChange={handleChange} onSubmit={handleSubmit} replace>
         {preserve.flatMap((name) =>
           searchParams
@@ -147,16 +147,18 @@ export function SearchParamFilters({
               <input key={`${name}:${index}`} name={name} type="hidden" value={value} />
             )),
         )}
-        <Stack gap="md">
+        <Stack gap="xs">
           <Group justify="space-between">
             <Group gap="xs">
               <IconFilter aria-hidden size={17} stroke={1.8} />
               <Text fw={650} size="sm">
                 Filter results
               </Text>
-              <Badge color="gray" size="sm" variant="light">
-                Match all
-              </Badge>
+              {visibleFilters.length > 1 ? (
+                <Badge color="gray" size="sm" variant="light">
+                  Match all
+                </Badge>
+              ) : null}
             </Group>
             <Group gap="xs">
               {active ? (
@@ -194,11 +196,7 @@ export function SearchParamFilters({
             </Group>
           </Group>
 
-          {visibleFilters.length === 0 ? (
-            <Text c="dimmed" size="sm">
-              Showing all results. Add a filter to narrow the list.
-            </Text>
-          ) : (
+          {visibleFilters.length > 0 ? (
             <Stack gap="xs">
               {visibleFilters.map((filter, index) => (
                 <Group className="filter-clause" gap="xs" key={filter.name} wrap="nowrap">
@@ -228,7 +226,7 @@ export function SearchParamFilters({
                 </Group>
               ))}
             </Stack>
-          )}
+          ) : null}
         </Stack>
       </Form>
     </Paper>

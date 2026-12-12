@@ -34,14 +34,23 @@ export function PageHeader({
   return (
     <Stack className="page-header" gap="xs">
       {back}
-      <Stack gap={2}>
-        <Group gap="sm" wrap="wrap">
-          <Title order={1}>{title}</Title>
-          {badges}
-        </Group>
-        {typeof description === "string" ? <Text c="dimmed">{description}</Text> : description}
-      </Stack>
-      {details || actions ? (
+      <Group gap="md" justify="space-between">
+        <Stack gap={2} miw={0}>
+          <Group gap="sm">
+            <Title order={1}>{title}</Title>
+            {badges}
+          </Group>
+          {typeof description === "string" ? (
+            <Text c="dimmed" size="sm">
+              {description}
+            </Text>
+          ) : (
+            description
+          )}
+        </Stack>
+        {!details && actions}
+      </Group>
+      {details ? (
         <Group align="center" gap="md" wrap="wrap">
           {details}
           {actions ? (
@@ -125,7 +134,7 @@ export function EmptyState({
   title,
 }: Readonly<{ action?: ReactNode; description: ReactNode; title?: ReactNode }>) {
   return (
-    <Paper p="lg" withBorder>
+    <Paper className="empty-state" p="xl" withBorder>
       <Stack align="flex-start" gap="xs">
         {title ? <Text fw={650}>{title}</Text> : null}
         <Text c="dimmed" size="sm">

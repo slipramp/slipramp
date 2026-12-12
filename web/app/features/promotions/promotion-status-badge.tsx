@@ -9,6 +9,7 @@ export function PromotionStatusBadge({
     <Tooltip label={status.description} withArrow>
       <Badge
         aria-label={`${status.label}: ${status.description}`}
+        className="status-badge"
         color={status.color}
         variant="light"
       >

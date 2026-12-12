@@ -1,4 +1,16 @@
-import { Alert, Badge, Button, Grid, Group, Paper, Stack, Text, ThemeIcon } from "@mantine/core";
+import {
+  Alert,
+  Badge,
+  Button,
+  Divider,
+  Grid,
+  Group,
+  Paper,
+  Stack,
+  Text,
+  ThemeIcon,
+  Title,
+} from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import {
   IconActivityHeartbeat,
@@ -35,7 +47,7 @@ import {
   type ReadinessResponse,
 } from "~/api/generated";
 import { RelativeTime } from "~/shared/display-values";
-import { EmptyState, PageHeader, SectionHeader } from "~/shared/page";
+import { EmptyState, PageHeader } from "~/shared/page";
 import { problemDetail } from "~/shared/form-data";
 import { acknowledgementProblemIDs, inboxDestinationHref } from "~/features/inbox/inbox";
 import { pageTitle } from "~/shared/page-title";
@@ -145,7 +157,7 @@ export default function Inbox({ loaderData }: Route.ComponentProps) {
         title="Inbox"
       />
 
-      <Grid gap="xl">
+      <Grid gap="lg">
         <Grid.Col span={{ base: 12, lg: 8 }}>
           {inbox ? (
             <InboxContents inbox={inbox} />
@@ -158,9 +170,11 @@ export default function Inbox({ loaderData }: Route.ComponentProps) {
         </Grid.Col>
 
         <Grid.Col span={{ base: 12, lg: 4 }}>
-          <Stack gap="lg">
+          <Paper className="inbox-summary" withBorder>
             <RunActivity activity={inbox?.activity} />
+            <Divider />
             <TargetSyncStatus {...loaderData.targetSync} />
+            <Divider />
             <KargoStatus
               branchDriftError={loaderData.branchDriftError}
               branchDriftTotal={loaderData.branchDriftTotal}
@@ -169,7 +183,7 @@ export default function Inbox({ loaderData }: Route.ComponentProps) {
               newerFreightTotal={loaderData.newerFreightTotal}
               summary={loaderData.projectSummary}
             />
-          </Stack>
+          </Paper>
         </Grid.Col>
       </Grid>
     </Stack>
@@ -199,18 +213,13 @@ function InboxContents({ inbox }: Readonly<{ inbox: InboxProjection }>) {
   }
 
   return (
-    <Stack gap="xl">
+    <Stack gap="lg">
       {inbox.decisions.length > 0 ? (
-        <InboxSection
-          description="Requests waiting for an operator decision."
-          items={inbox.decisions}
-          title="Needs a decision"
-        />
+        <InboxSection items={inbox.decisions} title="Needs a decision" />
       ) : null}
       {inbox.problems.length > 0 ? (
         <InboxSection
           canAcknowledge={inbox.capabilities.acknowledgeProblems}
-          description="Current conditions that may need investigation."
           items={inbox.problems}
           title="Problems"
         />
@@ -221,12 +230,10 @@ function InboxContents({ inbox }: Readonly<{ inbox: InboxProjection }>) {
 
 function InboxSection({
   canAcknowledge = false,
-  description,
   items,
   title,
 }: Readonly<{
   canAcknowledge?: boolean;
-  description: string;
   items: InboxItem[];
   title: string;
 }>) {
@@ -235,49 +242,42 @@ function InboxSection({
   useAcknowledgementError(fetcher.data);
 
   return (
-    <Stack gap="sm">
-      <SectionHeader
-        actions={
-          <Group gap="xs">
-            <Badge color="gray" variant="light">
-              {items.length}
-            </Badge>
-            {canAcknowledge ? (
-              <fetcher.Form method="post">
-                {items.map((item) => (
-                  <input key={item.id} name="problemId" type="hidden" value={item.id} />
-                ))}
-                <Button
-                  leftSection={<IconCheck aria-hidden size={14} />}
-                  loading={acknowledgingAll}
-                  size="compact-sm"
-                  type="submit"
-                  variant="light"
-                >
-                  Acknowledge all
-                </Button>
-              </fetcher.Form>
-            ) : null}
-          </Group>
-        }
-        description={description}
-        title={title}
-      />
-      <Stack gap="sm">
-        {items.map((item) => (
-          <InboxItemCard
-            acknowledgementsEnabled={canAcknowledge}
-            bulkAcknowledgementPending={acknowledgingAll}
-            item={item}
-            key={item.id}
-          />
-        ))}
-      </Stack>
-    </Stack>
+    <Paper component="section" withBorder>
+      <Group gap="xs" justify="space-between" p="md">
+        <Group gap="xs">
+          <Title order={2}>{title}</Title>
+          <Badge variant="light">{items.length}</Badge>
+        </Group>
+        {canAcknowledge ? (
+          <fetcher.Form method="post">
+            {items.map((item) => (
+              <input key={item.id} name="problemId" type="hidden" value={item.id} />
+            ))}
+            <Button
+              leftSection={<IconCheck aria-hidden size={14} />}
+              loading={acknowledgingAll}
+              size="compact-sm"
+              type="submit"
+              variant="light"
+            >
+              Acknowledge all
+            </Button>
+          </fetcher.Form>
+        ) : null}
+      </Group>
+      {items.map((item) => (
+        <InboxRow
+          acknowledgementsEnabled={canAcknowledge}
+          bulkAcknowledgementPending={acknowledgingAll}
+          item={item}
+          key={item.id}
+        />
+      ))}
+    </Paper>
   );
 }
 
-function InboxItemCard({
+function InboxRow({
   acknowledgementsEnabled,
   bulkAcknowledgementPending,
   item,
@@ -292,49 +292,47 @@ function InboxItemCard({
   useAcknowledgementError(fetcher.data);
 
   return (
-    <Paper className="inbox-item" data-tone={presentation.tone} p="md" withBorder>
-      <Group align="flex-start" gap="md" wrap="nowrap">
-        <ThemeIcon color={presentation.color} size={38} variant="light">
-          <ItemIcon aria-hidden size={20} stroke={1.8} />
-        </ThemeIcon>
-        <Stack gap="xs" style={{ flex: 1, minWidth: 0 }}>
-          <Group align="flex-start" justify="space-between" wrap="wrap">
-            <Text fw={650} style={{ flex: "1 1 15rem", minWidth: 0 }}>
-              {item.title}
-            </Text>
-            <Group gap="xs" style={{ marginInlineStart: "auto" }} wrap="wrap">
-              <RelativeTime c="dimmed" size="xs" value={item.occurredAt} />
-              {acknowledgementsEnabled ? (
-                <fetcher.Form method="post">
-                  <input name="problemId" type="hidden" value={item.id} />
-                  <Button
-                    disabled={bulkAcknowledgementPending}
-                    loading={fetcher.state !== "idle"}
-                    size="compact-sm"
-                    type="submit"
-                    variant="subtle"
-                  >
-                    Acknowledge
-                  </Button>
-                </fetcher.Form>
-              ) : null}
-              <Button
-                component={Link}
-                rightSection={<IconArrowRight aria-hidden size={14} />}
-                size="compact-sm"
-                to={inboxDestinationHref(item.destination)}
-                variant="light"
-              >
-                {item.actionLabel}
-              </Button>
-            </Group>
-          </Group>
+    <Group className="inbox-item" align="flex-start" gap="sm" p="md" wrap="nowrap">
+      <ThemeIcon color={presentation.color} size={36} variant="light">
+        <ItemIcon aria-hidden size={20} stroke={1.8} />
+      </ThemeIcon>
+      <Group className="inbox-item-body" gap="sm">
+        <Stack gap={4} className="inbox-item-copy">
+          <Text fw={700} size="sm">
+            {item.title}
+          </Text>
           <Text c="dimmed" lineClamp={3} size="sm">
             {item.description}
           </Text>
+          <RelativeTime c="dimmed" size="xs" value={item.occurredAt} />
         </Stack>
+        <Group gap={4}>
+          {acknowledgementsEnabled ? (
+            <fetcher.Form method="post">
+              <input name="problemId" type="hidden" value={item.id} />
+              <Button
+                disabled={bulkAcknowledgementPending}
+                loading={fetcher.state !== "idle"}
+                size="compact-sm"
+                type="submit"
+                variant="subtle"
+              >
+                Acknowledge
+              </Button>
+            </fetcher.Form>
+          ) : null}
+          <Button
+            component={Link}
+            rightSection={<IconArrowRight aria-hidden size={14} />}
+            size="compact-sm"
+            to={inboxDestinationHref(item.destination)}
+            variant="light"
+          >
+            {item.actionLabel}
+          </Button>
+        </Group>
       </Group>
-    </Paper>
+    </Group>
   );
 }
 
@@ -362,40 +360,40 @@ const runActivityStyles = {
 
 function RunActivity({ activity }: Readonly<{ activity?: InboxProjection["activity"] }>) {
   return (
-    <Paper p="md" withBorder>
-      <Stack gap="md">
-        <Group gap="xs">
-          <ThemeIcon size="md" variant="light">
-            <IconActivityHeartbeat aria-hidden size={17} />
-          </ThemeIcon>
-          <Text fw={650}>In progress</Text>
-        </Group>
-        {activity ? (
-          <SummaryLinks
-            indicators={runActivityOptions.map(({ value, label }) => ({
-              ...runActivityStyles[value],
-              href: `/runs?activity=${value}`,
-              label,
-              value: activity[value],
-            }))}
-            emptyMessage="No runs in progress."
-          />
-        ) : (
-          <Text c="dimmed" size="sm">
-            Run activity is unavailable.
-          </Text>
-        )}
-        <Button
-          component={Link}
-          fullWidth
-          rightSection={<IconArrowRight aria-hidden size={14} />}
-          to="/runs"
-          variant="subtle"
-        >
-          View run history
-        </Button>
-      </Stack>
-    </Paper>
+    <Stack gap="xs" p="md" component="section">
+      <Group gap="xs">
+        <ThemeIcon color="teal" size="md" variant="light">
+          <IconActivityHeartbeat aria-hidden size={17} />
+        </ThemeIcon>
+        <Title order={2} size="md">
+          In progress
+        </Title>
+      </Group>
+      {activity ? (
+        <SummaryLinks
+          indicators={runActivityOptions.map(({ value, label }) => ({
+            ...runActivityStyles[value],
+            href: `/runs?activity=${value}`,
+            label,
+            value: activity[value],
+          }))}
+          emptyMessage="No runs in progress."
+        />
+      ) : (
+        <Text c="dimmed" size="sm">
+          Run activity is unavailable.
+        </Text>
+      )}
+      <Button
+        component={Link}
+        size="compact-sm"
+        rightSection={<IconArrowRight aria-hidden size={14} />}
+        to="/runs"
+        variant="subtle"
+      >
+        View run history
+      </Button>
+    </Stack>
   );
 }
 
@@ -405,49 +403,49 @@ function TargetSyncStatus({
   unknown,
 }: Readonly<{ error?: string; outOfSync?: number; unknown?: number }>) {
   return (
-    <Paper p="md" withBorder>
-      <Stack gap="md">
-        <Group gap="xs">
-          <ThemeIcon size="md" variant="light">
-            <IconTargetArrow aria-hidden size={17} />
-          </ThemeIcon>
-          <Text fw={650}>Target sync</Text>
-        </Group>
-        <SummaryLinks
-          indicators={[
-            {
-              color: "yellow",
-              href: targetFilterPath("syncStatus", "different"),
-              icon: IconArrowsDiff,
-              label: "Out of sync",
-              value: outOfSync,
-            },
-            {
-              color: "gray",
-              href: targetFilterPath("syncStatus", "unknown"),
-              icon: IconHelpCircle,
-              label: "Unknown",
-              value: unknown,
-            },
-          ]}
-          emptyMessage="No out-of-sync or unknown Targets."
-        />
-        {error ? (
-          <Text c="red" size="xs">
-            {error}
-          </Text>
-        ) : null}
-        <Button
-          component={Link}
-          fullWidth
-          rightSection={<IconArrowRight aria-hidden size={14} />}
-          to="/targets"
-          variant="subtle"
-        >
-          View all Targets
-        </Button>
-      </Stack>
-    </Paper>
+    <Stack gap="xs" p="md" component="section">
+      <Group gap="xs">
+        <ThemeIcon size="md" variant="light">
+          <IconTargetArrow aria-hidden size={17} />
+        </ThemeIcon>
+        <Title order={2} size="md">
+          Target sync
+        </Title>
+      </Group>
+      <SummaryLinks
+        indicators={[
+          {
+            color: "yellow",
+            href: targetFilterPath("syncStatus", "different"),
+            icon: IconArrowsDiff,
+            label: "Out of sync",
+            value: outOfSync,
+          },
+          {
+            color: "gray",
+            href: targetFilterPath("syncStatus", "unknown"),
+            icon: IconHelpCircle,
+            label: "Unknown",
+            value: unknown,
+          },
+        ]}
+        emptyMessage="No out-of-sync or unknown Targets."
+      />
+      {error ? (
+        <Text c="red" size="xs">
+          {error}
+        </Text>
+      ) : null}
+      <Button
+        component={Link}
+        size="compact-sm"
+        rightSection={<IconArrowRight aria-hidden size={14} />}
+        to="/targets"
+        variant="subtle"
+      >
+        View all Targets
+      </Button>
+    </Stack>
   );
 }
 
@@ -518,41 +516,41 @@ function KargoStatus({
   ] satisfies SummaryIndicator[];
 
   return (
-    <Paper p="md" withBorder>
-      <Stack gap="md">
-        <Group gap="xs">
-          <ThemeIcon size="md" variant="light">
-            <IconGitBranch aria-hidden size={17} />
-          </ThemeIcon>
-          <Text fw={650}>Kargo Projects</Text>
-        </Group>
-        <SummaryLinks indicators={indicators} emptyMessage="No Kargo conditions need attention." />
-        {error ? (
-          <Text c="red" size="xs">
-            {error}
-          </Text>
-        ) : null}
-        {branchDriftError ? (
-          <Text c="red" size="xs">
-            {branchDriftError}
-          </Text>
-        ) : null}
-        {newerFreightError ? (
-          <Text c="red" size="xs">
-            {newerFreightError}
-          </Text>
-        ) : null}
-        <Button
-          component={Link}
-          fullWidth
-          rightSection={<IconArrowRight aria-hidden size={14} />}
-          to="/promotion-stages"
-          variant="subtle"
-        >
-          View all Stages{summary ? ` · ${summary.stages}` : ""}
-        </Button>
-      </Stack>
-    </Paper>
+    <Stack gap="xs" p="md" component="section">
+      <Group gap="xs">
+        <ThemeIcon color="blue" size="md" variant="light">
+          <IconGitBranch aria-hidden size={17} />
+        </ThemeIcon>
+        <Title order={2} size="md">
+          Kargo Projects
+        </Title>
+      </Group>
+      <SummaryLinks indicators={indicators} emptyMessage="No Kargo conditions need attention." />
+      {error ? (
+        <Text c="red" size="xs">
+          {error}
+        </Text>
+      ) : null}
+      {branchDriftError ? (
+        <Text c="red" size="xs">
+          {branchDriftError}
+        </Text>
+      ) : null}
+      {newerFreightError ? (
+        <Text c="red" size="xs">
+          {newerFreightError}
+        </Text>
+      ) : null}
+      <Button
+        component={Link}
+        size="compact-sm"
+        rightSection={<IconArrowRight aria-hidden size={14} />}
+        to="/promotion-stages"
+        variant="subtle"
+      >
+        View all Stages{summary ? ` · ${summary.stages}` : ""}
+      </Button>
+    </Stack>
   );
 }
 
@@ -577,23 +575,22 @@ function SummaryLinks({
     );
   }
   return (
-    <Stack gap="xs">
+    <Stack gap={0}>
       {visible.map(({ color, href, icon: Icon, label, value }) => (
         <Button
           key={href}
           component={Link}
-          fz="sm"
+          className="inbox-indicator"
           fullWidth
-          justify="space-between"
+          justify="flex-start"
           leftSection={<Icon aria-hidden size={16} />}
           rightSection={
             <Badge color={color} size="lg" variant="light">
               {value ?? "—"}
             </Badge>
           }
-          size="md"
           to={href}
-          variant="default"
+          variant="subtle"
         >
           {label}
         </Button>
@@ -605,22 +602,21 @@ function SummaryLinks({
 function itemPresentation(kind: InboxItem["kind"]): {
   color: "orange" | "red" | "yellow";
   icon: TablerIcon;
-  tone: "critical" | "warning";
 } {
   switch (kind) {
     case "promotion-review":
-      return { color: "yellow", icon: IconGitPullRequest, tone: "warning" };
+      return { color: "yellow", icon: IconGitPullRequest };
     case "run-review":
-      return { color: "yellow", icon: IconChecklist, tone: "warning" };
+      return { color: "yellow", icon: IconChecklist };
     case "run-observation":
-      return { color: "orange", icon: IconActivityHeartbeat, tone: "warning" };
+      return { color: "orange", icon: IconActivityHeartbeat };
     case "repository-refresh":
-      return { color: "red", icon: IconGitBranch, tone: "critical" };
+      return { color: "red", icon: IconGitBranch };
     case "cluster-unreachable":
-      return { color: "red", icon: IconServerOff, tone: "critical" };
+      return { color: "red", icon: IconServerOff };
     case "git-trigger-failure":
     case "promotion-error":
-      return { color: "red", icon: IconAlertTriangle, tone: "critical" };
+      return { color: "red", icon: IconAlertTriangle };
   }
 }
 

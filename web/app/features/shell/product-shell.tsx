@@ -1,10 +1,8 @@
 import {
   ActionIcon,
   AppShell,
-  Badge,
   Box,
   Burger,
-  Button,
   Divider,
   Group,
   Menu,
@@ -12,7 +10,6 @@ import {
   ScrollArea,
   Stack,
   Text,
-  ThemeIcon,
   Tooltip,
   isMantineColorScheme,
   useMantineColorScheme,
@@ -51,6 +48,7 @@ import { Form, Link, useLocation, useNavigation } from "react-router";
 import type { ProductPrincipal } from "~/api/generated";
 import { ActivityRefreshControl, ActivityRefreshProvider } from "~/features/shell/activity-refresh";
 import { GlobalSearch } from "~/features/search/global-search";
+import { HeaderPattern } from "~/features/shell/header-pattern";
 import { Identity } from "~/shared/identity";
 import { PerformanceFooter } from "~/features/performance/performance-footer";
 import { TimeZoneControl } from "~/features/shell/time-zone-control";
@@ -138,7 +136,7 @@ function ProductShellLayout({
       navbar={{
         breakpoint: "md",
         collapsed: { desktop: !desktopOpened, mobile: !mobileOpened },
-        width: 272,
+        width: 236,
       }}
       padding={{ base: "md", sm: "xl" }}
     >
@@ -153,7 +151,8 @@ function ProductShellLayout({
       </Box>
 
       <AppShell.Header className="product-header">
-        <Box className="product-header-layout" px={{ base: "xs", sm: "xl" }}>
+        <HeaderPattern />
+        <Box className="product-header-layout" px={{ base: "xs", sm: "lg" }}>
           <Group className="product-header-identity" gap="xs" wrap="nowrap">
             <Burger
               aria-label={mobileOpened ? "Close navigation" : "Open navigation"}
@@ -162,11 +161,16 @@ function ProductShellLayout({
               opened={mobileOpened}
               size="sm"
             />
+            <Link aria-label="Slipramp home" className="product-brand" to="/">
+              <span aria-hidden="true" className="product-mark" />
+              <span className="product-name">Slipramp</span>
+            </Link>
             <Tooltip label={desktopOpened ? "Unpin navigation" : "Pin navigation"}>
               <ActionIcon
                 aria-label={desktopOpened ? "Unpin navigation" : "Pin navigation"}
                 onClick={toggleDesktopNavigation}
-                variant={desktopOpened ? "light" : "subtle"}
+                size="lg"
+                variant="subtle"
                 visibleFrom="md"
               >
                 {desktopOpened ? (
@@ -176,13 +180,6 @@ function ProductShellLayout({
                 )}
               </ActionIcon>
             </Tooltip>
-            <Link aria-label="Slipramp home" className="product-brand" to="/">
-              <span aria-hidden="true" className="product-mark" />
-              <span className="product-name">Slipramp</span>
-            </Link>
-            <Text c="dimmed" className="product-tagline" size="sm" visibleFrom="sm">
-              Infrastructure control plane
-            </Text>
           </Group>
           <GlobalSearch kargoEnabled={kargoEnabled} />
           <Group className="product-header-controls" gap="xs" h="100%" wrap="nowrap">
@@ -232,31 +229,24 @@ function ProductShellLayout({
         {principal ? (
           <AppShell.Section>
             <Divider mb="sm" />
-            <Stack gap="xs">
-              <Group justify="space-between" wrap="nowrap">
-                <Identity
-                  avatarSize={30}
-                  detail={
-                    <Text c="dimmed" size="xs">
-                      Signed in
-                    </Text>
-                  }
-                  name={principal.displayName}
-                />
-                <Badge variant="light">{principal.role}</Badge>
-              </Group>
+            <Group gap="xs" justify="space-between" px={4} wrap="nowrap">
+              <Identity
+                avatarSize={34}
+                detail={
+                  <Text c="dimmed" size="xs" tt="capitalize">
+                    {principal.role}
+                  </Text>
+                }
+                name={principal.displayName}
+              />
               <Form action="/logout" method="post">
-                <Button
-                  fullWidth
-                  leftSection={<IconLogout size={16} stroke={1.8} />}
-                  size="compact-sm"
-                  type="submit"
-                  variant="subtle"
-                >
-                  Log out
-                </Button>
+                <Tooltip label="Log out">
+                  <ActionIcon aria-label="Log out" size="lg" type="submit" variant="subtle">
+                    <IconLogout size={18} stroke={1.8} />
+                  </ActionIcon>
+                </Tooltip>
               </Form>
-            </Stack>
+            </Group>
           </AppShell.Section>
         ) : null}
       </AppShell.Navbar>
@@ -281,7 +271,7 @@ function NavigationGroup({
   const location = useLocation();
 
   return (
-    <Stack gap={4}>
+    <Stack gap={2}>
       <Text c="dimmed" className="navigation-label" fw={700} size="xs" tt="uppercase">
         {group.label}
       </Text>
@@ -298,18 +288,15 @@ function NavigationGroup({
         return (
           <NavLink
             active={active}
+            aria-current={active ? "page" : undefined}
             className="navigation-link"
             component={Link}
             key={item.to}
             label={item.label}
-            leftSection={
-              <ThemeIcon size={28} variant={active ? "filled" : "light"}>
-                <ItemIcon size={17} stroke={1.9} />
-              </ThemeIcon>
-            }
+            leftSection={<ItemIcon aria-hidden size={18} stroke={active ? 2 : 1.75} />}
             onClick={closeMobile}
             to={item.to}
-            variant="light"
+            variant="filled"
           />
         );
       })}

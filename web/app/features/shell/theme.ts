@@ -7,16 +7,16 @@ import {
 } from "@mantine/core";
 
 const lilac: MantineColorsTuple = [
-  "#f8f3ff",
-  "#eee5ff",
-  "#dccaff",
-  "#c7abff",
-  "#b28dfb",
-  "#a174f6",
-  "#955fef",
-  "#804bd5",
-  "#6d3eb8",
-  "#5b3597",
+  "#f5f3ff",
+  "#ede8ff",
+  "#dcd4ff",
+  "#c0aeff",
+  "#a184ff",
+  "#805bf0",
+  "#6038ce",
+  "#502ab7",
+  "#48269e",
+  "#402583",
 ];
 
 const mint: MantineColorsTuple = [
@@ -39,10 +39,10 @@ const sakura: MantineColorsTuple = [
   "#f7a8c7",
   "#ef83ad",
   "#e9679b",
-  "#e4518c",
-  "#cc3d78",
-  "#b53268",
-  "#9f2a59",
+  "#bd3269",
+  "#aa2259",
+  "#952252",
+  "#811e49",
 ];
 
 const sun: MantineColorsTuple = [
@@ -73,13 +73,18 @@ export const sliprampTheme = createTheme({
     '"Geist Mono Variable", "SFMono-Regular", Consolas, "Liberation Mono", monospace',
   headings: {
     fontFamily: '"Manrope Variable", "Avenir Next", "Segoe UI", sans-serif',
-    fontWeight: "700",
+    fontWeight: "750",
+    sizes: {
+      h1: { fontSize: "2rem", fontWeight: "800" },
+      h2: { fontSize: "1.375rem" },
+      h3: { fontSize: "1.125rem" },
+    },
   },
   primaryColor: "brand",
   components: {
     Anchor: { defaultProps: { size: "sm" } },
     Badge: Badge.extend({
-      defaultProps: { radius: "sm", tt: "capitalize" },
+      defaultProps: { radius: "xl", tt: "capitalize" },
       styles: (theme, { color = theme.primaryColor }) => ({
         root: {
           "--slipramp-badge-tone": getThemeColor(
@@ -90,6 +95,6 @@ export const sliprampTheme = createTheme({
       }),
     }),
     Button: { defaultProps: { radius: "md", size: "sm" } },
-    Paper: { defaultProps: { radius: "lg" } },
+    Paper: { defaultProps: { radius: "md" } },
   },
 });

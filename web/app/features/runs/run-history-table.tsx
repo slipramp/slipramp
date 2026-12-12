@@ -13,6 +13,7 @@ import { targetFilterPath } from "~/features/targets/target-filter";
 import { formatDuration, shortIdentifier } from "~/shared/display";
 import { RelativeTime } from "~/shared/display-values";
 import { Identity } from "~/shared/identity";
+import { EmptyState } from "~/shared/page";
 import { useTimeZone } from "~/shared/time-zone-preference";
 
 export function RunHistoryTable({
@@ -37,14 +38,10 @@ export function RunHistoryTable({
   const { timeZone } = useTimeZone();
 
   if (runs.length === 0) {
-    return (
-      <Paper p="md" withBorder>
-        <Text c="dimmed">{emptyMessage}</Text>
-      </Paper>
-    );
+    return <EmptyState description={emptyMessage} />;
   }
 
-  const minWidth = 820 + (showRevision ? 180 : 0) + (showSource ? 180 : 0);
+  const minWidth = 640 + (showRevision ? 150 : 0) + (showSource ? 150 : 0);
 
   return (
     <Paper withBorder>
@@ -53,9 +50,7 @@ export function RunHistoryTable({
           <Table.Thead>
             <Table.Tr>
               <Table.Th>{showTarget ? "Workload / run" : "Action / run"}</Table.Th>
-              <Table.Th miw={240} w={240}>
-                Status
-              </Table.Th>
+              <Table.Th>Status</Table.Th>
               <Table.Th>Execution</Table.Th>
               {showRevision ? <Table.Th>Revision</Table.Th> : null}
               {showSource ? <Table.Th>Source / actor</Table.Th> : null}
@@ -154,7 +149,7 @@ function RunStatus({ run }: Readonly<{ run: Run }>) {
   return (
     <Group gap="xs" justify="space-between" miw="max-content" wrap="nowrap">
       <Stack align="flex-start" gap={4}>
-        <Badge color={runStatusColor(run)} variant="light">
+        <Badge className="status-badge" color={runStatusColor(run)} variant="light">
           {runStatusLabel(run)}
         </Badge>
         {run.observationState === "unknown" ? (
@@ -232,7 +227,11 @@ function RunTiming({ run }: Readonly<{ run: Run }>) {
   return (
     <Stack gap={0}>
       <RelativeTime size="sm" value={run.createdAt} />
-      <Text c="dimmed" size="xs">
+      <Text
+        c="dimmed"
+        size="xs"
+        suppressHydrationWarning={Boolean(run.startedAt && !run.finishedAt)}
+      >
         {runtime}
       </Text>
     </Stack>

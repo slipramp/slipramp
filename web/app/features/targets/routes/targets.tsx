@@ -188,7 +188,7 @@ export default function TargetIndex({ loaderData }: Route.ComponentProps) {
           ) : (
             <>
               <Paper withBorder>
-                <Table.ScrollContainer minWidth={1080} type="native">
+                <Table.ScrollContainer minWidth={760} type="native">
                   <Table highlightOnHover verticalSpacing="sm">
                     <Table.Thead>
                       <Table.Tr>
@@ -315,7 +315,12 @@ function TargetReconciliationBadge({
   }
 
   return (
-    <Badge color={presentation.color} title={presentation.description} variant="light">
+    <Badge
+      className="status-badge"
+      color={presentation.color}
+      title={presentation.description}
+      variant="light"
+    >
       {presentation.label}
     </Badge>
   );

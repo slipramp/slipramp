@@ -2,6 +2,7 @@ import {
   ActionIcon,
   Box,
   Combobox,
+  Kbd,
   Modal,
   ScrollArea,
   Text,
@@ -9,7 +10,7 @@ import {
   useCombobox,
   useMantineTheme,
 } from "@mantine/core";
-import { useClickOutside, useMediaQuery } from "@mantine/hooks";
+import { useClickOutside, useMediaQuery, useOs } from "@mantine/hooks";
 import { IconSearch } from "@tabler/icons-react";
 import { useCallback, useEffect, useRef } from "react";
 import { useFetcher, useLocation, useNavigate, useNavigationType } from "react-router";
@@ -24,6 +25,7 @@ export function GlobalSearch({ kargoEnabled }: Readonly<{ kargoEnabled: boolean 
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const theme = useMantineTheme();
+  const os = useOs();
   const desktop = useMediaQuery(`(min-width: ${theme.breakpoints.md})`, true);
   const inputRef = useRef<HTMLInputElement>(null);
   const query = new URLSearchParams(location.search).get(searchPaletteParam);
@@ -149,6 +151,15 @@ export function GlobalSearch({ kargoEnabled }: Readonly<{ kargoEnabled: boolean 
         }
       }}
       placeholder={desktop ? "Search Slipramp" : placeholder}
+      rightSection={
+        desktop && !opened ? (
+          <Kbd aria-hidden size="xs">
+            {os === "macos" || os === "ios" ? "⌘ K" : "Ctrl K"}
+          </Kbd>
+        ) : null
+      }
+      rightSectionPointerEvents="none"
+      rightSectionWidth={60}
       defaultValue={query ?? ""}
     />
   );
