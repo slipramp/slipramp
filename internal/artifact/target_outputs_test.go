@@ -2,6 +2,7 @@ package artifact
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -37,7 +38,7 @@ func TestTargetOutputSet(t *testing.T) {
 	record := metadata.record
 	if contents.puts != 1 || !record.Sensitive ||
 		string(record.OutputSensitivity) != `{"auth":true,"empty":false,"settings":false,"subnet_ids":false}` {
-		t.Fatal("expected one sensitive source and only key sensitivity in metadata")
+		t.Fatal("expected one sensitive source and key sensitivity in metadata")
 	}
 	metadata.publication = &OutputPublication{ArtifactID: record.ID}
 	set, err := service.GetTargetOutputs(t.Context(), uuid.New())
@@ -80,5 +81,28 @@ func TestRejectInvalidOutputSets(t *testing.T) {
 	}
 	if contents.puts != 0 || metadata.record != nil {
 		t.Fatal("invalid output set persisted")
+	}
+}
+
+func TestOutputFingerprints(t *testing.T) {
+	digest := func(secret, value string) string {
+		t.Helper()
+		service := NewService(Dependencies{TokenKey: []byte(secret)})
+		body := `{"auth":{"sensitive":true,"value":` + value + `}}`
+		_, encoded, err := service.prepareOutputSet(&UploadRequest{SizeBytes: int64(len(body)), Body: strings.NewReader(body)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var hashes map[string]string
+		if json.Unmarshal(encoded, &hashes) != nil || len(hashes["auth"]) == 0 || strings.Contains(string(encoded), "token") {
+			t.Fatal("invalid fingerprint metadata")
+		}
+		return hashes["auth"]
+	}
+	const value = `{"token":"a","n":9007199254740992}`
+	original := digest("key", value)
+	if original != digest("key", `{ "n":9007199254740992, "token":"a" }`) ||
+		original == digest("key", `{"token":"a","n":9007199254740993}`) || original == digest("other", value) {
+		t.Fatal("fingerprints must ignore object order, preserve integers and depend on the secret")
 	}
 }

@@ -69,9 +69,9 @@ func (s *Service) Upload(ctx context.Context, request UploadRequest) (resultErr 
 		return fmt.Errorf("get existing output artifact: %w", err)
 	}
 
-	var sensitivity []byte
+	var sensitivity, fingerprints []byte
 	if runContext.Action.Outputs != nil && request.Name == catalog.TargetOutputsArtifact {
-		sensitivity, err = prepareOutputSet(&request)
+		sensitivity, fingerprints, err = s.prepareOutputSet(&request)
 		if err != nil {
 			return err
 		}
@@ -101,21 +101,22 @@ func (s *Service) Upload(ctx context.Context, request UploadRequest) (resultErr 
 
 	sealedAt := s.now().UTC()
 	record := Artifact{
-		ID:                artifactID,
-		ExecutionKind:     runContext.Kind,
-		RunID:             runContext.RunID,
-		Name:              request.Name,
-		Kind:              KindOutput,
-		State:             StateSealed,
-		MediaType:         mediaType,
-		SizeBytes:         request.SizeBytes,
-		SHA256:            cloneString(&request.SHA256),
-		Sensitive:         declaration.Sensitive,
-		OutputSensitivity: sensitivity,
-		ObjectKey:         &objectKey,
-		RetentionState:    RetentionRetained,
-		CreatedAt:         sealedAt,
-		SealedAt:          &sealedAt,
+		ID:                 artifactID,
+		ExecutionKind:      runContext.Kind,
+		RunID:              runContext.RunID,
+		Name:               request.Name,
+		Kind:               KindOutput,
+		State:              StateSealed,
+		MediaType:          mediaType,
+		SizeBytes:          request.SizeBytes,
+		SHA256:             cloneString(&request.SHA256),
+		Sensitive:          declaration.Sensitive,
+		OutputSensitivity:  sensitivity,
+		OutputFingerprints: fingerprints,
+		ObjectKey:          &objectKey,
+		RetentionState:     RetentionRetained,
+		CreatedAt:          sealedAt,
+		SealedAt:           &sealedAt,
 	}
 	if recognizedReport {
 		report, reportErr := s.projectReport(ctx, adapter, record)

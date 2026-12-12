@@ -3,6 +3,7 @@ package artifact
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/json"
 	"encoding/json/jsontext"
@@ -66,27 +67,42 @@ func decodeOutputSet(body []byte) (map[string]outputEntry, error) {
 	return entries, nil
 }
 
-func prepareOutputSet(request *UploadRequest) (json.RawMessage, error) {
+func (s *Service) prepareOutputSet(request *UploadRequest) ([]byte, []byte, error) {
 	if request.SizeBytes > maxOutputSetBytes {
-		return nil, invalid("outputs exceed the %d-byte limit", maxOutputSetBytes)
+		return nil, nil, invalid("outputs exceed the %d-byte limit", maxOutputSetBytes)
 	}
 	body, err := io.ReadAll(io.LimitReader(request.Body, request.SizeBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("read output set: %w", err)
+		return nil, nil, fmt.Errorf("read output set: %w", err)
 	}
 	if int64(len(body)) != request.SizeBytes {
-		return nil, ErrChunkConflict
+		return nil, nil, ErrChunkConflict
 	}
 	entries, err := decodeOutputSet(body)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	flags := make(map[string]bool, len(entries))
+	fingerprints := make(map[string][]byte, len(entries))
 	for key, entry := range entries {
+		// Compare keys independently. A keyed digest keeps low-entropy values
+		// out of reach of offline guesses from a database dump.
+		if err := entry.Value.Canonicalize(jsontext.CanonicalizeRawInts(false)); err != nil {
+			return nil, nil, invalid("cannot normalize output value")
+		}
+		mac := hmac.New(sha256.New, s.tokenKey)
+		_, _ = mac.Write([]byte("target-output\x00" + key + "\x00"))
+		_, _ = mac.Write(entry.Value)
+		fingerprints[key] = mac.Sum(nil)
 		flags[key] = *entry.Sensitive
 	}
 	request.Body = bytes.NewReader(body)
-	return json.Marshal(flags)
+	metadata, err := json.Marshal(flags)
+	if err != nil {
+		return nil, nil, err
+	}
+	digests, err := json.Marshal(fingerprints)
+	return metadata, digests, err
 }
 
 func (s *Service) readOutputSet(ctx context.Context, record Artifact) (map[string]outputEntry, error) {

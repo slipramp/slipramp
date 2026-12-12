@@ -397,6 +397,10 @@ func TestPublishedInputsReachPlanOnly(t *testing.T) {
 	if plan.ExecutionSpec().InputMounts["subnets"] != "/slipramp/inputs/subnets" {
 		t.Fatal("plan is missing its published input")
 	}
+	stored, err := db.GetArtifact(ctx, plan.Snapshot.Inputs["subnets"].ArtifactID)
+	if err != nil || !strings.Contains(string(stored.OutputFingerprints), `"subnets"`) {
+		t.Fatalf("missing persisted fingerprint: %v", err)
+	}
 	input, err := transfers.OpenInput(ctx, plan.ExecutionID, "subnets")
 	if err != nil {
 		t.Fatal(err)

@@ -83,7 +83,10 @@ Scripts can produce the same envelope without Terraform.
 The Server accepts up to 1 MiB and 1,024 keys. Keys contain 1–256 characters
 with no control characters or surrounding whitespace. Duplicate keys, missing
 flags and malformed documents fail ingestion with value-free diagnostics.
-PostgreSQL indexes only key names and sensitivity flags on the source Artifact.
+PostgreSQL indexes key names, sensitivity flags and private per-key HMACs on
+the source Artifact. Each HMAC covers the key and canonical JSON value,
+preserving exact integers. Rotating the Artifact token secret invalidates
+comparisons with older fingerprints. Product responses omit the fingerprints.
 Values stay in object storage. The current reference protects the source from
 expiry. Superseded sources follow normal Run Artifact retention.
 

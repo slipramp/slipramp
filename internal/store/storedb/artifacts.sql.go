@@ -40,6 +40,7 @@ INSERT INTO artifacts (
     sha256,
     sensitive,
     output_sensitivity,
+    output_fingerprints,
     content_object_key,
     retention_state,
     created_at,
@@ -59,27 +60,29 @@ INSERT INTO artifacts (
     $12,
     $13,
     $14,
-    $15
+    $15,
+    $16
 )
-RETURNING id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity
+RETURNING id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity, output_fingerprints
 `
 
 type CreateArtifactParams struct {
-	ID                pgtype.UUID
-	RunID             pgtype.UUID
-	ExecutionKind     string
-	Name              string
-	Kind              string
-	State             string
-	MediaType         string
-	SizeBytes         int64
-	Sha256            *string
-	Sensitive         bool
-	OutputSensitivity []byte
-	ContentObjectKey  *string
-	RetentionState    string
-	CreatedAt         pgtype.Timestamptz
-	SealedAt          pgtype.Timestamptz
+	ID                 pgtype.UUID
+	RunID              pgtype.UUID
+	ExecutionKind      string
+	Name               string
+	Kind               string
+	State              string
+	MediaType          string
+	SizeBytes          int64
+	Sha256             *string
+	Sensitive          bool
+	OutputSensitivity  []byte
+	OutputFingerprints []byte
+	ContentObjectKey   *string
+	RetentionState     string
+	CreatedAt          pgtype.Timestamptz
+	SealedAt           pgtype.Timestamptz
 }
 
 func (q *Queries) CreateArtifact(ctx context.Context, arg CreateArtifactParams) (Artifact, error) {
@@ -95,6 +98,7 @@ func (q *Queries) CreateArtifact(ctx context.Context, arg CreateArtifactParams) 
 		arg.Sha256,
 		arg.Sensitive,
 		arg.OutputSensitivity,
+		arg.OutputFingerprints,
 		arg.ContentObjectKey,
 		arg.RetentionState,
 		arg.CreatedAt,
@@ -117,6 +121,7 @@ func (q *Queries) CreateArtifact(ctx context.Context, arg CreateArtifactParams) 
 		&i.SealedAt,
 		&i.ExecutionKind,
 		&i.OutputSensitivity,
+		&i.OutputFingerprints,
 	)
 	return i, err
 }
@@ -228,7 +233,7 @@ UPDATE artifacts
 SET retention_state = 'expired'
 FROM candidates
 WHERE artifacts.id = candidates.id
-RETURNING artifacts.id, artifacts.run_id, artifacts.name, artifacts.kind, artifacts.state, artifacts.media_type, artifacts.size_bytes, artifacts.sha256, artifacts.sensitive, artifacts.content_object_key, artifacts.retention_state, artifacts.created_at, artifacts.sealed_at, artifacts.execution_kind, artifacts.output_sensitivity
+RETURNING artifacts.id, artifacts.run_id, artifacts.name, artifacts.kind, artifacts.state, artifacts.media_type, artifacts.size_bytes, artifacts.sha256, artifacts.sensitive, artifacts.content_object_key, artifacts.retention_state, artifacts.created_at, artifacts.sealed_at, artifacts.execution_kind, artifacts.output_sensitivity, artifacts.output_fingerprints
 `
 
 type ExpireArtifactsParams struct {
@@ -261,6 +266,7 @@ func (q *Queries) ExpireArtifacts(ctx context.Context, arg ExpireArtifactsParams
 			&i.SealedAt,
 			&i.ExecutionKind,
 			&i.OutputSensitivity,
+			&i.OutputFingerprints,
 		); err != nil {
 			return nil, err
 		}
@@ -276,7 +282,7 @@ const failArtifact = `-- name: FailArtifact :one
 UPDATE artifacts
 SET state = 'failed'
 WHERE id = $1
-RETURNING id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity
+RETURNING id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity, output_fingerprints
 `
 
 func (q *Queries) FailArtifact(ctx context.Context, id pgtype.UUID) (Artifact, error) {
@@ -298,12 +304,13 @@ func (q *Queries) FailArtifact(ctx context.Context, id pgtype.UUID) (Artifact, e
 		&i.SealedAt,
 		&i.ExecutionKind,
 		&i.OutputSensitivity,
+		&i.OutputFingerprints,
 	)
 	return i, err
 }
 
 const getArtifact = `-- name: GetArtifact :one
-SELECT id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity
+SELECT id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity, output_fingerprints
 FROM artifacts
 WHERE id = $1
 `
@@ -327,12 +334,13 @@ func (q *Queries) GetArtifact(ctx context.Context, id pgtype.UUID) (Artifact, er
 		&i.SealedAt,
 		&i.ExecutionKind,
 		&i.OutputSensitivity,
+		&i.OutputFingerprints,
 	)
 	return i, err
 }
 
 const getArtifactByRunAndName = `-- name: GetArtifactByRunAndName :one
-SELECT id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity
+SELECT id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity, output_fingerprints
 FROM artifacts
 WHERE run_id = $1
   AND name = $2
@@ -362,6 +370,7 @@ func (q *Queries) GetArtifactByRunAndName(ctx context.Context, arg GetArtifactBy
 		&i.SealedAt,
 		&i.ExecutionKind,
 		&i.OutputSensitivity,
+		&i.OutputFingerprints,
 	)
 	return i, err
 }
@@ -492,7 +501,7 @@ func (q *Queries) GetExecutionArtifactContext(ctx context.Context, executionID p
 }
 
 const getExecutionInputArtifact = `-- name: GetExecutionInputArtifact :one
-SELECT artifacts.id, artifacts.run_id, artifacts.name, artifacts.kind, artifacts.state, artifacts.media_type, artifacts.size_bytes, artifacts.sha256, artifacts.sensitive, artifacts.content_object_key, artifacts.retention_state, artifacts.created_at, artifacts.sealed_at, artifacts.execution_kind, artifacts.output_sensitivity
+SELECT artifacts.id, artifacts.run_id, artifacts.name, artifacts.kind, artifacts.state, artifacts.media_type, artifacts.size_bytes, artifacts.sha256, artifacts.sensitive, artifacts.content_object_key, artifacts.retention_state, artifacts.created_at, artifacts.sealed_at, artifacts.execution_kind, artifacts.output_sensitivity, artifacts.output_fingerprints
 FROM run_artifact_inputs
 JOIN artifacts ON artifacts.id = run_artifact_inputs.artifact_id
 JOIN run_executions e ON e.run_id = run_artifact_inputs.run_id AND e.kind = run_artifact_inputs.execution_kind
@@ -524,6 +533,7 @@ func (q *Queries) GetExecutionInputArtifact(ctx context.Context, arg GetExecutio
 		&i.SealedAt,
 		&i.ExecutionKind,
 		&i.OutputSensitivity,
+		&i.OutputFingerprints,
 	)
 	return i, err
 }
@@ -633,7 +643,7 @@ func (q *Queries) ListArtifactObjectKeys(ctx context.Context, artifactID pgtype.
 }
 
 const listArtifactsForRun = `-- name: ListArtifactsForRun :many
-SELECT id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity
+SELECT id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity, output_fingerprints
 FROM artifacts
 WHERE run_id = $1
 ORDER BY created_at, id
@@ -664,6 +674,7 @@ func (q *Queries) ListArtifactsForRun(ctx context.Context, runID pgtype.UUID) ([
 			&i.SealedAt,
 			&i.ExecutionKind,
 			&i.OutputSensitivity,
+			&i.OutputFingerprints,
 		); err != nil {
 			return nil, err
 		}
@@ -676,7 +687,7 @@ func (q *Queries) ListArtifactsForRun(ctx context.Context, runID pgtype.UUID) ([
 }
 
 const listExpiredArtifacts = `-- name: ListExpiredArtifacts :many
-SELECT id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity
+SELECT id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity, output_fingerprints
 FROM artifacts
 WHERE retention_state = 'expired'
 ORDER BY sealed_at, id
@@ -707,6 +718,7 @@ func (q *Queries) ListExpiredArtifacts(ctx context.Context) ([]Artifact, error) 
 			&i.SealedAt,
 			&i.ExecutionKind,
 			&i.OutputSensitivity,
+			&i.OutputFingerprints,
 		); err != nil {
 			return nil, err
 		}
@@ -762,7 +774,7 @@ func (q *Queries) ListOrphanArtifactObjectKeys(ctx context.Context, candidateKey
 }
 
 const lockArtifactForLogAppend = `-- name: LockArtifactForLogAppend :one
-SELECT id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity
+SELECT id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity, output_fingerprints
 FROM artifacts
 WHERE id = $1
   AND kind = 'log'
@@ -788,6 +800,7 @@ func (q *Queries) LockArtifactForLogAppend(ctx context.Context, id pgtype.UUID) 
 		&i.SealedAt,
 		&i.ExecutionKind,
 		&i.OutputSensitivity,
+		&i.OutputFingerprints,
 	)
 	return i, err
 }
@@ -799,30 +812,31 @@ WITH deleted_artifact AS (
         content_object_key = NULL
     WHERE id = $1
       AND retention_state = 'expired'
-    RETURNING id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity
+    RETURNING id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity, output_fingerprints
 ), deleted_log_chunks AS (
     DELETE FROM artifact_log_chunks
     WHERE artifact_id IN (SELECT id FROM deleted_artifact)
 )
-SELECT id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity FROM deleted_artifact
+SELECT id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity, output_fingerprints FROM deleted_artifact
 `
 
 type MarkArtifactDeletedRow struct {
-	ID                pgtype.UUID
-	RunID             pgtype.UUID
-	Name              string
-	Kind              string
-	State             string
-	MediaType         string
-	SizeBytes         int64
-	Sha256            *string
-	Sensitive         bool
-	ContentObjectKey  *string
-	RetentionState    string
-	CreatedAt         pgtype.Timestamptz
-	SealedAt          pgtype.Timestamptz
-	ExecutionKind     string
-	OutputSensitivity []byte
+	ID                 pgtype.UUID
+	RunID              pgtype.UUID
+	Name               string
+	Kind               string
+	State              string
+	MediaType          string
+	SizeBytes          int64
+	Sha256             *string
+	Sensitive          bool
+	ContentObjectKey   *string
+	RetentionState     string
+	CreatedAt          pgtype.Timestamptz
+	SealedAt           pgtype.Timestamptz
+	ExecutionKind      string
+	OutputSensitivity  []byte
+	OutputFingerprints []byte
 }
 
 func (q *Queries) MarkArtifactDeleted(ctx context.Context, id pgtype.UUID) (MarkArtifactDeletedRow, error) {
@@ -844,6 +858,7 @@ func (q *Queries) MarkArtifactDeleted(ctx context.Context, id pgtype.UUID) (Mark
 		&i.SealedAt,
 		&i.ExecutionKind,
 		&i.OutputSensitivity,
+		&i.OutputFingerprints,
 	)
 	return i, err
 }
@@ -855,7 +870,7 @@ SET state = 'sealed',
     sha256 = $2,
     sealed_at = $3
 WHERE id = $4
-RETURNING id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity
+RETURNING id, run_id, name, kind, state, media_type, size_bytes, sha256, sensitive, content_object_key, retention_state, created_at, sealed_at, execution_kind, output_sensitivity, output_fingerprints
 `
 
 type SealArtifactParams struct {
@@ -889,6 +904,7 @@ func (q *Queries) SealArtifact(ctx context.Context, arg SealArtifactParams) (Art
 		&i.SealedAt,
 		&i.ExecutionKind,
 		&i.OutputSensitivity,
+		&i.OutputFingerprints,
 	)
 	return i, err
 }
