@@ -68,3 +68,21 @@ if (approval && result) {
     .querySelector("#agents footer a")
     ?.addEventListener("click", () => showSampleApply(false));
 }
+
+const release = document.querySelector<HTMLElement>(".release");
+const promote = release?.querySelector("button");
+const staging = release?.querySelector(".staging");
+const production = release?.querySelector(".production");
+const outcome = release?.querySelector("output");
+
+if (release && promote && staging && production && outcome) {
+  const currentVersion = production.textContent;
+  const label = promote.textContent;
+  promote.hidden = false;
+  promote.addEventListener("click", () => {
+    const promoted = release.classList.toggle("promoted");
+    production.textContent = promoted ? staging.textContent : currentVersion;
+    outcome.value = promoted ? "Promotion succeeded" : outcome.defaultValue;
+    promote.textContent = promoted ? "Reset example" : label;
+  });
+}

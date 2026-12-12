@@ -10,7 +10,7 @@ required for clean Web and iOS builds:
 
 - `web/public/` contains exported brand icons.
 - `web/app/features/mascot/assets/` contains production Web sprites.
-- `web/site/` contains the optimized landscape illustrations for the public site.
+- `web/site/` contains the landscape illustrations and a high-resolution, four-frame typing sprite for the public site.
 - `ios/Slipramp/Resources/` contains native brand and mascot resources.
 - Mascot catalogs, presentation code, packaging scripts, and generated Swift code remain with the application.
 
