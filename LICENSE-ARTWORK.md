@@ -8,6 +8,8 @@ The Slipramp artwork listed below is licensed under the [Creative Commons Attrib
 - `web/public/favicon.ico`
 - `web/public/slipramp-mark.png`
 - `web/app/features/mascot/assets/`
+- `web/site/mountain-meadow.webp`
+- `web/site/lakeside.webp`
 - `ios/Slipramp/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png`
 - `ios/Slipramp/Resources/Mascots/`
 - `ios/Slipramp/Resources/slipramp-mark-master.png`

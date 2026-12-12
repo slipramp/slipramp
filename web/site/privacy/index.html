@@ -7,7 +7,7 @@
       content="How privacy works for self-hosted Slipramp installations and the slipramp.com website."
       name="description"
     />
-    <meta content="#fff9fc" name="theme-color" />
+    <meta content="#f8fbff" name="theme-color" />
     <meta content="Privacy policy · Slipramp" property="og:title" />
     <meta
       content="How privacy works for self-hosted Slipramp installations and slipramp.com."
@@ -19,28 +19,48 @@
     <link href="https://slipramp.com/privacy/" rel="canonical" />
     <link href="/favicon.ico" rel="icon" sizes="any" />
     <link href="/apple-touch-icon.png" rel="apple-touch-icon" />
+    <link href="/site.css" rel="stylesheet" />
     <title>Privacy policy · Slipramp</title>
   </head>
   <body>
     <header class="site-header">
       <div class="shell nav-shell">
         <a class="brand" href="/" aria-label="Slipramp home">
-          <img alt="" aria-hidden="true" height="36" src="/slipramp-mark.png" width="36" />
-          <span>Slipramp</span>
+          <img alt="" height="42" src="/slipramp-mark.png" width="42" />
+          Slipramp
         </a>
-        <nav aria-label="Primary navigation">
+        <button
+          class="menu-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-label="Menu"
+          aria-controls="navigation"
+        >
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#menu" /></svg>
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#close" /></svg>
+        </button>
+        <nav aria-label="Primary" id="navigation">
+          <a href="/#features">Features</a>
           <a href="/#how-it-works">How it works</a>
-          <a aria-current="page" href="/privacy/">Privacy</a>
-          <a href="https://mascot.slipramp.com/">Mascot</a>
-          <a class="nav-github" href="https://github.com/slipramp/slipramp">GitHub</a>
+          <a href="/#agents">Agents</a>
+          <a href="https://github.com/slipramp/slipramp#documentation"
+            >Docs <svg class="icon" aria-hidden="true"><use href="/icons.svg#external" /></svg
+          ></a>
         </nav>
+        <a class="button github" href="https://github.com/slipramp/slipramp">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#github" /></svg>
+          GitHub
+          <svg class="icon external" aria-hidden="true"><use href="/icons.svg#external" /></svg>
+        </a>
       </div>
     </header>
 
     <main class="policy-page shell">
       <header class="policy-header">
-        <a class="back-link" href="/"><span aria-hidden="true">←</span> Back to Slipramp</a>
-        <p class="eyebrow"><span></span> Clear boundaries</p>
+        <a class="back-link" href="/"
+          ><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg> Back to
+          Slipramp</a
+        >
         <h1>Privacy policy</h1>
         <p class="policy-intro">
           Slipramp does not currently include product analytics. The public website is hosted by
@@ -50,7 +70,7 @@
         <p class="policy-date">Effective October 30, 2026</p>
       </header>
 
-      <article class="policy-card">
+      <article class="policy-text">
         <section>
           <h2>1. Your self-hosted Slipramp installation</h2>
           <p>
@@ -133,19 +153,17 @@
       </article>
     </main>
 
-    <footer class="site-footer">
-      <div class="shell footer-shell">
-        <a class="brand" href="/" aria-label="Slipramp home">
-          <img alt="" aria-hidden="true" height="30" src="/slipramp-mark.png" width="30" />
-          <span>Slipramp</span>
-        </a>
-        <p>GitOps-driven infrastructure control for homelabs and teams.</p>
-        <nav aria-label="Footer navigation">
-          <a href="https://github.com/slipramp/slipramp">GitHub</a>
-          <a href="https://mascot.slipramp.com/">Mascot</a>
-          <a aria-current="page" href="/privacy/">Privacy</a>
-        </nav>
-      </div>
+    <footer class="shell site-footer">
+      <a class="brand" href="/" aria-label="Slipramp home">
+        <img alt="" height="34" src="/slipramp-mark.png" width="34" />
+        Slipramp
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/slipramp/slipramp#documentation">Docs</a>
+        <a href="https://github.com/slipramp/slipramp">GitHub</a>
+        <a href="https://mascot.slipramp.com/">Mascot</a>
+        <a aria-current="page" href="/privacy/">Privacy</a>
+      </nav>
     </footer>
 
     <script src="/main.ts" type="module"></script>
