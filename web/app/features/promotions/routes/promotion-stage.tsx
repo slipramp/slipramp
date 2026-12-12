@@ -55,6 +55,7 @@ import { promotionProjectDetailPath } from "~/features/promotions/promotion-proj
 import { promotionIsActive } from "~/features/promotions/promotion-status";
 import { PromotionTable } from "~/features/promotions/promotion-table";
 import {
+  StageAutoPromotionBadge,
   StageCard,
   StageFreightDetails,
   StageHealthBadge,
@@ -293,7 +294,12 @@ export default function PromotionStage({ actionData, loaderData }: Route.Compone
           ) : undefined
         }
         back={<PageBackLink label="Back to Stages" to="/promotion-stages" />}
-        badges={<StageHealthBadge stage={stage} />}
+        badges={
+          <>
+            <StageHealthBadge stage={stage} />
+            <StageAutoPromotionBadge stage={stage} />
+          </>
+        }
         description={contextLabel || "Kargo native Stage"}
         details={
           <PageHeaderFacts>
@@ -584,9 +590,7 @@ function ObservationDetails({ stage }: Readonly<{ stage: PromotionProjectStage }
           <Timestamp value={stage.firstObservedAt} />
         </DetailFact>
         <DetailFact label="Native auto-promotion">
-          <Badge color={stage.autoPromotionEnabled ? "green" : "gray"} variant="light">
-            {stage.autoPromotionEnabled ? "Enabled" : "Disabled"}
-          </Badge>
+          <StageAutoPromotionBadge compact stage={stage} />
         </DetailFact>
         <DetailFact label="Stage kind">
           {stage.controlFlow ? "Control flow" : "Promotion Stage"}

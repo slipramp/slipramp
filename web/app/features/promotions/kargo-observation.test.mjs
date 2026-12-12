@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   kargoObservationIsLate,
   kargoObservationWarningThresholdMilliseconds,
+  stageAutoPromotionPresentation,
 } from "./kargo-observation.ts";
 
 test("Kargo observations warn only after the observation warning threshold", () => {
@@ -20,4 +21,28 @@ test("invalid and future Kargo observations remain neutral", () => {
 
   assert.equal(kargoObservationIsLate("not-a-timestamp", now), false);
   assert.equal(kargoObservationIsLate("2026-11-12T12:00:01Z", now), false);
+});
+
+test("Kargo auto-promotion shows the observed setting independently of Slipramp policy", () => {
+  const stage = { observationStale: false, policy: { effectiveMode: "review-required" } };
+  assert.deepEqual(stageAutoPromotionPresentation({ ...stage, autoPromotionEnabled: true }), {
+    color: "green",
+    label: "Enabled",
+  });
+  assert.deepEqual(stageAutoPromotionPresentation({ ...stage, autoPromotionEnabled: false }), {
+    color: "gray",
+    label: "Disabled",
+  });
+});
+
+test("stale Kargo observations qualify the last auto-promotion setting and keep it neutral", () => {
+  for (const autoPromotionEnabled of [true, false]) {
+    assert.deepEqual(
+      stageAutoPromotionPresentation({ autoPromotionEnabled, observationStale: true }),
+      {
+        color: "gray",
+        label: autoPromotionEnabled ? "Enabled (stale)" : "Disabled (stale)",
+      },
+    );
+  }
 });
