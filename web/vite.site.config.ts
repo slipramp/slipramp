@@ -37,6 +37,8 @@ const figmaAllowedHost =
 
 export default defineConfig({
   build: {
+    // The public site's font-src policy allows only same-origin files.
+    assetsInlineLimit: 0,
     emptyOutDir: true,
     outDir: fileURLToPath(new URL("./dist/site", import.meta.url)),
     rollupOptions: {

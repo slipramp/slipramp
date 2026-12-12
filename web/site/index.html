@@ -4,16 +4,13 @@
     <meta charset="UTF-8" />
     <meta content="width=device-width, initial-scale=1" name="viewport" />
     <meta
-      content="A self-hosted, GitOps-driven infrastructure control plane for homelabs and teams."
       name="description"
+      content="Slipramp is a self-hosted control plane for homelabs, teams, and AI agents. Run Terraform, OpenTofu, Ansible, and your own scripts across your Kubernetes clusters."
     />
-    <meta content="#fff9fc" name="theme-color" />
+    <meta content="#d9efff" name="theme-color" />
+    <meta content="Slipramp · A happier place for your infra" property="og:title" />
     <meta
-      content="Slipramp · Serious infrastructure. A happier place to run it."
-      property="og:title"
-    />
-    <meta
-      content="A self-hosted, GitOps-driven infrastructure control plane for homelabs and teams."
+      content="A self-hosted GitOps control plane for homelabs, teams, and AI agents."
       property="og:description"
     />
     <meta content="website" property="og:type" />
@@ -22,151 +19,414 @@
     <link href="https://slipramp.com/" rel="canonical" />
     <link href="/favicon.ico" rel="icon" sizes="any" />
     <link href="/apple-touch-icon.png" rel="apple-touch-icon" />
-    <title>Slipramp · Serious infrastructure. A happier place to run it.</title>
+    <link href="/site.css" rel="stylesheet" />
+    <title>Slipramp · A happier place for your infra</title>
   </head>
   <body>
     <header class="site-header">
       <div class="shell nav-shell">
         <a class="brand" href="/" aria-label="Slipramp home">
-          <img alt="" aria-hidden="true" height="36" src="/slipramp-mark.png" width="36" />
-          <span>Slipramp</span>
+          <img alt="" height="42" src="/slipramp-mark.png" width="42" />
+          Slipramp
         </a>
-        <nav aria-label="Primary navigation">
-          <a href="#how-it-works">How it works</a>
-          <a href="/privacy/">Privacy</a>
-          <a href="https://mascot.slipramp.com/">Mascot</a>
-          <a class="nav-github" href="https://github.com/slipramp/slipramp">GitHub</a>
+        <button
+          class="menu-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-label="Menu"
+          aria-controls="navigation"
+        >
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#menu" /></svg>
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#close" /></svg>
+        </button>
+        <nav aria-label="Primary" id="navigation">
+          <a href="/#features">Features</a>
+          <a href="/#how-it-works">How it works</a>
+          <a href="/#agents">Agents</a>
+          <a href="https://github.com/slipramp/slipramp#documentation"
+            >Docs <svg class="icon" aria-hidden="true"><use href="/icons.svg#external" /></svg
+          ></a>
         </nav>
+        <a class="button github" href="https://github.com/slipramp/slipramp">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#github" /></svg>
+          GitHub
+          <svg class="icon external" aria-hidden="true"><use href="/icons.svg#external" /></svg>
+        </a>
       </div>
     </header>
 
     <main>
-      <section class="hero shell">
-        <div class="hero-copy">
-          <h1>Serious infrastructure. <span>A happier place to run it.</span></h1>
+      <section class="hero">
+        <div class="landscape">
+          <img
+            class="mountains"
+            alt=""
+            src="/mountain-meadow.webp"
+            width="1774"
+            height="887"
+            fetchpriority="high"
+          />
+          <div
+            class="mascot"
+            role="img"
+            aria-label="Slipramp’s axolotl working on a laptop next to a server rack on a mountain overlooking the forest"
+          ></div>
+        </div>
+        <div class="shell hero-copy">
+          <p class="eyebrow">
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#pines" /></svg>
+            Open source <span>·</span> Self-hosted
+          </p>
+          <h1>A happier place <span>for your infra</span></h1>
           <p class="hero-lede">
-            Slipramp provides a home for all your Terraform, OpenTofu, Ansible and pyinfra
-            workflows, executed in your Kubernetes clusters across the cloud and bare metal.
+            <span>Slipramp is a self-hosted control plane for homelabs, teams, and AI agents.</span>
+            Run Terraform, OpenTofu, Ansible, and your own scripts across your Kubernetes clusters.
           </p>
           <div class="hero-actions">
-            <a class="button button-primary" href="https://github.com/slipramp/slipramp">
-              Explore on GitHub
-              <span aria-hidden="true">↗</span>
+            <a
+              class="button primary"
+              href="https://github.com/slipramp/slipramp/blob/main/docs/INSTALLATION.md"
+            >
+              Get started <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg>
             </a>
-            <a class="button button-secondary" href="#how-it-works">See how it works</a>
+            <a class="button" href="#features">
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#play" /></svg>
+              See it in action
+            </a>
           </div>
         </div>
-
-        <div class="hero-art">
-          <div class="orbit orbit-one"></div>
-          <div class="orbit orbit-two"></div>
-          <img
-            alt="Slipramp's axolotl mascot riding a purple ramp"
-            class="hero-mascot"
-            data-mascot
-            decoding="async"
-          />
-        </div>
+        <button
+          class="motion"
+          type="button"
+          aria-label="Pause animation"
+          aria-pressed="false"
+          hidden
+        >
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#pause" /></svg>
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#play" /></svg>
+        </button>
       </section>
 
-      <section class="proof-strip" aria-label="Slipramp principles">
-        <div class="shell proof-grid">
-          <p>
-            <strong>GitOps-driven</strong>
-            <span> Workflows live in Git, executions are pinned to exact commits. </span>
-          </p>
-          <p>
-            <strong>Kubernetes execution</strong>
-            <span>
-              Controllers in each cluster reach out to the control plane, no inbound access needed.
-            </span>
-          </p>
-          <p>
-            <strong>Portable Actions</strong>
-            <span> Use your existing container images, scripts, and secrets management. </span>
-          </p>
-        </div>
+      <section class="tools shell" aria-label="Works with">
+        <ul>
+          <li>
+            <svg aria-hidden="true"><use href="/icons.svg#terraform" /></svg>Terraform
+          </li>
+          <li>
+            <svg aria-hidden="true"><use href="/icons.svg#opentofu" /></svg>OpenTofu
+          </li>
+          <li>
+            <svg aria-hidden="true"><use href="/icons.svg#ansible" /></svg>Ansible
+          </li>
+          <li>
+            <svg aria-hidden="true"><use href="/icons.svg#python" /></svg>pyinfra
+          </li>
+          <li>
+            <svg aria-hidden="true"><use href="/icons.svg#kubernetes" /></svg>Kubernetes
+          </li>
+        </ul>
       </section>
 
-      <section class="section shell" id="how-it-works">
-        <p class="eyebrow"><span></span> Multi-cluster, multi-cloud workflows</p>
-        <div class="section-heading">
-          <h2>The Slipramp control plane</h2>
-          <p>
-            Centralized control plane handles tracking your Git repositories and scheduling
-            executions in your clusters.
-          </p>
-        </div>
-        <ol class="steps">
-          <li>
-            <span class="step-number">01</span>
-            <div>
-              <h3>Define Targets and Actions</h3>
+      <section class="features shell" id="features">
+        <p class="eyebrow">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#mountains" /></svg> Interactive
+          example
+        </p>
+        <h2>From pull request to production.</h2>
+        <nav aria-label="Feature examples">
+          <a href="#pull-requests">
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#pr" /></svg>
+            <span><span>PR </span>Preview</span>
+          </a>
+          <a href="#plan-apply">
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#plan" /></svg>
+            <span><span>Plan &amp; </span>Apply</span>
+          </a>
+          <a href="#target-outputs">
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#outputs" /></svg>
+            <span><span>Target </span>Outputs</span>
+          </a>
+          <a href="#run-history">
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#history" /></svg>
+            <span><span>Run </span>History</span>
+          </a>
+          <a href="#agents">
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#agent" /></svg>
+            <span><span>AI </span>Agents</span>
+          </a>
+        </nav>
+
+        <article id="pull-requests">
+          <div>
+            <h3>See what will change before you merge.</h3>
+            <p>
+              You open a GitHub pull request to add a bucket for nightly backups. Slipramp runs a
+              Terraform preview for the affected Target and updates one comment as you push changes.
+            </p>
+            <a
+              href="https://github.com/slipramp/slipramp/blob/main/docs/CONFIGURATION.md#github-pull-request-previews"
+            >
+              Configure PR previews
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#external" /></svg>
+            </a>
+          </div>
+          <figure>
+            <figcaption>
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#github" /></svg>
+              homelab / infra <span>PR #42</span>
+            </figcaption>
+            <div class="example">
+              <h4>Add a backup bucket</h4>
+              <p>Slipramp preview <code>81c6b8a</code></p>
               <p>
-                From basic scripts to first-class Terraform, OpenTofu, Ansible, and pyinfra
-                workflows.
+                <code>storage / preview</code>
+                <strong
+                  ><svg class="icon" aria-hidden="true"><use href="/icons.svg#check" /></svg>
+                  Succeeded</strong
+                >
+              </p>
+              <div class="counts">
+                <span>2 create</span>
+                <span>0 update</span>
+                <span>0 replace</span>
+                <span>0 delete</span>
+              </div>
+            </div>
+            <footer>
+              1 / 5
+              <a href="#plan-apply"
+                >Review the plan
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg
+              ></a>
+            </footer>
+          </figure>
+        </article>
+
+        <article id="plan-apply">
+          <div>
+            <h3>Apply the plan you reviewed.</h3>
+            <p>
+              After you merge, Terraform creates a fresh plan. For Actions that require review,
+              Slipramp waits for approval and applies that exact plan.
+            </p>
+            <a href="https://github.com/slipramp/slipramp/blob/main/docs/design/plan-apply-runs.md">
+              Set up plan and apply
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#external" /></svg>
+            </a>
+          </div>
+          <figure>
+            <figcaption>
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#plan" /></svg>
+              storage / sync <span>main · e24af52</span>
+            </figcaption>
+            <div class="example">
+              <h4>Terraform plan</h4>
+              <code class="resource">+ aws_s3_bucket.backups</code>
+              <code class="resource">+ aws_s3_bucket_versioning.backups</code>
+              <div class="approval">
+                <output>Awaiting review</output>
+                <button type="button" hidden>Approve sample</button>
+              </div>
+            </div>
+            <footer>
+              2 / 5
+              <a href="#target-outputs"
+                >See the output
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg
+              ></a>
+            </footer>
+          </figure>
+        </article>
+
+        <article id="target-outputs">
+          <div>
+            <h3>Pass the bucket name to Ansible.</h3>
+            <p>
+              Once Terraform succeeds, the storage Target publishes the bucket name. The next
+              Ansible Run uses that value to configure backups on your hosts. The input stays fixed
+              even if the bucket changes later.
+            </p>
+            <a href="https://docs.slipramp.com/guides/use-artifacts/">
+              Connect two Targets
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#external" /></svg>
+            </a>
+          </div>
+          <figure>
+            <figcaption>
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#outputs" /></svg>
+              hosts / deploy <span>catalog.yaml</span>
+            </figcaption>
+            <pre class="example"><code><b>inputs:</b>
+  <b>bucket-name:</b>
+    <b>targetOutput:</b>
+      <b>target:</b> storage
+      <b>action:</b> sync</code></pre>
+            <footer>
+              3 / 5
+              <a href="#run-history"
+                >Trace the change
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg
+              ></a>
+            </footer>
+          </figure>
+        </article>
+
+        <article id="run-history">
+          <div>
+            <h3>Trace each Run back to Git.</h3>
+            <p>
+              Which commit created the bucket? The storage Target groups Runs by checkout commit.
+              Compare the preview on the pull request with the apply on main, then open the logs and
+              Artifacts for either Run.
+            </p>
+            <a href="https://github.com/slipramp/slipramp/blob/main/docs/CLI.md">
+              Inspect Runs in the CLI
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#external" /></svg>
+            </a>
+          </div>
+          <figure>
+            <figcaption>
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#history" /></svg>
+              storage <span>Run history</span>
+            </figcaption>
+            <div class="example">
+              <h4>
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#commit" /></svg>
+                <code>e24af52</code> Merge PR #42
+              </h4>
+              <p>sync · main <strong>Succeeded</strong></p>
+              <h4>
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#commit" /></svg>
+                <code>81c6b8a</code> Add a backup bucket
+              </h4>
+              <p>preview · PR #42 <strong>Succeeded</strong></p>
+            </div>
+            <footer>
+              4 / 5
+              <a href="#agents"
+                >Ask an agent
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg
+              ></a>
+            </footer>
+          </figure>
+        </article>
+
+        <article id="agents">
+          <div>
+            <h3>Ask your agent what changed.</h3>
+            <p>
+              With read-only access through MCP, your agent can check Run history and read logs. To
+              start or cancel Runs, it needs write access and the Operator role or higher.
+            </p>
+            <a href="https://github.com/slipramp/slipramp/blob/main/docs/MCP.md">
+              Connect an agent with MCP
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#external" /></svg>
+            </a>
+          </div>
+          <figure>
+            <figcaption>
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#agent" /></svg>
+              MCP agent <span>Read only</span>
+            </figcaption>
+            <div class="example">
+              <h4>What did the last storage Run change?</h4>
+              <div class="calls">
+                <code>list_runs</code>
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg>
+                <code>read_run_log</code>
+              </div>
+              <p>
+                The apply log for commit e24af52 shows two new resources. Terraform created the
+                backup bucket and its versioning configuration.
               </p>
             </div>
+            <footer>
+              5 / 5
+              <a href="#pull-requests"
+                >Start over
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#history" /></svg
+              ></a>
+            </footer>
+          </figure>
+        </article>
+      </section>
+
+      <section class="workflow shell" id="how-it-works">
+        <p class="eyebrow">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#pines" /></svg> How it works
+        </p>
+        <h2>Your tools, on your clusters.</h2>
+        <ol>
+          <li>
+            <span class="pose blueprint" aria-hidden="true"></span>
+            <h3>Define Actions in Git</h3>
+            <p>
+              Group commands into Targets in your Git repository. Each Action can use your existing
+              container images and scripts.
+            </p>
+            <a href="https://github.com/slipramp/slipramp/tree/main/examples/infrastructure-ops"
+              >Browse an example
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg
+            ></a>
           </li>
           <li>
-            <span class="step-number">02</span>
-            <div>
-              <h3>Create a pinned Run</h3>
-              <p>
-                Run workflows manually through the web UI or CLI, let your agent handle it through
-                MCP, or automate runs with Git and scheduled triggers.
-              </p>
-            </div>
+            <span class="pose marshal" aria-hidden="true"></span>
+            <h3>Start a Run</h3>
+            <p>
+              Start a Run from the web, CLI, API, or an AI agent via MCP. Automate recurring work
+              with Git triggers or schedules.
+            </p>
+            <a href="https://github.com/slipramp/slipramp/blob/main/docs/MCP.md"
+              >Connect with MCP
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg
+            ></a>
           </li>
           <li>
-            <span class="step-number">03</span>
-            <div>
-              <h3>Execute inside your clusters</h3>
-              <p>
-                The local controller creates the Kubernetes Job and reports its status. The server
-                never requires direct Kubernetes access.
-              </p>
-            </div>
+            <span class="pose server" aria-hidden="true"></span>
+            <h3>Execute in Kubernetes</h3>
+            <p>
+              Each cluster’s Controller starts Jobs and streams logs. Every Job checks out the exact
+              Git commit for its Run.
+            </p>
+            <a href="https://github.com/slipramp/slipramp/blob/main/docs/DESIGN.md"
+              >Explore the architecture
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg
+            ></a>
           </li>
         </ol>
+        <p class="kargo">
+          Using Kargo? Promote eligible Freight to a Stage with optional reviews and release gates.
+          <a href="https://docs.slipramp.com/concepts/promotions/"
+            >Explore Promotions
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg
+          ></a>
+        </p>
       </section>
 
-      <section class="privacy-callout shell">
-        <div>
-          <h2>Your data stays local.</h2>
-        </div>
-        <div class="privacy-copy">
-          <p>
-            Slipramp has no product analytics. Details about your Git repositories, runs, and
-            executions do not leave your infrastructure.
-          </p>
-          <a href="/privacy/"> Read the privacy policy <span aria-hidden="true">→</span> </a>
-        </div>
-      </section>
-
-      <section class="closing shell">
-        <p class="eyebrow"><span></span> Try it today</p>
-        <h2>Open source and self-hosted.</h2>
-        <a class="button button-primary" href="https://github.com/slipramp/slipramp">
-          Browse the repository
-          <span aria-hidden="true">↗</span>
-        </a>
+      <section class="closing">
+        <img alt="" src="/lakeside.webp" loading="lazy" width="2172" height="724" />
+        <h2>Give your tools a home.</h2>
+        <p>Self-hosted. Open source. <a href="/privacy/">No product analytics.</a></p>
+        <a
+          class="button primary"
+          href="https://github.com/slipramp/slipramp/blob/main/docs/INSTALLATION.md"
+          >Install Slipramp
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow" /></svg
+        ></a>
       </section>
     </main>
 
-    <footer class="site-footer">
-      <div class="shell footer-shell">
-        <a class="brand" href="/" aria-label="Slipramp home">
-          <img alt="" aria-hidden="true" height="30" src="/slipramp-mark.png" width="30" />
-          <span>Slipramp</span>
-        </a>
-        <p>GitOps-driven infrastructure control for homelabs and teams.</p>
-        <nav aria-label="Footer navigation">
-          <a href="https://github.com/slipramp/slipramp">GitHub</a>
-          <a href="https://mascot.slipramp.com/">Mascot</a>
-          <a href="/privacy/">Privacy</a>
-        </nav>
-      </div>
+    <footer class="shell site-footer">
+      <a class="brand" href="/" aria-label="Slipramp home">
+        <img alt="" height="34" src="/slipramp-mark.png" width="34" />
+        Slipramp
+      </a>
+      <nav aria-label="Footer">
+        <a href="https://github.com/slipramp/slipramp#documentation">Docs</a>
+        <a href="https://github.com/slipramp/slipramp">GitHub</a>
+        <a href="https://mascot.slipramp.com/">Mascot</a>
+        <a href="/privacy/">Privacy</a>
+      </nav>
     </footer>
 
     <script src="/main.ts" type="module"></script>
