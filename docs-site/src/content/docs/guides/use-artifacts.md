@@ -67,7 +67,7 @@ Read it with a JSON parser. The consuming Action receives the real value of a
 sensitive key and has no access through this binding to other keys.
 
 The key must exist when you start the Run. Queued Runs keep their original
-values across later publications. Publishing does not start a consumer Run.
+values across later publications. Automatic execution requires a dependency trigger.
 
 ### Publish from another tool
 
@@ -84,6 +84,116 @@ boolean `sensitive` flag. Terraform's `type` field is optional.
 
 The file can contain up to 1,024 keys and 1 MiB of UTF-8 JSON. For arbitrary
 files or plaintext input, use a published Artifact as shown below.
+
+## Run a consumer when an output changes
+
+Suppose a Terraform `compute` Target creates hosts in the subnets published
+by `network`. Declare the input once and reference its local name in a
+dependency trigger.
+
+```yaml
+# compute Target, under spec.actions
+apply:
+  intent: reconcile
+  command: [./apply-compute.sh]
+  inputs:
+    subnets:
+      targetOutput: { target: network, key: subnet_ids }
+  outputs: {}
+  triggers:
+    - name: subnets-changed
+      dependency:
+        inputs: [subnets]
+      review: required
+```
+
+In `apply-compute.sh`, read the subnet list into a Terraform variable and
+publish the resulting root outputs. This example assumes an initialized
+working directory and an autonomous apply after Slipramp review.
+
+```sh
+#!/bin/sh
+set -eu
+umask 077
+TF_VAR_subnet_ids="$(cat /slipramp/inputs/subnets)"
+export TF_VAR_subnet_ids
+terraform apply -input=false -auto-approve
+terraform output -json > /slipramp/artifacts/outputs.json
+```
+
+For a phased Action, keep `inputs` at the Action level. Read the subnet IDs
+in the plan Job, set any review requirement on `phases.apply`, and apply
+the saved plan. Only the plan Job can read the upstream input.
+
+If `compute` exports a JSON object called `inventory` mapping host names to
+addresses, a pyinfra Target can use it directly.
+
+```yaml
+# baseline Target, under spec.actions
+deploy:
+  intent: reconcile
+  command: [pyinfra, inventory.py, deploy.py, -y]
+  inputs:
+    hosts:
+      targetOutput: { target: compute, key: inventory }
+  triggers:
+    - name: hosts-changed
+      dependency:
+        inputs: [hosts]
+```
+
+In `inventory.py`, create the pyinfra inventory from the mounted file.
+
+```python
+import json
+from pathlib import Path
+
+inventory = json.loads(Path("/slipramp/inputs/hosts").read_text())
+hosts = list(inventory.values())
+```
+
+Start by running the network publisher. A new or changed subnet list
+requests a reviewed compute Run. A changed inventory then starts pyinfra.
+Unrelated keys do not start either Action. If hosts can be rebuilt at
+the same addresses, include the instance IDs in the published inventory or
+set `always: true` under `dependency` to react to every successful publication.
+
+A trigger can select multiple inputs. Changing any selected value requests
+delivery. If a Git change also triggers the consumer, Slipramp waits for
+upstream work and combines matching pending requests with the same parameters
+when the Git review requirement is sufficient. The resulting Run freezes all
+inputs together. Manual Runs can still use existing publications.
+
+### Require success without passing a value
+
+To configure monitoring only after the baseline succeeds, declare the
+ordering requirement and optionally subscribe to it.
+
+```yaml
+# monitoring Target, under spec.actions
+deploy:
+  intent: reconcile
+  command: [./monitoring.sh]
+  dependsOn:
+    - target: baseline
+      action: deploy
+  triggers:
+    - name: baseline-applied
+      dependency:
+        targets: [baseline]
+```
+
+Leave out `triggers` to keep the ordering requirement without automatically
+starting monitoring. Starting monitoring never runs the baseline for you.
+All Targets in a dependency chain must be in the same Repository. Cycles
+fail catalog validation.
+
+Open **Dependencies** on a Target to follow upstream and downstream links.
+**Waiting** means upstream work is pending. **Blocked** indicates a failed
+or canceled upstream attempt. **Missing** means the required publication or
+successful Run is unavailable. **Outdated** means the consumer has yet to
+succeed with the current value. After correcting an upstream failure, run the
+producer again to release waiting work.
 
 ## Pass an IAM user ARN to pyinfra
 
@@ -186,7 +296,7 @@ A latest rerun resolves the current publication. The current value survives
 ordinary Artifact expiry and failed applies. Removing the publication releases
 its retention protection.
 
-Publishing alone does not start a deploy. Manual, API, Git-triggered, and
+This Action has no dependency trigger. Manual, API, Git-triggered, and
 scheduled Runs can all use this binding.
 
 ## Select an exact plan

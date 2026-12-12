@@ -40,6 +40,7 @@ export default [
   route("targets/:targetId", "features/targets/routes/target.tsx", [
     index("features/targets/routes/target-overview.tsx"),
     route("runs", "features/targets/routes/target-runs.tsx"),
+    route("dependencies", "features/targets/routes/target-dependencies.tsx"),
     route("outputs", "features/targets/routes/target-outputs.tsx"),
     route("gates", "features/targets/routes/target-gates.tsx"),
     route("defaults", "features/targets/routes/target-defaults.tsx"),
