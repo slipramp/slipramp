@@ -22,6 +22,7 @@ type EffectiveAction struct {
 	Timeout          string
 	Resources        ResourceRequirements
 	Parameters       map[string]Parameter
+	Outputs          *ActionOutputs `json:",omitempty"`
 	Artifacts        map[string]Artifact
 	Inputs           map[string]Input
 	Triggers         []Trigger
@@ -29,7 +30,18 @@ type EffectiveAction struct {
 }
 
 func (a EffectiveAction) OutputArtifacts() map[string]Artifact {
-	return outputArtifacts(a.Artifacts, a.Phases)
+	return a.WithTargetOutputs(outputArtifacts(a.Artifacts, a.Phases))
+}
+
+// WithTargetOutputs includes the output set alongside the files of the final execution.
+func (a EffectiveAction) WithTargetOutputs(artifacts map[string]Artifact) map[string]Artifact {
+	if a.Outputs == nil {
+		return artifacts
+	}
+	result := make(map[string]Artifact, len(artifacts)+1)
+	maps.Copy(result, artifacts)
+	result[TargetOutputsArtifact] = a.Outputs.Artifact()
+	return result
 }
 
 func (t Target) EffectiveAction(name string) (EffectiveAction, bool) {
@@ -59,6 +71,11 @@ func (t Target) EffectiveAction(name string) (EffectiveAction, bool) {
 	}
 	maps.Copy(credentials, action.Credentials)
 
+	var outputs *ActionOutputs
+	if action.Outputs != nil {
+		outputs = &ActionOutputs{Path: action.Outputs.Artifact().Path}
+	}
+
 	return EffectiveAction{
 		Name:             name,
 		Title:            action.Title,
@@ -73,6 +90,7 @@ func (t Target) EffectiveAction(name string) (EffectiveAction, bool) {
 		Timeout:          timeout,
 		Resources:        MergeResources(t.Spec.Resources, action.Resources),
 		Parameters:       cloneParameters(action.Parameters),
+		Outputs:          outputs,
 		Artifacts:        resolveArtifacts(action.Artifacts),
 		Inputs:           resolveInputs(t.Metadata.Name, action.Inputs),
 		Triggers:         cloneTriggers(action.Triggers),

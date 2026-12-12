@@ -33,3 +33,8 @@ case "$mode" in
     exit 64
     ;;
 esac
+
+if [[ "$mode" == apply || "$mode" == sync ]]; then
+  umask 077
+  terraform output -json > /slipramp/artifacts/outputs.json
+fi

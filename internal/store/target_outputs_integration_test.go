@@ -204,3 +204,158 @@ func TestPublishedTargetOutputsIntegration(t *testing.T) {
 		t.Fatalf("retired publication = %+v, %v", expired, err)
 	}
 }
+
+func TestStructuredTargetOutputsIntegration(t *testing.T) {
+	ctx, _, db := openIntegrationDatabase(t)
+	defer db.Close()
+	artifacts := artifact.NewService(artifact.Dependencies{
+		Runs: db, Artifacts: db, Contents: integrationArtifactObjects(t, ctx),
+	})
+	runs, _ := newGitTriggerTestServices(t, db)
+	repoID := createRefreshHistoryRepository(t, db, "structured-outputs", time.Now().UTC())
+	definitions := persistedCatalog("1.14.3")
+	producer := &definitions.Targets[0]
+	producer.Spec.Actions = map[string]catalog.Action{
+		"read": {Intent: "operation", Command: []string{"./outputs"}, Outputs: &catalog.ActionOutputs{}},
+		"sync": {
+			Intent: "reconcile", Outputs: &catalog.ActionOutputs{Path: "/slipramp/artifacts/applied.json"},
+			Phases: &catalog.ActionPhases{
+				Plan:  catalog.PlanPhase{Command: []string{"./plan"}},
+				Apply: catalog.ApplyPhase{Command: []string{"./apply"}},
+			},
+		},
+	}
+	consumer := *producer
+	consumer.Metadata.Name = "hosts"
+	consumer.Source.Document = 4
+	consumer.Spec.Actions = map[string]catalog.Action{
+		"deploy": {
+			Intent: "reconcile", Command: []string{"./deploy"},
+			Inputs: map[string]catalog.Input{
+				"hosts": {TargetOutput: &catalog.TargetOutputReference{Target: "network", Key: "host_ips"}},
+				"auth":  {TargetOutput: &catalog.TargetOutputReference{Target: "network", Key: "token"}},
+			},
+		},
+	}
+	definitions.Targets = append(definitions.Targets, consumer)
+	recordRunReviewHead(t, db, repoID, "a", time.Now().UTC(), definitions, false)
+	producerID := activeTargetID(t, db, repoID, "network")
+	consumerID := activeTargetID(t, db, repoID, "hosts")
+	deploy := run.CreateRequest{TargetID: consumerID, ActionName: "deploy", Source: run.Source{Type: run.SourceTypeManual}}
+	assertMissing := func() {
+		t.Helper()
+		_, err := runs.CreateRun(ctx, deploy)
+		if !errors.Is(err, run.ErrInvalidInputs) || !strings.Contains(err.Error(), "token") {
+			t.Fatalf("expected missing output key error, got %v", err)
+		}
+	}
+	assertMissing()
+	upload := func(r run.Run, value string) {
+		t.Helper()
+		if err := artifacts.Upload(ctx, artifact.UploadRequest{
+			ExecutionID: r.ExecutionID, Name: catalog.TargetOutputsArtifact,
+			Body: strings.NewReader(value), SizeBytes: int64(len(value)),
+			SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(value))),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertCurrent := func(want uuid.UUID, count int) artifact.TargetOutputs {
+		t.Helper()
+		set, err := artifacts.GetTargetOutputs(ctx, producerID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got uuid.UUID
+		if set.Publication != nil {
+			got = set.Publication.RunID
+		}
+		if got != want || len(set.Values) != count {
+			t.Fatalf("current Run %s with %d keys, want %s with %d", got, len(set.Values), want, count)
+		}
+		return set
+	}
+	createManualTestRun(t, runs, producerID, "read")
+	first := claimTestExecution(t, db)
+	if file := first.ExecutionSpec().Artifacts[catalog.TargetOutputsArtifact]; !file.Sensitive ||
+		file.Path != "/slipramp/artifacts/outputs.json" {
+		t.Fatalf("invalid transfer declaration: %+v", file)
+	}
+	upload(first, `{
+		"host_ips":{"value":["10.0.0.2"],"type":["list","string"],"sensitive":false},
+		"token":{"value":"secret-123","type":"string","sensitive":true}
+	}`)
+	assertCurrent(uuid.Nil, 0)
+	reportExecutionOutcome(t, runs, first, run.OutcomeSucceeded)
+	current := assertCurrent(first.ID, 2)
+	if !current.Values["token"].Sensitive || current.Values["token"].Value != nil ||
+		string(current.Values["host_ips"].Value) != `["10.0.0.2"]` {
+		t.Fatal("incorrect per-key sensitivity or public value")
+	}
+	raw, err := db.GetArtifact(ctx, current.Publication.ArtifactID)
+	if err != nil || !raw.Sensitive || strings.Contains(string(raw.OutputSensitivity), "secret-123") {
+		t.Fatal("output set metadata must contain only keys and flags and protect the source")
+	}
+
+	createManualTestRun(t, runs, producerID, "read")
+	failed := claimTestExecution(t, db)
+	upload(failed, "{}")
+	reportExecutionOutcome(t, runs, failed, run.OutcomeFailed)
+	assertCurrent(first.ID, 2)
+
+	createManualTestRun(t, runs, producerID, "sync")
+	plan := claimTestExecution(t, db)
+	if _, found := plan.ExecutionSpec().Artifacts[catalog.TargetOutputsArtifact]; found {
+		t.Fatal("plan should not collect the output set")
+	}
+	reportExecutionOutcome(t, runs, plan, run.OutcomeSucceeded)
+	apply := claimTestExecution(t, db)
+	if apply.ExecutionKind != run.ExecutionApply ||
+		apply.ExecutionSpec().Artifacts[catalog.TargetOutputsArtifact].Path != "/slipramp/artifacts/applied.json" {
+		t.Fatal("missing apply output set")
+	}
+	upload(apply, `{"host_ips":{"value":[],"sensitive":true}}`)
+	queued := createManualTestRun(t, runs, consumerID, "deploy")
+	if !queued.Snapshot.Inputs["auth"].Sensitive || queued.Snapshot.Inputs["hosts"].Sensitive {
+		t.Fatal("consumer did not freeze per-key sensitivity")
+	}
+	reportExecutionOutcome(t, runs, apply, run.OutcomeSucceeded)
+	reportExecutionOutcome(t, runs, first, run.OutcomeSucceeded)
+	if _, err := db.ExpireArtifacts(ctx, time.Now().Add(time.Hour), 100); err != nil {
+		t.Fatal(err)
+	}
+	latest := assertCurrent(apply.ID, 1)
+	if !latest.Values["host_ips"].Sensitive || latest.Values["host_ips"].Value != nil {
+		t.Fatal("the new publication did not replace the old sensitivity")
+	}
+	assertMissing()
+	for name, want := range map[string]string{"auth": `"secret-123"`, "hosts": `["10.0.0.2"]`} {
+		content, err := artifacts.OpenInput(ctx, queued.ExecutionID, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, readErr := io.ReadAll(content.Body)
+		if err := errors.Join(readErr, content.Body.Close()); err != nil {
+			t.Fatal(err)
+		}
+		if string(body) != want || int64(len(body)) != content.Artifact.SizeBytes ||
+			*content.Artifact.SHA256 != fmt.Sprintf("%x", sha256.Sum256(body)) {
+			t.Fatalf("incorrect frozen key or transfer digest for %s", name)
+		}
+	}
+	if _, err := db.CancelRun(ctx, queued.ID, time.Now().UTC(), nil); err != nil {
+		t.Fatal(err)
+	}
+	delete(definitions.Targets[0].Spec.Actions, "sync")
+	recordRunReviewHead(t, db, repoID, "b", time.Now().UTC(), definitions, false)
+	assertCurrent(uuid.Nil, 0)
+	createManualTestRun(t, runs, producerID, "read")
+	empty := claimTestExecution(t, db)
+	upload(empty, "{}")
+	reportExecutionOutcome(t, runs, empty, run.OutcomeSucceeded)
+	assertCurrent(empty.ID, 0)
+	if err := db.RemoveRepository(ctx, repoID, time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	assertCurrent(uuid.Nil, 0)
+}

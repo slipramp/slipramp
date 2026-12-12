@@ -128,6 +128,11 @@ func TestInfrastructureOpsExample(t *testing.T) {
 	if !found {
 		t.Fatal("rustfs sync action not found")
 	}
+	for _, action := range []catalog.EffectiveAction{apply, syncAction} {
+		if action.Outputs == nil || action.Outputs.Path != "/slipramp/artifacts/outputs.json" {
+			t.Errorf("rustfs %s must publish the wrapper's Terraform outputs", action.Name)
+		}
+	}
 	if len(syncAction.Triggers) != 1 || syncAction.Triggers[0].Review != catalog.ReviewRequired {
 		t.Errorf("rustfs sync triggers = %#v, want one review-required trigger", syncAction.Triggers)
 	}

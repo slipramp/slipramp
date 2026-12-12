@@ -149,6 +149,9 @@ func (s *Service) OpenInput(ctx context.Context, executionID uuid.UUID, inputNam
 		return Content{}, err
 	}
 
+	if record.OutputSensitivity != nil {
+		return s.openOutputKey(ctx, record, executionID, inputName)
+	}
 	return s.openRecord(ctx, record)
 }
 

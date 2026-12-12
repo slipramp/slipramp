@@ -62,6 +62,8 @@ paths:
     $ref: ./paths/catalog.yaml#/targets
   /api/v1/targets/{targetId}:
     $ref: ./paths/catalog.yaml#/target
+  /api/v1/targets/{targetId}/outputs:
+    $ref: ./paths/catalog.yaml#/targetOutputs
   /api/v1/targets/{targetId}/run-commits:
     $ref: ./paths/runs.yaml#/targetRunCommits
   /api/v1/clusters:

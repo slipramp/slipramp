@@ -138,6 +138,9 @@ import type {
   GetTargetGateScopeData,
   GetTargetGateScopeErrors,
   GetTargetGateScopeResponses,
+  GetTargetOutputsData,
+  GetTargetOutputsErrors,
+  GetTargetOutputsResponses,
   GetTargetResponses,
   ListApiKeysData,
   ListApiKeysErrors,
@@ -1353,6 +1356,31 @@ export const getTarget = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/api/v1/targets/{targetId}",
+    ...options,
+  });
+
+/**
+ * Inspect current Target outputs
+ *
+ * Returns the last successful output set in key order. Sensitive values are always omitted. The publication is absent before the first successful upload.
+ */
+export const getTargetOutputs = <ThrowOnError extends boolean = false>(
+  options: Options<GetTargetOutputsData, ThrowOnError>,
+): RequestResult<GetTargetOutputsResponses, GetTargetOutputsErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetTargetOutputsResponses, GetTargetOutputsErrors, ThrowOnError>({
+    security: [
+      {
+        in: "cookie",
+        name: "slipramp_session",
+        type: "apiKey",
+      },
+      {
+        key: "ProductBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/api/v1/targets/{targetId}/outputs",
     ...options,
   });
 

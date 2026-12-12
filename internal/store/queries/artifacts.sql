@@ -15,6 +15,7 @@ INSERT INTO artifacts (
     size_bytes,
     sha256,
     sensitive,
+    output_sensitivity,
     content_object_key,
     retention_state,
     created_at,
@@ -30,6 +31,7 @@ INSERT INTO artifacts (
     sqlc.arg(size_bytes),
     sqlc.narg(sha256),
     sqlc.arg(sensitive),
+    sqlc.narg(output_sensitivity),
     sqlc.narg(content_object_key),
     sqlc.arg(retention_state),
     sqlc.arg(created_at),
@@ -180,6 +182,7 @@ WITH candidates AS (
           )
       )
       AND NOT EXISTS (SELECT 1 FROM target_outputs WHERE target_outputs.artifact_id = artifacts.id)
+      AND NOT EXISTS (SELECT 1 FROM target_output_sets WHERE target_output_sets.artifact_id = artifacts.id)
       AND NOT EXISTS (
           SELECT 1
           FROM run_artifact_inputs

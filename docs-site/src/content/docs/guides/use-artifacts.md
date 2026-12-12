@@ -3,6 +3,88 @@ title: Use Artifacts
 description: Publish a Terraform output and consume its exact value in a pyinfra deploy.
 ---
 
+## Publish a set of Terraform outputs
+
+Suppose the `network` Target manages subnets and a `hosts` Target needs the
+subnet IDs. On the Action that updates the network, declare `outputs` once
+for the whole set.
+
+```yaml
+# network Target, under spec.actions
+apply:
+  intent: reconcile
+  command: [./apply-and-publish.sh]
+  outputs: {}
+```
+
+After a successful apply, have the script write the Terraform root outputs
+directly to the default path. Use `outputs.path` for a different absolute path.
+
+```sh
+umask 077
+terraform output -json > /slipramp/artifacts/outputs.json
+```
+
+For a plan/apply Action, put `outputs` alongside `phases` and write the file
+from the apply command. The Harness creates the directory and uploads the
+file. A missing or invalid file fails the Run even if the infrastructure
+change already succeeded.
+
+:::caution[Protect sensitive values]
+Terraform includes sensitive values in its JSON output. Redirect it to the
+file and keep both producer and consumer scripts from printing secrets in
+Run logs. Anyone with Target read access can see the keys and any value
+marked `sensitive: false`. The complete source file is a sensitive Run Artifact.
+:::
+
+### Inspect the latest set
+
+Open the Target's **Outputs** tab or run `slipramp target outputs TARGET_ID --format json`.
+Each key shows its JSON value or a sensitive marker. Follow the producing
+Run link to see which Action and commit supplied the set.
+
+Any publishing Action on this Target replaces the entire set on success.
+Keys omitted from a new set disappear. Publishing `{}` clears all keys.
+Failed Runs and Actions without `outputs` leave the current set in place.
+
+### Use a key in another Target
+
+Declare a file input on an Action in the same Repository.
+
+```yaml
+# hosts Target, under spec.actions
+deploy:
+  intent: reconcile
+  command: [./deploy.sh]
+  inputs:
+    subnets:
+      targetOutput: { target: network, key: subnet_ids }
+```
+
+The file `/slipramp/inputs/subnets` contains the JSON value of `subnet_ids`,
+for example `["subnet-a", "subnet-b"]`. Strings retain their JSON quotes.
+Read it with a JSON parser. The consuming Action receives the real value of a
+sensitive key and has no access through this binding to other keys.
+
+The key must exist when you start the Run. Queued Runs keep their original
+values across later publications. Publishing does not start a consumer Run.
+
+### Publish from another tool
+
+A script can write the same JSON shape. Each key needs a `value` and a
+boolean `sensitive` flag. Terraform's `type` field is optional.
+
+```json
+{
+  "subnet_ids": { "value": ["subnet-a", "subnet-b"], "sensitive": false },
+  "enabled": { "value": true, "sensitive": false },
+  "connection": { "value": { "host": "db.internal" }, "sensitive": true }
+}
+```
+
+The file can contain up to 1,024 keys and 1 MiB of UTF-8 JSON. For arbitrary
+files or plaintext input, use a published Artifact as shown below.
+
 ## Pass an IAM user ARN to pyinfra
 
 Suppose the `iam` Target manages an IAM user and a separate `hosts` Target

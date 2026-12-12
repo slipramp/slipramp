@@ -114,6 +114,10 @@ a Target archives it and preserves history; restoring the same key reactivates
 the durable identity. Renaming creates a new Target. Historical Runs retain
 their frozen Target presentation and catalog revision.
 
+Actions may publish a [structured output set](./design/artifacts.md#structured-keys).
+Each Target tracks the latest successful publication. A consumer can bind an
+individual key, including a sensitive one, when its Run is created.
+
 Actions are independent executions. Multi-step procedures belong in the invoked
 script, task runner, or container rather than a Slipramp workflow graph. A Run
 records its source; there is no separate invocation resource.

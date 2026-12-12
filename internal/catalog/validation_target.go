@@ -341,6 +341,7 @@ func validateActionPortable(
 	if runtimeFound {
 		addFindings(validateParameters(actionName, action.Parameters, runtime))
 	}
+	add(".outputs", "catalog.outputs.invalid", validateActionOutputs(effective))
 	addFindings(validateArtifacts(actionName, effective.Artifacts))
 	addFindings(validateInputs(actionName, effective.Inputs))
 	for _, inputName := range slices.Sorted(maps.Keys(effective.Inputs)) {
@@ -708,6 +709,14 @@ func validateInputReferences(input Catalog, target Target) Diagnostics {
 			ref := item.Producer(target.Metadata.Name, inputName)
 			if !item.RequiresSelection() {
 				producer, _ := input.targetNamed(ref.Target)
+				if ref.Key != "" {
+					if !producer.PublishesOutputs() {
+						diagnostics = append(diagnostics, errorDiagnostic(input, TargetKind, target.Metadata.Name, target.Source,
+							base+".targetOutput", "catalog.input.output-not-published",
+							fmt.Errorf("input %q requires Target %q to declare outputs", inputName, ref.Target)))
+					}
+					continue
+				}
 				output := producer.Spec.Actions[ref.Action].OutputArtifacts()[ref.Name]
 				if !output.Publish {
 					diagnostics = append(diagnostics, errorDiagnostic(input, TargetKind, target.Metadata.Name, target.Source,

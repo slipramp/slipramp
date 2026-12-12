@@ -123,6 +123,7 @@ func TestPullRequestPreviewRecoveryIntegration(t *testing.T) {
 	target := refresh.Revision.Catalog.Targets[0]
 	action := target.Spec.Actions["preview"]
 	action.Gates = nil
+	action.Outputs = &catalog.ActionOutputs{}
 	action.Artifacts = map[string]catalog.Artifact{"report": {
 		Path: "/artifacts/plan.json", MediaType: infrastructure.TerraformPlanMediaType, Sensitive: true, Publish: true,
 	}}
@@ -233,7 +234,18 @@ func TestPullRequestPreviewRecoveryIntegration(t *testing.T) {
 	if _, err := db.CreateArtifactWithReport(ctx, record, report); err != nil {
 		t.Fatal(err)
 	}
+	record.ID = uuid.New()
+	record.Name = catalog.TargetOutputsArtifact
+	record.ObjectKey = new("previews/outputs.json")
+	record.MediaType = "application/json"
+	record.OutputSensitivity = json.RawMessage(`{"preview":false}`)
+	if _, err := db.CreateArtifact(ctx, record); err != nil {
+		t.Fatal(err)
+	}
 	reportExecutionOutcome(t, runs, newest, run.OutcomeSucceeded)
+	if current, err := db.GetTargetOutputSet(ctx, newest.TargetID); err != nil || current != nil {
+		t.Fatalf("preview published structured outputs: %v, %v", current, err)
+	}
 	var unpublished bool
 	err = db.pool.QueryRow(ctx, `SELECT artifact_id IS NULL FROM target_outputs
 		WHERE target_id = $1 AND action_name = 'preview' AND output_name = 'report'`, newest.TargetID).Scan(&unpublished)

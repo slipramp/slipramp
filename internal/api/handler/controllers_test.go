@@ -1181,6 +1181,7 @@ type recordingControllerIdentityService struct {
 }
 
 type recordingArtifactService struct {
+	outputs          artifact.TargetOutputs
 	calls            int
 	request          artifact.AppendLogChunkRequest
 	err              error
@@ -1361,6 +1362,10 @@ func (*recordingArtifactService) Upload(context.Context, artifact.UploadRequest)
 
 func (*recordingArtifactService) List(context.Context, uuid.UUID) ([]artifact.Record, error) {
 	return nil, artifact.ErrNotFound
+}
+
+func (r *recordingArtifactService) GetTargetOutputs(context.Context, uuid.UUID) (artifact.TargetOutputs, error) {
+	return r.outputs, r.err
 }
 
 func (r *recordingArtifactService) GetStorageUsage(context.Context) (artifact.StorageUsage, error) {

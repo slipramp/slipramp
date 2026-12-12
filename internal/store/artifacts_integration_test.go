@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -639,7 +640,7 @@ func TestArtifactPersistenceIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateArtifact() error = %v", err)
 	}
-	if created != record {
+	if !reflect.DeepEqual(created, record) {
 		t.Errorf("CreateArtifact() = %#v, want %#v", created, record)
 	}
 
@@ -647,7 +648,7 @@ func TestArtifactPersistenceIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetArtifact() error = %v", err)
 	}
-	if loaded != record {
+	if !reflect.DeepEqual(loaded, record) {
 		t.Errorf("GetArtifact() = %#v, want %#v", loaded, record)
 	}
 

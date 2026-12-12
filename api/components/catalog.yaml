@@ -1162,6 +1162,8 @@ Action:
       type: object
       additionalProperties:
         $ref: "#/Parameter"
+    outputs:
+      $ref: "#/ActionOutputs"
     artifacts:
       type: object
       additionalProperties:
@@ -1368,11 +1370,78 @@ ArtifactDeclaration:
       type: boolean
       description: Publish this Artifact on successful Run completion.
 
+ActionOutputs:
+  type: object
+  description: Publish a Terraform-compatible JSON output set after a successful command or apply.
+  additionalProperties: false
+  properties:
+    path:
+      type: string
+      minLength: 1
+      description: Defaults to /slipramp/artifacts/outputs.json.
+
+TargetOutputs:
+  type: object
+  required: [items]
+  properties:
+    publication:
+      $ref: "#/TargetOutputPublication"
+    items:
+      type: array
+      items:
+        $ref: "#/TargetOutput"
+
+TargetOutputPublication:
+  type: object
+  required: [runId, action, commit, finishedAt]
+  properties:
+    runId:
+      type: string
+      format: uuid
+    action:
+      $ref: ./runs.yaml#/CatalogName
+    commit:
+      $ref: ./common.yaml#/GitCommit
+    finishedAt:
+      type: string
+      format: date-time
+
+TargetOutput:
+  type: object
+  required: [key, sensitive]
+  properties:
+    key:
+      type: string
+    sensitive:
+      type: boolean
+    value:
+      description: The original JSON value, including null. Omitted for sensitive keys.
+      x-go-type: json.RawMessage
+      x-go-type-skip-optional-pointer: true
+
 TargetOutputReference:
   type: object
+  description: Select one structured key, or a published file by Action and optional name.
   additionalProperties: false
-  required: [target, action]
+  required: [target]
+  if:
+    properties:
+      key: {}
+    required: [key]
+  then:
+    properties:
+      action: {not: {}}
+      name: {not: {}}
+  else:
+    properties:
+      action: {}
+    required: [action]
   properties:
+    key:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Bind this key as a JSON file from the current Target output set.
     target:
       $ref: ./runs.yaml#/CatalogName
     action:

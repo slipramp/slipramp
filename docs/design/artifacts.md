@@ -68,6 +68,46 @@ allow it.
 
 ### Published Target outputs
 
+#### Structured keys
+
+An Action opts into a Target-wide output set with `outputs: {}`. Its command,
+or its apply phase for paired Jobs, writes `/slipramp/artifacts/outputs.json`.
+An explicit `outputs.path` overrides this path. The Harness transfers it as a
+reserved sensitive Artifact named `target-outputs`. The JSON object matches
+`terraform output -json`. Each entry requires a JSON `value` (including null)
+and a boolean `sensitive`. Optional `type` metadata stays in the source file.
+Scripts can produce the same envelope without Terraform.
+
+The Server accepts up to 1 MiB and 1,024 keys. Keys contain 1–256 characters
+with no control characters or surrounding whitespace. Duplicate keys, missing
+flags and malformed documents fail ingestion with value-free diagnostics.
+PostgreSQL indexes only key names and sensitivity flags on the source Artifact.
+Values stay in object storage. The current reference protects the source from
+expiry. Superseded sources follow normal Run Artifact retention.
+
+All declaring Actions on a Target share one current reference. Recording a
+successful command or apply replaces the reference atomically with the Run
+outcome, so an empty object clears all keys. Failed, canceled, replayed,
+off-branch and pull request executions leave the set unchanged. Catalog
+activation clears the reference if the publishing Action retires its
+declaration. Removing the Target or Repository also clears it.
+
+`GET /api/v1/targets/{targetId}/outputs` returns the current keys and flags
+with producing Run, Action, commit and finish time. It omits sensitive values
+for every role. The source Artifact uses sensitive download permissions.
+Before publication the response has no producer. A successful empty set
+retains its producer.
+
+A same-Repository `targetOutput: {target: network, key: subnet_ids}` input
+binds the current source Artifact and that key's sensitivity at Run creation.
+A missing key prevents creation. The frozen Artifact ID, size and digest
+identify the source set. The Server verifies that source before returning
+only the selected JSON value to the execution, including for sensitive keys.
+The Harness verifies the transfer digest of the selected bytes. Replacing
+outputs has no scheduling effects.
+
+#### Published files
+
 An Action publishes a declared Artifact with `publish: true`. Within the same
 Repository a consuming Action can declare a `targetOutput` input naming that
 Target and Action. The producer Artifact name defaults to the consumer's input

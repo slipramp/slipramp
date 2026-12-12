@@ -8,6 +8,7 @@ test("target detail routes select the matching tab", () => {
 
   assert.equal(targetDetailTab(targetPath, targetPath), "overview");
   assert.equal(targetDetailTab(`${targetPath}/runs`, targetPath), "runs");
+  assert.equal(targetDetailTab(`${targetPath}/outputs`, targetPath), "outputs");
   assert.equal(targetDetailTab(`${targetPath}/gates`, targetPath), "gates");
   assert.equal(targetDetailTab(`${targetPath}/defaults`, targetPath), "defaults");
   assert.equal(targetDetailTab(`${targetPath}/definition`, targetPath), "definition");

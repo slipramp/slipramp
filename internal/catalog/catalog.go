@@ -141,13 +141,14 @@ type Action struct {
 	Timeout          string               `json:"timeout,omitempty"          yaml:"timeout,omitempty"`
 	Resources        ResourceRequirements `json:"resources,omitzero"         yaml:"resources,omitempty"`
 	Parameters       map[string]Parameter `json:"parameters,omitempty"       yaml:"parameters,omitempty"`
+	Outputs          *ActionOutputs       `json:"outputs,omitempty"          yaml:"outputs,omitempty"`
 	Artifacts        map[string]Artifact  `json:"artifacts,omitempty"        yaml:"artifacts,omitempty"`
 	Inputs           map[string]Input     `json:"inputs,omitempty"           yaml:"inputs,omitempty"`
 	Triggers         []Trigger            `json:"triggers,omitempty"         yaml:"triggers,omitempty"`
 	Gates            []string             `json:"gates,omitempty"            yaml:"gates,omitempty"`
 }
 
-// OutputArtifacts returns all outputs declared by this Action across its executions.
+// OutputArtifacts returns the authored files available to Artifact references.
 func (a Action) OutputArtifacts() map[string]Artifact {
 	return outputArtifacts(a.Artifacts, a.Phases)
 }
@@ -274,7 +275,8 @@ type ArtifactReference struct {
 
 type TargetOutputReference struct {
 	Target string `json:"target" yaml:"target"`
-	Action string `json:"action" yaml:"action"`
+	Key    string `json:"key,omitempty" yaml:"key,omitempty"`
+	Action string `json:"action,omitempty" yaml:"action,omitempty"`
 	Name   string `json:"name,omitempty" yaml:"name,omitempty"`
 }
 
@@ -286,7 +288,7 @@ func (i Input) RequiresSelection() bool {
 func (i Input) Producer(targetName, inputName string) TargetOutputReference {
 	if ref := i.TargetOutput; ref != nil {
 		resolved := *ref
-		if resolved.Name == "" {
+		if resolved.Key == "" && resolved.Name == "" {
 			resolved.Name = inputName
 		}
 		return resolved

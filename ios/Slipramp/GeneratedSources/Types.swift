@@ -4049,6 +4049,35 @@ internal enum Components {
                 case argument
             }
         }
+        /// Publish a Terraform-compatible JSON output set after a successful command or apply.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ActionOutputs`.
+        internal struct ActionOutputs: Codable, Hashable, Sendable {
+            /// Defaults to /slipramp/artifacts/outputs.json.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ActionOutputs/path`.
+            internal var path: Swift.String?
+            /// Creates a new `ActionOutputs`.
+            ///
+            /// - Parameters:
+            ///   - path: Defaults to /slipramp/artifacts/outputs.json.
+            internal init(path: Swift.String? = nil) {
+                self.path = path
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case path
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.path = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .path
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "path"
+                ])
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/ArtifactInputSource`.
         internal struct ArtifactInputSource: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/ArtifactInputSource/fromAction`.
@@ -4078,12 +4107,18 @@ internal enum Components {
         }
         /// - Remark: Generated from `#/components/schemas/CatalogName`.
         internal typealias CatalogName = Swift.String
+        /// Select one structured key, or a published file by Action and optional name.
+        ///
         /// - Remark: Generated from `#/components/schemas/TargetOutputReference`.
         internal struct TargetOutputReference: Codable, Hashable, Sendable {
+            /// Bind this key as a JSON file from the current Target output set.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TargetOutputReference/key`.
+            internal var key: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TargetOutputReference/target`.
             internal var target: Components.Schemas.CatalogName
             /// - Remark: Generated from `#/components/schemas/TargetOutputReference/action`.
-            internal var action: Components.Schemas.CatalogName
+            internal var action: Components.Schemas.CatalogName?
             /// Defaults to the consuming input name.
             ///
             /// - Remark: Generated from `#/components/schemas/TargetOutputReference/name`.
@@ -4091,30 +4126,38 @@ internal enum Components {
             /// Creates a new `TargetOutputReference`.
             ///
             /// - Parameters:
+            ///   - key: Bind this key as a JSON file from the current Target output set.
             ///   - target:
             ///   - action:
             ///   - name: Defaults to the consuming input name.
             internal init(
+                key: Swift.String? = nil,
                 target: Components.Schemas.CatalogName,
-                action: Components.Schemas.CatalogName,
+                action: Components.Schemas.CatalogName? = nil,
                 name: Components.Schemas.CatalogName? = nil
             ) {
+                self.key = key
                 self.target = target
                 self.action = action
                 self.name = name
             }
             internal enum CodingKeys: String, CodingKey {
+                case key
                 case target
                 case action
                 case name
             }
             internal init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.key = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .key
+                )
                 self.target = try container.decode(
                     Components.Schemas.CatalogName.self,
                     forKey: .target
                 )
-                self.action = try container.decode(
+                self.action = try container.decodeIfPresent(
                     Components.Schemas.CatalogName.self,
                     forKey: .action
                 )
@@ -4123,6 +4166,7 @@ internal enum Components {
                     forKey: .name
                 )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "key",
                     "target",
                     "action",
                     "name"
@@ -4473,6 +4517,8 @@ internal enum Components {
             }
             /// - Remark: Generated from `#/components/schemas/Action/parameters`.
             internal var parameters: Components.Schemas.Action.ParametersPayload?
+            /// - Remark: Generated from `#/components/schemas/Action/outputs`.
+            internal var outputs: Components.Schemas.ActionOutputs?
             /// - Remark: Generated from `#/components/schemas/Action/artifacts`.
             internal struct ArtifactsPayload: Codable, Hashable, Sendable {
                 /// A container of undocumented properties.
@@ -4532,6 +4578,7 @@ internal enum Components {
             ///   - timeout:
             ///   - resources:
             ///   - parameters:
+            ///   - outputs:
             ///   - artifacts:
             ///   - inputs:
             ///   - triggers:
@@ -4549,6 +4596,7 @@ internal enum Components {
                 timeout: Swift.String? = nil,
                 resources: Components.Schemas.ResourceRequirements? = nil,
                 parameters: Components.Schemas.Action.ParametersPayload? = nil,
+                outputs: Components.Schemas.ActionOutputs? = nil,
                 artifacts: Components.Schemas.Action.ArtifactsPayload? = nil,
                 inputs: Components.Schemas.Action.InputsPayload? = nil,
                 triggers: [Components.Schemas.ActionTrigger]? = nil,
@@ -4566,6 +4614,7 @@ internal enum Components {
                 self.timeout = timeout
                 self.resources = resources
                 self.parameters = parameters
+                self.outputs = outputs
                 self.artifacts = artifacts
                 self.inputs = inputs
                 self.triggers = triggers
@@ -4584,6 +4633,7 @@ internal enum Components {
                 case timeout
                 case resources
                 case parameters
+                case outputs
                 case artifacts
                 case inputs
                 case triggers

@@ -555,7 +555,9 @@ struct RunDetailView: View {
                                         .foregroundStyle(SliprampTone.warning.color)
                                 }
                                 if let ref = input.targetOutput {
-                                    Text("\(ref.target)/\(ref.action)/\(ref.name ?? input.name)")
+                                    let source = [ref.target, ref.action, ref.key ?? ref.name ?? input.name]
+                                        .compactMap { $0 }.joined(separator: "/")
+                                    Text(source)
                                         .font(.caption)
                                 }
                                 Text("\(input.name) from Run \(input.producerRunId.prefix(8))")

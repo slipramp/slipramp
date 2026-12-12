@@ -1,6 +1,7 @@
 import { Alert, Anchor, Badge, Code, Stack, Tabs } from "@mantine/core";
 import {
   IconAdjustmentsHorizontal,
+  IconBraces,
   IconFileCode,
   IconListDetails,
   IconGitCommit,
@@ -135,6 +136,14 @@ export default function TargetDetail({ loaderData }: Route.ComponentProps) {
             value="runs"
           >
             Runs
+          </Tabs.Tab>
+          <Tabs.Tab
+            leftSection={<IconBraces aria-hidden size={16} />}
+            renderRoot={(props) => <Link {...props} to={`${targetPath}/outputs`} />}
+            style={{ flexShrink: 0 }}
+            value="outputs"
+          >
+            Outputs
           </Tabs.Tab>
           <Tabs.Tab
             leftSection={<IconLock aria-hidden size={16} />}

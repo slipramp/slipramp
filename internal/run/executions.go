@@ -30,7 +30,10 @@ func (kind ExecutionKind) Spec(action catalog.EffectiveAction) ExecutionSpec {
 		for name, input := range apply.Inputs {
 			mounts[name] = input.MountPath
 		}
-		return ExecutionSpec{Intent: action.Intent, Gates: action.Gates, Command: apply.Command, InputMounts: mounts}
+		return ExecutionSpec{
+			Intent: action.Intent, Gates: action.Gates, Command: apply.Command, InputMounts: mounts,
+			Artifacts: action.WithTargetOutputs(nil),
+		}
 	default:
 		mounts := make(map[string]string, len(action.Inputs))
 		for name, input := range action.Inputs {
@@ -38,7 +41,7 @@ func (kind ExecutionKind) Spec(action catalog.EffectiveAction) ExecutionSpec {
 		}
 		return ExecutionSpec{
 			Intent: action.Intent, Gates: action.Gates, Command: action.Command,
-			Artifacts: action.Artifacts, InputMounts: mounts,
+			Artifacts: action.WithTargetOutputs(action.Artifacts), InputMounts: mounts,
 		}
 	}
 }

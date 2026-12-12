@@ -63,6 +63,7 @@ const actionOrder = {
   timeout: 8,
   resources: 9,
   parameters: 10,
+  outputs: 11,
   artifacts: 11,
   inputs: 12,
   triggers: 13,
@@ -104,6 +105,7 @@ const artifactInputOrder = {
 
 const targetOutputOrder = {
   target: 0,
+  key: 1,
   action: 1,
   name: 2,
 } satisfies FieldOrder<TargetOutputReference>;

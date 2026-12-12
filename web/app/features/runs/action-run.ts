@@ -7,6 +7,7 @@ import type {
   Run,
   RunArtifactConsumer,
   TargetDefinition,
+  TargetOutputReference,
 } from "~/api/generated";
 
 export type ArtifactConsumerSelection = {
@@ -29,6 +30,10 @@ export const runCreationSearchParamNames = {
   action: "runAction",
   target: "runTarget",
 } as const;
+
+export function targetOutputLabel(ref: TargetOutputReference) {
+  return ref.key ? `${ref.target}/${ref.key}` : [ref.target, ref.action, ref.name].join("/");
+}
 
 export function actionRunPath(targetId: string, actionName: string) {
   return `/targets/${targetId}/actions/${encodeURIComponent(actionName)}/run`;

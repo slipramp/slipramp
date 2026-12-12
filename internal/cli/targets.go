@@ -21,12 +21,13 @@ func (a App) newTargetCommand(exitCode *int) *cobra.Command {
 		Use:   "target",
 		Short: "Inspect Targets",
 		RunE: func(_ *cobra.Command, _ []string) error {
-			return fmt.Errorf("target requires the list, get, or explain command")
+			return fmt.Errorf("target requires the list, get, outputs, or explain command")
 		},
 	}
 	command.AddCommand(
 		a.newTargetListCommand(exitCode),
 		a.newTargetGetCommand(exitCode),
+		a.newTargetOutputsCommand(exitCode),
 		a.newTargetExplainCommand(exitCode),
 	)
 

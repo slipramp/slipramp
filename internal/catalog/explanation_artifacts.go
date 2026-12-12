@@ -35,11 +35,18 @@ func (b explanationBuilder) explainArtifacts(result *Explanation) {
 		ref := input.Producer(b.target.Metadata.Name, name)
 		target, _ := b.catalog.targetNamed(ref.Target)
 		source := explanationBuilder{catalog: b.catalog, target: target}
+		var producer ExplainedValue[Artifact]
+		if ref.Key != "" {
+			producer = explained(Artifact{MediaType: "application/json", Description: "JSON value from the latest Target outputs"},
+				source.targetOrigin("spec.actions"))
+		} else {
+			producer = source.explainedOutput(ref.Action, ref.Name)
+		}
 		result.Inputs = append(result.Inputs, InputExplanation{
 			Name:              name,
 			Input:             explained(input, b.actionOrigin(".inputs."+name)),
 			Compatibility:     b.inputCompatibility(name),
-			Producer:          source.explainedOutput(ref.Action, ref.Name),
+			Producer:          producer,
 			RequiresSelection: input.RequiresSelection(),
 		})
 	}
@@ -47,6 +54,9 @@ func (b explanationBuilder) explainArtifacts(result *Explanation) {
 
 func (b explanationBuilder) explainedOutput(actionName, name string) ExplainedValue[Artifact] {
 	action := b.target.Spec.Actions[actionName]
+	if name == TargetOutputsArtifact && action.Outputs != nil {
+		return explained(action.Outputs.Artifact(), b.actionOrigin(".outputs"))
+	}
 	field := ".artifacts."
 	if action.Phases != nil {
 		field = ".phases.plan.artifacts."
@@ -68,6 +78,9 @@ func (b explanationBuilder) artifactConsumers() map[string][]ArtifactConsumer {
 			for _, inputName := range slices.Sorted(maps.Keys(action.Inputs)) {
 				input := action.Inputs[inputName]
 				ref := input.Producer(target.Metadata.Name, inputName)
+				if ref.Key != "" && b.action.Outputs != nil {
+					ref.Action, ref.Name = b.action.Name, TargetOutputsArtifact
+				}
 				if ref.Target != b.target.Metadata.Name || ref.Action != b.action.Name {
 					continue
 				}

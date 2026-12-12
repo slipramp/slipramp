@@ -51,10 +51,12 @@ spec:
     deploy:
       intent: reconcile
       command: [deploy]
+      outputs: {}
       artifacts:
         report: {}
       inputs:
         user-arn: {targetOutput: {target: iam, action: apply}}
+        subnets: {targetOutput: {target: network, key: subnet_ids}}
         plan: {artifact: {fromAction: preview}}
 `), &document); err != nil {
 		t.Fatal(err)

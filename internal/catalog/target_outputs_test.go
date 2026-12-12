@@ -141,3 +141,64 @@ func TestDefaultArtifactPathsParticipateInValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestStructuredTargetOutputReferences(t *testing.T) {
+	t.Parallel()
+	definitions := validCatalog()
+	producer := definitions.Targets[0]
+	publish := catalog.Action{
+		Intent: "reconcile", Command: []string{"./apply"}, Outputs: &catalog.ActionOutputs{},
+	}
+	producer.Spec.Actions["apply"] = publish
+	ref := catalog.TargetOutputReference{Target: producer.Metadata.Name, Key: "subnet_ids"}
+	consumer := producer
+	consumer.Metadata.Name = "hosts"
+	consumer.Spec.Actions = map[string]catalog.Action{
+		"deploy": {
+			Intent: "reconcile", Command: []string{"deploy"},
+			Inputs: map[string]catalog.Input{"subnets": {TargetOutput: &ref}},
+		},
+	}
+	definitions.Targets = append(definitions.Targets, consumer)
+	if diagnostics := catalog.ValidatePortable(definitions); diagnostics.HasErrors() {
+		t.Fatal(diagnostics.ErrorSummary())
+	}
+	result := catalog.Result{Catalog: definitions}
+	source, err := result.Explain(producer.Metadata.Name, "apply", nil)
+	if err != nil || len(source.Outputs) != 1 || !source.Outputs[0].Artifact.Value.Sensitive ||
+		source.Outputs[0].Artifact.Value.Path != "/slipramp/artifacts/outputs.json" ||
+		len(source.Outputs[0].Consumers) != 1 || publish.Outputs.Path != "" {
+		t.Fatalf("publisher explanation = %+v, %v", source.Outputs, err)
+	}
+	sink, err := result.Explain("hosts", "deploy", nil)
+	if err != nil || len(sink.Inputs) != 1 || sink.Inputs[0].RequiresSelection ||
+		*sink.Inputs[0].Input.Value.TargetOutput != ref || sink.Inputs[0].Input.Value.MountPath != "/slipramp/inputs/subnets" {
+		t.Fatalf("consumer explanation = %+v, %v", sink.Inputs, err)
+	}
+
+	assertDiagnostic := func(code string) {
+		t.Helper()
+		diagnostics := catalog.ValidatePortable(definitions)
+		if !slices.ContainsFunc(diagnostics, func(d catalog.Diagnostic) bool { return d.Code == code }) {
+			t.Errorf("expected %s, got %+v", code, diagnostics)
+		}
+	}
+	ref.Action = "apply"
+	assertDiagnostic("catalog.input.reference-invalid")
+	ref.Action, ref.Name = "", "file"
+	assertDiagnostic("catalog.input.reference-invalid")
+	ref.Name, ref.Key = "", " "
+	assertDiagnostic("catalog.input.reference-invalid")
+	ref.Key = "subnet_ids"
+	publish.Outputs.Path = "relative"
+	assertDiagnostic("catalog.outputs.invalid")
+	publish.Outputs.Path = ""
+	publish.Artifacts = map[string]catalog.Artifact{"file": {Path: "/slipramp/artifacts/outputs.json"}}
+	producer.Spec.Actions["apply"] = publish
+	assertDiagnostic("catalog.outputs.invalid")
+	publish.Artifacts = map[string]catalog.Artifact{catalog.TargetOutputsArtifact: {}}
+	producer.Spec.Actions["apply"] = publish
+	assertDiagnostic("catalog.outputs.invalid")
+	delete(producer.Spec.Actions, "apply")
+	assertDiagnostic("catalog.input.output-not-published")
+}

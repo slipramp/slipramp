@@ -2447,7 +2447,10 @@ type Action struct {
 	Inputs           *map[string]ArtifactInput       `json:"inputs,omitempty"`
 
 	// Intent Declared purpose of the Action, frozen when a Run is created.
-	Intent     ActionIntent          `json:"intent"`
+	Intent ActionIntent `json:"intent"`
+
+	// Outputs Publish a Terraform-compatible JSON output set after a successful command or apply.
+	Outputs    *ActionOutputs        `json:"outputs,omitempty"`
 	Parameters *map[string]Parameter `json:"parameters,omitempty"`
 	Phases     *ActionPhases         `json:"phases,omitempty"`
 	Placement  *string               `json:"placement,omitempty"`
@@ -2462,6 +2465,12 @@ type Action struct {
 
 // ActionIntent Declared purpose of the Action, frozen when a Run is created.
 type ActionIntent string
+
+// ActionOutputs Publish a Terraform-compatible JSON output set after a successful command or apply.
+type ActionOutputs struct {
+	// Path Defaults to /slipramp/artifacts/outputs.json.
+	Path *string `json:"path,omitempty"`
+}
 
 // ActionPhases defines model for ActionPhases.
 type ActionPhases struct {
@@ -2686,7 +2695,9 @@ type ArtifactInput struct {
 	Artifact *ArtifactInputSource `json:"artifact,omitempty"`
 
 	// MountPath Defaults to /slipramp/inputs/<input-name>.
-	MountPath    *string                `json:"mountPath,omitempty"`
+	MountPath *string `json:"mountPath,omitempty"`
+
+	// TargetOutput Select one structured key, or a published file by Action and optional name.
 	TargetOutput *TargetOutputReference `json:"targetOutput,omitempty"`
 }
 
@@ -5031,7 +5042,9 @@ type RunArtifactInput struct {
 	Sensitive         bool                           `json:"sensitive"`
 	Sha256            string                         `json:"sha256"`
 	SizeBytes         int64                          `json:"sizeBytes"`
-	TargetOutput      *TargetOutputReference         `json:"targetOutput,omitempty"`
+
+	// TargetOutput Select one structured key, or a published file by Action and optional name.
+	TargetOutput *TargetOutputReference `json:"targetOutput,omitempty"`
 }
 
 // RunArtifactInputRetentionState defines model for RunArtifactInput.RetentionState.
@@ -5513,13 +5526,39 @@ type TargetDefinitionAPIVersion string
 // TargetDefinitionKind defines model for TargetDefinition.Kind.
 type TargetDefinitionKind string
 
-// TargetOutputReference defines model for TargetOutputReference.
+// TargetOutput defines model for TargetOutput.
+type TargetOutput struct {
+	Key       string `json:"key"`
+	Sensitive bool   `json:"sensitive"`
+
+	// Value The original JSON value, including null. Omitted for sensitive keys.
+	Value json.RawMessage `json:"value,omitempty"`
+}
+
+// TargetOutputPublication defines model for TargetOutputPublication.
+type TargetOutputPublication struct {
+	Action     CatalogName        `json:"action"`
+	Commit     GitCommit          `json:"commit"`
+	FinishedAt time.Time          `json:"finishedAt"`
+	RunID      openapi_types.UUID `json:"runId"`
+}
+
+// TargetOutputReference Select one structured key, or a published file by Action and optional name.
 type TargetOutputReference struct {
-	Action CatalogName `json:"action"`
+	Action *CatalogName `json:"action,omitempty"`
+
+	// Key Bind this key as a JSON file from the current Target output set.
+	Key *string `json:"key,omitempty"`
 
 	// Name Defaults to the consuming input name.
 	Name   *CatalogName `json:"name,omitempty"`
 	Target CatalogName  `json:"target"`
+}
+
+// TargetOutputs defines model for TargetOutputs.
+type TargetOutputs struct {
+	Items       []TargetOutput           `json:"items"`
+	Publication *TargetOutputPublication `json:"publication,omitempty"`
 }
 
 // TargetReconciliationStatus defines model for TargetReconciliationStatus.
@@ -7658,6 +7697,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/targets/{targetId}/actions/{actionName}/explanation (the `ExplainTargetAction` operationId).
 	ExplainTargetAction(ctx context.Context, targetID openapi_types.UUID, actionName CatalogName, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTargetOutputs Inspect current Target outputs
+	//
+	// Returns the last successful output set in key order. Sensitive values are always omitted. The publication is absent before the first successful upload.
+	//
+	// Corresponds with GET /api/v1/targets/{targetId}/outputs (the `GetTargetOutputs` operationId).
+	GetTargetOutputs(ctx context.Context, targetID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListTargetRunCommits List commits executed by a Target
 	//
@@ -9828,6 +9874,23 @@ func (c *Client) GetTarget(ctx context.Context, targetID openapi_types.UUID, req
 // Corresponds with GET /api/v1/targets/{targetId}/actions/{actionName}/explanation (the `ExplainTargetAction` operationId).
 func (c *Client) ExplainTargetAction(ctx context.Context, targetID openapi_types.UUID, actionName CatalogName, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewExplainTargetActionRequest(c.Server, targetID, actionName)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTargetOutputs Inspect current Target outputs
+//
+// Returns the last successful output set in key order. Sensitive values are always omitted. The publication is absent before the first successful upload.
+//
+// Corresponds with GET /api/v1/targets/{targetId}/outputs (the `GetTargetOutputs` operationId).
+func (c *Client) GetTargetOutputs(ctx context.Context, targetID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTargetOutputsRequest(c.Server, targetID)
 	if err != nil {
 		return nil, err
 	}
@@ -15160,6 +15223,40 @@ func NewExplainTargetActionRequest(server string, targetID openapi_types.UUID, a
 	return req, nil
 }
 
+// NewGetTargetOutputsRequest constructs an http.Request for the GetTargetOutputs method
+func NewGetTargetOutputsRequest(server string, targetID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "targetId", targetID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/targets/%s/outputs", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListTargetRunCommitsRequest constructs an http.Request for the ListTargetRunCommits method
 func NewListTargetRunCommitsRequest(server string, targetID openapi_types.UUID, params *ListTargetRunCommitsParams) (*http.Request, error) {
 	var err error
@@ -16905,6 +17002,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/targets/{targetId}/actions/{actionName}/explanation (the `ExplainTargetAction` operationId).
 	ExplainTargetActionWithResponse(ctx context.Context, targetID openapi_types.UUID, actionName CatalogName, reqEditors ...RequestEditorFn) (*ExplainTargetActionResponse, error)
+
+	// GetTargetOutputsWithResponse Inspect current Target outputs
+	//
+	// Returns the last successful output set in key order. Sensitive values are always omitted. The publication is absent before the first successful upload.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/targets/{targetId}/outputs (the `GetTargetOutputs` operationId).
+	GetTargetOutputsWithResponse(ctx context.Context, targetID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetTargetOutputsResponse, error)
 
 	// ListTargetRunCommitsWithResponse List commits executed by a Target
 	//
@@ -24159,6 +24265,82 @@ func (r ExplainTargetActionResponse) ContentType() string {
 	return ""
 }
 
+type GetTargetOutputsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TargetOutputs
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Problem
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *Problem
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *Problem
+	// ApplicationProblemJSON405 the response for an HTTP 405 `application/problem+json` response
+	ApplicationProblemJSON405 *Problem
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTargetOutputsResponse) GetJSON200() *TargetOutputs {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetTargetOutputsResponse) GetApplicationProblemJSON401() *Problem {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetTargetOutputsResponse) GetApplicationProblemJSON403() *Problem {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetTargetOutputsResponse) GetApplicationProblemJSON404() *Problem {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON405 returns the response for an HTTP 405 `application/problem+json` response
+func (r GetTargetOutputsResponse) GetApplicationProblemJSON405() *Problem {
+	return r.ApplicationProblemJSON405
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetTargetOutputsResponse) GetApplicationProblemJSON500() *Problem {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTargetOutputsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTargetOutputsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTargetOutputsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTargetOutputsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListTargetRunCommitsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -27017,6 +27199,21 @@ func (c *ClientWithResponses) ExplainTargetActionWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseExplainTargetActionResponse(rsp)
+}
+
+// GetTargetOutputsWithResponse Inspect current Target outputs
+//
+// Returns the last successful output set in key order. Sensitive values are always omitted. The publication is absent before the first successful upload.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/targets/{targetId}/outputs (the `GetTargetOutputs` operationId).
+func (c *ClientWithResponses) GetTargetOutputsWithResponse(ctx context.Context, targetID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetTargetOutputsResponse, error) {
+	rsp, err := c.GetTargetOutputs(ctx, targetID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTargetOutputsResponse(rsp)
 }
 
 // ListTargetRunCommitsWithResponse List commits executed by a Target
@@ -33227,6 +33424,67 @@ func ParseExplainTargetActionResponse(rsp *http.Response) (*ExplainTargetActionR
 	return response, nil
 }
 
+// ParseGetTargetOutputsResponse parses an HTTP response from a GetTargetOutputsWithResponse call
+func ParseGetTargetOutputsResponse(rsp *http.Response) (*GetTargetOutputsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTargetOutputsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TargetOutputs
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListTargetRunCommitsResponse parses an HTTP response from a ListTargetRunCommitsWithResponse call
 func ParseListTargetRunCommitsResponse(rsp *http.Response) (*ListTargetRunCommitsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -34490,6 +34748,9 @@ type ServerInterface interface {
 	// ExplainTargetAction Explain an Action from an active Target
 	// (GET /api/v1/targets/{targetId}/actions/{actionName}/explanation)
 	ExplainTargetAction(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID, actionName CatalogName)
+	// GetTargetOutputs Inspect current Target outputs
+	// (GET /api/v1/targets/{targetId}/outputs)
+	GetTargetOutputs(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID)
 	// ListTargetRunCommits List commits executed by a Target
 	// (GET /api/v1/targets/{targetId}/run-commits)
 	ListTargetRunCommits(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID, params ListTargetRunCommitsParams)
@@ -38177,6 +38438,32 @@ func (siw *ServerInterfaceWrapper) ExplainTargetAction(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetTargetOutputs operation middleware
+func (siw *ServerInterfaceWrapper) GetTargetOutputs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "targetId" -------------
+	var targetID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "targetId", r.PathValue("targetId"), &targetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "targetId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTargetOutputs(w, r, targetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTargetRunCommits operation middleware
 func (siw *ServerInterfaceWrapper) ListTargetRunCommits(w http.ResponseWriter, r *http.Request) {
 
@@ -38811,6 +39098,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/gate-scopes/stages/{stageId}/window", wrapper.SetStageGateWindow)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets", wrapper.ListTargets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets/{targetId}", wrapper.GetTarget)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets/{targetId}/outputs", wrapper.GetTargetOutputs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets/{targetId}/run-commits", wrapper.ListTargetRunCommits)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/clusters", wrapper.ListClusters)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/clusters/{clusterName}/scheduling", wrapper.GetClusterScheduling)
@@ -47982,6 +48270,98 @@ func (response ExplainTargetAction500ApplicationProblemPlusJSONResponse) VisitEx
 	return err
 }
 
+type GetTargetOutputsRequestObject struct {
+	TargetID openapi_types.UUID `json:"targetId"`
+}
+
+type GetTargetOutputsResponseObject interface {
+	VisitGetTargetOutputsResponse(w http.ResponseWriter) error
+}
+
+type GetTargetOutputs200JSONResponse TargetOutputs
+
+func (response GetTargetOutputs200JSONResponse) VisitGetTargetOutputsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetOutputs401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetOutputs401ApplicationProblemPlusJSONResponse) VisitGetTargetOutputsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetOutputs403ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetOutputs403ApplicationProblemPlusJSONResponse) VisitGetTargetOutputsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetOutputs404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetOutputs404ApplicationProblemPlusJSONResponse) VisitGetTargetOutputsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetOutputs405ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetOutputs405ApplicationProblemPlusJSONResponse) VisitGetTargetOutputsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(405)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetOutputs500ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetOutputs500ApplicationProblemPlusJSONResponse) VisitGetTargetOutputsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTargetRunCommitsRequestObject struct {
 	TargetID openapi_types.UUID `json:"targetId"`
 	Params   ListTargetRunCommitsParams
@@ -49820,6 +50200,9 @@ type StrictServerInterface interface {
 	// ExplainTargetAction Explain an Action from an active Target
 	// (GET /api/v1/targets/{targetId}/actions/{actionName}/explanation)
 	ExplainTargetAction(ctx context.Context, request ExplainTargetActionRequestObject) (ExplainTargetActionResponseObject, error)
+	// GetTargetOutputs Inspect current Target outputs
+	// (GET /api/v1/targets/{targetId}/outputs)
+	GetTargetOutputs(ctx context.Context, request GetTargetOutputsRequestObject) (GetTargetOutputsResponseObject, error)
 	// ListTargetRunCommits List commits executed by a Target
 	// (GET /api/v1/targets/{targetId}/run-commits)
 	ListTargetRunCommits(ctx context.Context, request ListTargetRunCommitsRequestObject) (ListTargetRunCommitsResponseObject, error)
@@ -52379,6 +52762,32 @@ func (sh *strictHandler) ExplainTargetAction(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExplainTargetActionResponseObject); ok {
 		if err := validResponse.VisitExplainTargetActionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTargetOutputs operation middleware
+func (sh *strictHandler) GetTargetOutputs(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID) {
+	var request GetTargetOutputsRequestObject
+
+	request.TargetID = targetID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetTargetOutputs(ctx, request.(GetTargetOutputsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTargetOutputs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTargetOutputsResponseObject); ok {
+		if err := validResponse.VisitGetTargetOutputsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

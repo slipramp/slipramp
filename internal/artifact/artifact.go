@@ -2,6 +2,7 @@
 package artifact
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -52,20 +53,21 @@ type State string
 type RetentionState string
 
 type Artifact struct {
-	ID             uuid.UUID
-	RunID          uuid.UUID
-	ExecutionKind  run.ExecutionKind
-	Name           string
-	Kind           Kind
-	State          State
-	MediaType      string
-	SizeBytes      int64
-	SHA256         *string
-	Sensitive      bool
-	ObjectKey      *string
-	RetentionState RetentionState
-	CreatedAt      time.Time
-	SealedAt       *time.Time
+	ID                uuid.UUID
+	RunID             uuid.UUID
+	ExecutionKind     run.ExecutionKind
+	Name              string
+	Kind              Kind
+	State             State
+	MediaType         string
+	SizeBytes         int64
+	SHA256            *string
+	OutputSensitivity json.RawMessage
+	Sensitive         bool
+	ObjectKey         *string
+	RetentionState    RetentionState
+	CreatedAt         time.Time
+	SealedAt          *time.Time
 }
 
 type Provenance struct {

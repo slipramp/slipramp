@@ -16,6 +16,7 @@ import (
 )
 
 type ArtifactService interface {
+	GetTargetOutputs(context.Context, uuid.UUID) (artifact.TargetOutputs, error)
 	AppendLogChunk(context.Context, artifact.AppendLogChunkRequest) error
 	GetLogCursor(context.Context, uuid.UUID, string) (artifact.LogCursor, error)
 	FailLog(context.Context, artifact.FailLogRequest) error

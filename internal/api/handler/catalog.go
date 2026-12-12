@@ -513,6 +513,10 @@ func catalogActionsResponse(actions map[string]catalog.Action) (map[string]api.A
 			return nil, fmt.Errorf("convert action %q triggers: %w", name, err)
 		}
 
+		var outputs *api.ActionOutputs
+		if action.Outputs != nil {
+			outputs = &api.ActionOutputs{Path: optionalString(action.Outputs.Path)}
+		}
 		result[name] = api.Action{
 			Title:            optionalString(action.Title),
 			Description:      optionalString(action.Description),
@@ -526,6 +530,7 @@ func catalogActionsResponse(actions map[string]catalog.Action) (map[string]api.A
 			Timeout:          optionalString(action.Timeout),
 			Resources:        catalogResourceRequirementsResponse(action.Resources),
 			Parameters:       catalogParametersResponse(action.Parameters),
+			Outputs:          outputs,
 			Artifacts:        catalogArtifactsResponse(action.Artifacts),
 			Inputs:           catalogInputsResponse(action.Inputs),
 			Triggers:         triggers,
@@ -680,7 +685,9 @@ func catalogTargetOutputResponse(ref *catalog.TargetOutputReference) *api.Target
 	if ref == nil {
 		return nil
 	}
-	return &api.TargetOutputReference{Target: ref.Target, Action: ref.Action, Name: optionalString(ref.Name)}
+	return &api.TargetOutputReference{
+		Target: ref.Target, Key: optionalString(ref.Key), Action: optionalString(ref.Action), Name: optionalString(ref.Name),
+	}
 }
 
 func catalogMetadataResponse(metadata catalog.Metadata) api.ResourceMetadata {
