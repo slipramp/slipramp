@@ -54,7 +54,9 @@ commit, catalog revision, and relevance marker. Multiple inputs must agree on
 that provenance. Artifact contents are never embedded in Run creation requests.
 
 This contract supports preview/apply flows without making preview mandatory.
-In a phased Run, `phases.apply.inputs.<name>.fromPlan` resolves against the
+In a phased Run, the plan receives Action-level published inputs frozen at
+creation. Apply can access only its own plan bindings.
+`phases.apply.inputs.<name>.fromPlan` resolves against the
 plan's declared outputs. The Server binds the sealed Artifact ID and SHA-256
 digest before queuing apply. The Harness downloads it using apply's execution
 token and verifies the digest before installing the file at `mountPath`.

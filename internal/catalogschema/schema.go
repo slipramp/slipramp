@@ -86,12 +86,13 @@ func configurePresentationMetadata(resource *jsonschema.Schema) {
 		{Required: []string{"command"}, Not: &jsonschema.Schema{Required: []string{"phases"}}},
 		{Required: []string{"phases"}, Properties: map[string]*jsonschema.Schema{
 			"intent": {Enum: []any{catalog.ActionIntentReconcile, catalog.ActionIntentOperation}},
+			"inputs": {AdditionalProperties: &jsonschema.Schema{Required: []string{"targetOutput"}}},
 			"triggers": {Items: &jsonschema.Schema{
 				Required: []string{"git"}, Not: &jsonschema.Schema{Required: []string{"review"}},
 				Properties: map[string]*jsonschema.Schema{"git": {Required: []string{"delivery"}}},
 			}},
 		}, Not: &jsonschema.Schema{AnyOf: []*jsonschema.Schema{
-			{Required: []string{"command"}}, {Required: []string{"artifacts"}}, {Required: []string{"inputs"}},
+			{Required: []string{"command"}}, {Required: []string{"artifacts"}},
 		}}},
 	}
 	action.If = &jsonschema.Schema{Required: []string{"triggers"}, Properties: map[string]*jsonschema.Schema{

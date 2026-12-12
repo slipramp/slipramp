@@ -20,11 +20,7 @@ type ExecutionSpec struct {
 }
 
 func (kind ExecutionKind) Spec(action catalog.EffectiveAction) ExecutionSpec {
-	switch kind {
-	case ExecutionPlan:
-		plan := action.Phases.Plan
-		return ExecutionSpec{Intent: catalog.ActionIntentPreview, Command: plan.Command, Artifacts: plan.Artifacts}
-	case ExecutionApply:
+	if kind == ExecutionApply {
 		apply := action.Phases.Apply
 		mounts := make(map[string]string, len(apply.Inputs))
 		for name, input := range apply.Inputs {
@@ -34,15 +30,21 @@ func (kind ExecutionKind) Spec(action catalog.EffectiveAction) ExecutionSpec {
 			Intent: action.Intent, Gates: action.Gates, Command: apply.Command, InputMounts: mounts,
 			Artifacts: action.WithTargetOutputs(nil),
 		}
-	default:
-		mounts := make(map[string]string, len(action.Inputs))
-		for name, input := range action.Inputs {
-			mounts[name] = input.MountPath
-		}
+	}
+	mounts := make(map[string]string, len(action.Inputs))
+	for name, input := range action.Inputs {
+		mounts[name] = input.MountPath
+	}
+	if kind == ExecutionPlan {
+		plan := action.Phases.Plan
 		return ExecutionSpec{
-			Intent: action.Intent, Gates: action.Gates, Command: action.Command,
-			Artifacts: action.WithTargetOutputs(action.Artifacts), InputMounts: mounts,
+			Intent: catalog.ActionIntentPreview, Command: plan.Command,
+			Artifacts: plan.Artifacts, InputMounts: mounts,
 		}
+	}
+	return ExecutionSpec{
+		Intent: action.Intent, Gates: action.Gates, Command: action.Command,
+		Artifacts: action.WithTargetOutputs(action.Artifacts), InputMounts: mounts,
 	}
 }
 

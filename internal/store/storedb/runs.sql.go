@@ -302,23 +302,29 @@ func (q *Queries) CreateRun(ctx context.Context, arg CreateRunParams) (pgtype.UU
 }
 
 const createRunArtifactInput = `-- name: CreateRunArtifactInput :execrows
-INSERT INTO run_artifact_inputs (run_id, input_name, artifact_id, sha256)
-SELECT $1, $2, artifacts.id, artifacts.sha256
+INSERT INTO run_artifact_inputs (run_id, execution_kind, input_name, artifact_id, sha256)
+SELECT $1, $2, $3, artifacts.id, artifacts.sha256
 FROM artifacts
-WHERE artifacts.id = $3
+WHERE artifacts.id = $4
   AND artifacts.state = 'sealed'
   AND artifacts.retention_state = 'retained'
 FOR SHARE OF artifacts
 `
 
 type CreateRunArtifactInputParams struct {
-	RunID      pgtype.UUID
-	InputName  string
-	ArtifactID pgtype.UUID
+	RunID         pgtype.UUID
+	ExecutionKind string
+	InputName     string
+	ArtifactID    pgtype.UUID
 }
 
 func (q *Queries) CreateRunArtifactInput(ctx context.Context, arg CreateRunArtifactInputParams) (int64, error) {
-	result, err := q.db.Exec(ctx, createRunArtifactInput, arg.RunID, arg.InputName, arg.ArtifactID)
+	result, err := q.db.Exec(ctx, createRunArtifactInput,
+		arg.RunID,
+		arg.ExecutionKind,
+		arg.InputName,
+		arg.ArtifactID,
+	)
 	if err != nil {
 		return 0, err
 	}

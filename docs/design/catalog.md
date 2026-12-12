@@ -135,7 +135,9 @@ Run creation checks the current set for the requested key.
 
 An Action with `reconcile` or `operation` intent can define a fixed plan and
 apply pair for manual, API, and per-commit Git Runs. Put both commands in
-`phases`. The plan declares the output and each apply input names its source
+`phases`. Action-level `inputs` bind published Target outputs for the
+plan Job alone. Their names must be distinct from apply inputs. The plan
+declares the output and each apply input names its source
 with `fromPlan`. The input name can differ from the output name.
 
 ```yaml

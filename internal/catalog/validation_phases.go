@@ -16,13 +16,22 @@ func validateActionPhases(name string, action Action, phases *ActionPhases) []va
 			findings = append(findings, validationFinding{fieldPath: field, code: code, err: err})
 		}
 	}
-	if action.Command != nil || action.Inputs != nil || action.Artifacts != nil {
-		err := fmt.Errorf("action %q must declare its commands, inputs and artifacts within phases", name)
+	if action.Command != nil || action.Artifacts != nil {
+		err := fmt.Errorf("action %q must declare its commands and artifacts within phases", name)
 		add(".phases", "catalog.phases.exclusive", err)
 	}
 	if action.Intent == ActionIntentPreview {
 		err := fmt.Errorf("action %q apply requires reconcile or operation intent", name)
 		add(".intent", "catalog.phases.intent-invalid", err)
+	}
+	for _, input := range slices.Sorted(maps.Keys(action.Inputs)) {
+		field := ".inputs." + input
+		if action.Inputs[input].RequiresSelection() {
+			add(field, "catalog.phases.input-source", fmt.Errorf("plan input %q requires a published Target output", input))
+		}
+		if _, exists := phases.Apply.Inputs[input]; exists {
+			add(field, "catalog.phases.input-conflict", fmt.Errorf("input %q is already bound in apply", input))
+		}
 	}
 	for i, trigger := range action.Triggers {
 		if !trigger.UsesGitDelivery(DeliveryPerCommit) || trigger.Review != "" {

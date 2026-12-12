@@ -359,3 +359,65 @@ func TestStructuredTargetOutputsIntegration(t *testing.T) {
 	}
 	assertCurrent(uuid.Nil, 0)
 }
+
+func TestPublishedInputsReachPlanOnly(t *testing.T) {
+	ctx, _, db := openIntegrationDatabase(t)
+	defer db.Close()
+	runs, _ := newGitTriggerTestServices(t, db)
+	repo := createRefreshHistoryRepository(t, db, "plan-inputs", time.Now().UTC())
+	definitions := persistedCatalog("1.14.3")
+	definitions.Targets[0].Spec.Actions = map[string]catalog.Action{
+		"publish": {Intent: "reconcile", Command: []string{"./network"}, Outputs: &catalog.ActionOutputs{}},
+	}
+	compute := definitions.Targets[0]
+	compute.Metadata.Name = "compute"
+	compute.Source.Document++
+	compute.Spec.Actions = map[string]catalog.Action{
+		"sync": {
+			Intent: "reconcile",
+			Inputs: map[string]catalog.Input{
+				"subnets": {TargetOutput: &catalog.TargetOutputReference{Target: "network", Key: "subnets"}},
+			},
+			Phases: &catalog.ActionPhases{
+				Plan:  catalog.PlanPhase{Command: []string{"./plan"}},
+				Apply: catalog.ApplyPhase{Command: []string{"./apply"}},
+			},
+		},
+	}
+	definitions.Targets = append(definitions.Targets, compute)
+	recordRunReviewHead(t, db, repo, "a", time.Now().UTC(), definitions, false)
+	transfers := artifact.NewService(artifact.Dependencies{Runs: db, Artifacts: db, Contents: planTestContents{}})
+	createManualTestRun(t, runs, activeTargetID(t, db, repo, "network"), "publish")
+	producer := claimTestExecution(t, db)
+	uploadTestOutput(t, transfers, producer, catalog.TargetOutputsArtifact,
+		`{"subnets":{"value":["a"],"sensitive":true}}`)
+	reportExecutionOutcome(t, runs, producer, run.OutcomeSucceeded)
+	createManualTestRun(t, runs, activeTargetID(t, db, repo, "compute"), "sync")
+	plan := claimTestExecution(t, db)
+	if plan.ExecutionSpec().InputMounts["subnets"] != "/slipramp/inputs/subnets" {
+		t.Fatal("plan is missing its published input")
+	}
+	input, err := transfers.OpenInput(ctx, plan.ExecutionID, "subnets")
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := io.ReadAll(input.Body)
+	if err := errors.Join(err, input.Body.Close()); err != nil || string(value) != `["a"]` {
+		t.Fatalf("unexpected plan input or read error: %v", err)
+	}
+	reportExecutionOutcome(t, runs, plan, run.OutcomeSucceeded)
+	apply := claimTestExecution(t, db)
+	if _, err := transfers.OpenInput(ctx, apply.ExecutionID, "subnets"); !errors.Is(err, artifact.ErrNotFound) {
+		t.Fatalf("apply has access to a plan input: %v", err)
+	}
+}
+
+func uploadTestOutput(t *testing.T, transfers *artifact.Service, producer run.Run, name, value string) {
+	t.Helper()
+	if err := transfers.Upload(t.Context(), artifact.UploadRequest{
+		ExecutionID: producer.ExecutionID, Name: name, Body: strings.NewReader(value),
+		SizeBytes: int64(len(value)), SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(value))),
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

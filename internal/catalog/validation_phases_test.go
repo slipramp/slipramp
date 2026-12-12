@@ -40,6 +40,8 @@ spec:
 `
 	for _, tc := range []struct{ name, before, after, code string }{
 		{name: "valid"},
+		{"manual plan input", "      phases:", "      inputs: {file: {artifact: {fromAction: preview}}}\n      phases:", "catalog.phases.input-source"},
+		{"shared input name", "      phases:", "      inputs: {approved: {targetOutput: {target: base, key: id}}}\n      phases:", "catalog.phases.input-conflict"},
 		{"both forms", "      phases:", "      command: [terraform]\n      phases:", "catalog.phases.exclusive"},
 		{"missing apply command", "          command: [terraform, apply, /slipramp/inputs/plan]", "", "catalog.command.invalid"},
 		{"unknown binding", "fromPlan: saved", "fromPlan: elsewhere", "catalog.phases.output-missing"},

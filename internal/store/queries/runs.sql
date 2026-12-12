@@ -266,8 +266,8 @@ WHERE queued.phase = 'queued'
   ) < target_state.maximum_active_runs);
 
 -- name: CreateRunArtifactInput :execrows
-INSERT INTO run_artifact_inputs (run_id, input_name, artifact_id, sha256)
-SELECT sqlc.arg(run_id), sqlc.arg(input_name), artifacts.id, artifacts.sha256
+INSERT INTO run_artifact_inputs (run_id, execution_kind, input_name, artifact_id, sha256)
+SELECT sqlc.arg(run_id), sqlc.arg(execution_kind), sqlc.arg(input_name), artifacts.id, artifacts.sha256
 FROM artifacts
 WHERE artifacts.id = sqlc.arg(artifact_id)
   AND artifacts.state = 'sealed'

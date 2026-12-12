@@ -344,10 +344,11 @@ func validateActionPortable(
 	add(".outputs", "catalog.outputs.invalid", validateActionOutputs(effective))
 	addFindings(validateArtifacts(actionName, effective.Artifacts))
 	addFindings(validateInputs(actionName, effective.Inputs))
+	outputs := outputArtifacts(effective.Artifacts, effective.Phases)
 	for _, inputName := range slices.Sorted(maps.Keys(effective.Inputs)) {
 		item := effective.Inputs[inputName]
-		for _, artifactName := range slices.Sorted(maps.Keys(effective.Artifacts)) {
-			artifact := effective.Artifacts[artifactName]
+		for _, artifactName := range slices.Sorted(maps.Keys(outputs)) {
+			artifact := outputs[artifactName]
 			if item.MountPath == artifact.Path &&
 				validateContainerPath("input mountPath", item.MountPath) == nil &&
 				validateContainerPath("artifact path", artifact.Path) == nil {

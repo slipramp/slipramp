@@ -709,6 +709,13 @@
                   },
                   {
                     "properties": {
+                      "inputs": {
+                        "additionalProperties": {
+                          "required": [
+                            "targetOutput"
+                          ]
+                        }
+                      },
                       "intent": {
                         "enum": [
                           "reconcile",
@@ -748,11 +755,6 @@
                         {
                           "required": [
                             "artifacts"
-                          ]
-                        },
-                        {
-                          "required": [
-                            "inputs"
                           ]
                         }
                       ]

@@ -361,9 +361,10 @@ func (d *Database) CreateRun(
 		rowsAffected, err := queries.CreateRunArtifactInput(
 			ctx,
 			storedb.CreateRunArtifactInputParams{
-				RunID:      databaseUUID(record.ID),
-				InputName:  inputName,
-				ArtifactID: databaseUUID(input.ArtifactID),
+				ExecutionKind: string(kind),
+				RunID:         databaseUUID(record.ID),
+				InputName:     inputName,
+				ArtifactID:    databaseUUID(input.ArtifactID),
 			},
 		)
 		if err != nil {
