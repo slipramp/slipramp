@@ -70,6 +70,7 @@ import {
   type PromotionTopologyPipeline,
 } from "~/features/promotions/promotion-topology";
 import { KargoLink } from "~/features/promotions/kargo-link";
+import { stageAutoPromotionPresentation } from "~/features/promotions/kargo-observation";
 import { KargoObservationTime } from "~/features/promotions/kargo-observation-time";
 import { RelativeTime } from "~/shared/display-values";
 import { ListPagination } from "~/shared/list-controls";
@@ -804,9 +805,10 @@ export function StageInventory({
               </Table.Th>
               {showProject ? <Table.Th miw={180}>Project</Table.Th> : null}
               <Table.Th miw={180}>Health</Table.Th>
+              <Table.Th miw={130}>Auto-promote</Table.Th>
               {showFreight ? <Table.Th>Current Freight</Table.Th> : null}
               <Table.Th>Last observed</Table.Th>
-              <Table.Th miw={150}>Policy</Table.Th>
+              <Table.Th miw={150}>Slipramp policy</Table.Th>
               <Table.Th>Actions</Table.Th>
             </Table.Tr>
           </Table.Thead>
@@ -895,6 +897,9 @@ export function StageInventory({
                     ) : null}
                     <Table.Td>
                       <StageHealthBadge stage={stage} />
+                    </Table.Td>
+                    <Table.Td>
+                      <StageAutoPromotionBadge compact stage={stage} />
                     </Table.Td>
                     {showFreight ? (
                       <Table.Td>
@@ -1089,6 +1094,18 @@ function stageCapabilityWarnings(stage: PromotionProjectStage) {
     );
   }
   return [...new Set(warnings)];
+}
+
+export function StageAutoPromotionBadge({
+  compact = false,
+  stage,
+}: Readonly<{ compact?: boolean; stage: PromotionProjectStage }>) {
+  const { color, label } = stageAutoPromotionPresentation(stage);
+  return (
+    <Badge color={color} variant="light">
+      {compact ? label : `Auto-promote ${label.toLowerCase()}`}
+    </Badge>
+  );
 }
 
 export function StageHealthBadge({ stage }: Readonly<{ stage: PromotionProjectStage }>) {
