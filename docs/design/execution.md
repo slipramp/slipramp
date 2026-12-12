@@ -102,7 +102,7 @@ digest-only image policy.
 
 The Harness:
 
-1. downloads the exact Artifacts bound to the Run, including published Target outputs;
+1. downloads the bound Artifact files and selected JSON values from Target outputs;
 2. starts the Action command as an explicit argument array;
 3. connects the child process to standard streams;
 4. forwards termination signals and enforces the cancellation grace period;

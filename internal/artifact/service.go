@@ -29,6 +29,7 @@ type RunStore interface {
 }
 
 type ArtifactStore interface {
+	GetTargetOutputSet(ctx context.Context, targetID uuid.UUID) (*OutputPublication, error)
 	CreateArtifact(ctx context.Context, record Artifact) (Artifact, error)
 	CreateArtifactWithReport(
 		ctx context.Context,

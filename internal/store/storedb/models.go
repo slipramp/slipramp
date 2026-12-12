@@ -27,20 +27,21 @@ type ApiKey struct {
 }
 
 type Artifact struct {
-	ID               pgtype.UUID
-	RunID            pgtype.UUID
-	Name             string
-	Kind             string
-	State            string
-	MediaType        string
-	SizeBytes        int64
-	Sha256           *string
-	Sensitive        bool
-	ContentObjectKey *string
-	RetentionState   string
-	CreatedAt        pgtype.Timestamptz
-	SealedAt         pgtype.Timestamptz
-	ExecutionKind    string
+	ID                pgtype.UUID
+	RunID             pgtype.UUID
+	Name              string
+	Kind              string
+	State             string
+	MediaType         string
+	SizeBytes         int64
+	Sha256            *string
+	Sensitive         bool
+	ContentObjectKey  *string
+	RetentionState    string
+	CreatedAt         pgtype.Timestamptz
+	SealedAt          pgtype.Timestamptz
+	ExecutionKind     string
+	OutputSensitivity []byte
 }
 
 type ArtifactLogChunk struct {
@@ -746,6 +747,12 @@ type TargetOutput struct {
 	TargetID   pgtype.UUID
 	ActionName string
 	OutputName string
+	ArtifactID pgtype.UUID
+}
+
+type TargetOutputSet struct {
+	TargetID   pgtype.UUID
+	Publishers []string
 	ArtifactID pgtype.UUID
 }
 

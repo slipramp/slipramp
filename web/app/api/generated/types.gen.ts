@@ -1801,6 +1801,16 @@ export type Parameter = {
   argument?: ParameterArgument;
 };
 
+/**
+ * Publish a Terraform-compatible JSON output set after a successful command or apply.
+ */
+export type ActionOutputs = {
+  /**
+   * Defaults to /slipramp/artifacts/outputs.json.
+   */
+  path?: string;
+};
+
 export type ArtifactInputSource = {
   fromAction: string;
   compatibility?: "exact-catalog-revision";
@@ -1808,9 +1818,16 @@ export type ArtifactInputSource = {
 
 export type CatalogName = string;
 
+/**
+ * Select one structured key, or a published file by Action and optional name.
+ */
 export type TargetOutputReference = {
+  /**
+   * Bind this key as a JSON file from the current Target output set.
+   */
+  key?: string;
   target: CatalogName;
-  action: CatalogName;
+  action?: CatalogName;
   /**
    * Defaults to the consuming input name.
    */
@@ -1892,6 +1909,7 @@ export type Action = {
   parameters?: {
     [key: string]: Parameter;
   };
+  outputs?: ActionOutputs;
   artifacts?: {
     [key: string]: ArtifactDeclaration;
   };
@@ -2280,6 +2298,27 @@ export type ServerGateLockRequest = {
  * Select synced, out-of-sync, or unknown targets, or show out-of-sync and unknown targets together. All options require a current sync Action.
  */
 export type TargetSyncStatusFilter = "matched" | "different" | "unknown" | "different-or-unknown";
+
+export type TargetOutputPublication = {
+  runId: string;
+  action: CatalogName;
+  commit: GitCommit;
+  finishedAt: string;
+};
+
+export type TargetOutput = {
+  key: string;
+  sensitive: boolean;
+  /**
+   * The original JSON value, including null. Omitted for sensitive keys.
+   */
+  value?: unknown;
+};
+
+export type TargetOutputs = {
+  publication?: TargetOutputPublication;
+  items: Array<TargetOutput>;
+};
 
 export type TargetRunCommit = {
   repositoryId: string;
@@ -4960,6 +4999,52 @@ export type GetTargetResponses = {
 };
 
 export type GetTargetResponse = GetTargetResponses[keyof GetTargetResponses];
+
+export type GetTargetOutputsData = {
+  body?: never;
+  path: {
+    /**
+     * Stable identity of the Target.
+     */
+    targetId: string;
+  };
+  query?: never;
+  url: "/api/v1/targets/{targetId}/outputs";
+};
+
+export type GetTargetOutputsErrors = {
+  /**
+   * A valid product session or bearer credential is required.
+   */
+  401: Problem;
+  /**
+   * The authenticated principal cannot read product state.
+   */
+  403: Problem;
+  /**
+   * The Target does not exist.
+   */
+  404: Problem;
+  /**
+   * The HTTP method is not supported for this resource.
+   */
+  405: Problem;
+  /**
+   * The Target outputs could not be loaded.
+   */
+  500: Problem;
+};
+
+export type GetTargetOutputsError = GetTargetOutputsErrors[keyof GetTargetOutputsErrors];
+
+export type GetTargetOutputsResponses = {
+  /**
+   * The current structured outputs.
+   */
+  200: TargetOutputs;
+};
+
+export type GetTargetOutputsResponse = GetTargetOutputsResponses[keyof GetTargetOutputsResponses];
 
 export type ListTargetRunCommitsData = {
   body?: never;

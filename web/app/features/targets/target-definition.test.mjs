@@ -53,7 +53,7 @@ test("canonicalTargetDefinition orders authored fields and omits Server state", 
           description: "Create a plan",
           title: "Plan",
         },
-        apply: { intent: "reconcile", command: ["terraform", "apply"] },
+        apply: { intent: "reconcile", command: ["./apply"], outputs: {} },
       },
       resources: { limits: { memory: "2Gi" }, requests: { cpu: "200m" } },
       timeout: "1h",
@@ -115,6 +115,7 @@ test("canonicalTargetDefinition orders authored fields and omits Server state", 
 
   const rendered = renderYamlDefinition(canonical);
   assert.ok(rendered.indexOf("  path:") < rendered.indexOf("  actions:"));
+  assert.ok(rendered.includes("      outputs: {}"));
   const planOffset = rendered.indexOf("    plan:");
   assert.ok(
     rendered.indexOf("      title:", planOffset) < rendered.indexOf("      command:", planOffset),

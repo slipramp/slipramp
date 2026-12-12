@@ -380,3 +380,34 @@ func targetSummaryResponse(id, name string) map[string]any {
 		"reconciliation": map[string]any{"comparison": "unknown"},
 	}
 }
+
+func TestTargetOutputsTextAndJSON(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Method != http.MethodGet || request.URL.Path != "/api/v1/targets/"+testTargetID+"/outputs" {
+			http.NotFound(writer, request)
+			return
+		}
+		writeJSON(t, writer, http.StatusOK, map[string]any{
+			"publication": map[string]any{"action": "apply", "runId": testTargetID},
+			"items": []map[string]any{
+				{"key": "count", "value": 0, "sensitive": false},
+				{"key": "token", "sensitive": true},
+			},
+		})
+	}))
+	defer server.Close()
+
+	args := []string{"target", "outputs", testTargetID}
+	code, output, stderr := runRemoteApp(t, t.Context(), server, args...)
+	if code != cli.ExitValid || stderr != "" || !strings.Contains(output, "Published by apply") ||
+		!strings.Contains(output, "count = 0\ntoken = <sensitive>") {
+		t.Fatalf("text result %d, %q, %q", code, output, stderr)
+	}
+	code, output, stderr = runRemoteApp(t, t.Context(), server, append(args, "--format", "json")...)
+	var set api.TargetOutputs
+	if code != cli.ExitValid || stderr != "" || json.Unmarshal([]byte(output), &set) != nil ||
+		len(set.Items) != 2 || !set.Items[1].Sensitive || set.Items[1].Value != nil {
+		t.Fatalf("JSON result %d, %q, %q", code, output, stderr)
+	}
+}

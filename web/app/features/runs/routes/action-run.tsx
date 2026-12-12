@@ -17,7 +17,11 @@ import { IconExternalLink, IconPlayerPlay } from "@tabler/icons-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Form, Link, redirect, useNavigation } from "react-router";
 
-import { decodeActionParameters, sortedEntries } from "~/features/runs/action-run";
+import {
+  decodeActionParameters,
+  sortedEntries,
+  targetOutputLabel,
+} from "~/features/runs/action-run";
 import { RunParameterFields } from "~/features/runs/run-parameter-fields";
 import {
   credentialInjectionLines,
@@ -856,20 +860,26 @@ function ArtifactInputs({ inputs }: Readonly<{ inputs: InputExplanation[] }>) {
                       </Table.Td>
                       <Table.Td>
                         <Stack gap="sm">
-                          <ArtifactTableField label="Action">
+                          <ArtifactTableField
+                            label={input.targetOutput?.key ? "Target / key" : "Action"}
+                          >
                             <Code>
                               {input.targetOutput
-                                ? [
-                                    input.targetOutput.target,
-                                    input.targetOutput.action,
-                                    input.targetOutput.name,
-                                  ].join("/")
+                                ? targetOutputLabel(input.targetOutput)
                                 : input.artifact?.fromAction}
                             </Code>
                           </ArtifactTableField>
-                          <ArtifactTableField label="Path">
-                            <Code style={{ whiteSpace: "nowrap" }}>{item.producer.value.path}</Code>
-                          </ArtifactTableField>
+                          {input.targetOutput?.key ? (
+                            <Text size="sm" c="dimmed">
+                              Sensitivity is determined at Run creation.
+                            </Text>
+                          ) : (
+                            <ArtifactTableField label="Path">
+                              <Code style={{ whiteSpace: "nowrap" }}>
+                                {item.producer.value.path}
+                              </Code>
+                            </ArtifactTableField>
+                          )}
                           <SourceLabel value={item.producer} />
                         </Stack>
                       </Table.Td>

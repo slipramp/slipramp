@@ -7,6 +7,7 @@ import {
   canCancelRun,
   otherTargetActions,
   runCreationURLSelection,
+  targetOutputLabel,
   updateRunCreationSearchParams,
 } from "./action-run.ts";
 
@@ -78,4 +79,12 @@ test("Cancel is available only before completion or a cancellation request", () 
   assert.equal(canCancelRun(run), true);
   assert.equal(canCancelRun({ ...run, phase: "finished" }), false);
   assert.equal(canCancelRun({ ...run, cancellation: { state: "requested" } }), false);
+});
+
+test("output labels distinguish structured keys and published files", () => {
+  assert.equal(targetOutputLabel({ target: "network", key: "subnet_ids" }), "network/subnet_ids");
+  assert.equal(
+    targetOutputLabel({ target: "network", action: "plan", name: "result" }),
+    "network/plan/result",
+  );
 });

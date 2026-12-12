@@ -38,7 +38,12 @@ import {
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Form, Link, redirect, useNavigation, useSearchParams } from "react-router";
 
-import { applicablePlan, canCancelRun, otherTargetActions } from "~/features/runs/action-run";
+import {
+  applicablePlan,
+  canCancelRun,
+  otherTargetActions,
+  targetOutputLabel,
+} from "~/features/runs/action-run";
 import { downstreamRunsForArtifacts } from "~/features/runs/downstream-runs";
 import { ArtifactAction, RerunMenuItems } from "~/features/runs/run-action-controls";
 import { RunCreateMenu } from "~/features/runs/run-create-dialog";
@@ -1490,11 +1495,7 @@ function InputTable({
                 <Table.Td>
                   <Anchor component={Link} to={`/runs/${input.producerRunId}`}>
                     {input.targetOutput
-                      ? [
-                          input.targetOutput.target,
-                          input.targetOutput.action,
-                          input.targetOutput.name,
-                        ].join("/")
+                      ? targetOutputLabel(input.targetOutput)
                       : input.producerRunId.slice(0, 8)}
                   </Anchor>
                 </Table.Td>

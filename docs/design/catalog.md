@@ -126,6 +126,13 @@ desired state, and `operation` for other changes such as a restart or upgrade.
 The Action name and command are independent of intent. A preview may still
 declare Artifacts and repository Gates.
 
+An Action can publish a [structured Target output set](./artifacts.md#structured-keys)
+with `outputs: {}`. This declaration applies to the command or the final
+apply Job. Consumers select a JSON key with `targetOutput.target` and
+`targetOutput.key`. A published file instead uses `targetOutput.action` and
+an optional `targetOutput.name`. Catalog validation checks publisher declarations.
+Run creation checks the current set for the requested key.
+
 An Action with `reconcile` or `operation` intent can define a fixed plan and
 apply pair for manual, API, and per-commit Git Runs. Put both commands in
 `phases`. The plan declares the output and each apply input names its source

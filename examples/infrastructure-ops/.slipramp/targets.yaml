@@ -155,6 +155,7 @@ spec:
       documentationUrl: https://developer.hashicorp.com/terraform/cli/commands/apply
       intent: reconcile
       command: [./slipramp.sh, apply]
+      outputs: {}
       inputs:
         plan:
           artifact:
@@ -164,6 +165,7 @@ spec:
     sync:
       intent: reconcile
       command: [./slipramp.sh, sync]
+      outputs: {}
       triggers:
         - name: sync-on-change
           git: {}

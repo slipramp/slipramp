@@ -232,16 +232,23 @@ func validateInputs(actionName string, inputs map[string]Input) []validationFind
 			})
 		}
 		if ref := input.TargetOutput; ref != nil {
-			fields := []struct{ name, value string }{
-				{"target", ref.Target}, {"action", ref.Action}, {"name", ref.Name},
-			}
-			for _, field := range fields {
-				if err := kubevalidate.DNSLabel(subject+" "+field.name, field.value); err != nil {
+			checkName := func(field, value string) {
+				if err := kubevalidate.DNSLabel(subject+" "+field, value); err != nil {
 					findings = append(findings, validationFinding{
-						fieldPath: ".inputs." + name + ".targetOutput." + field.name,
+						fieldPath: ".inputs." + name + ".targetOutput." + field,
 						code:      "catalog.input.reference-invalid", err: err,
 					})
 				}
+			}
+			checkName("target", ref.Target)
+			if ref.Key == "" {
+				checkName("action", ref.Action)
+				checkName("name", ref.Name)
+			} else if !ValidOutputKey(ref.Key) || ref.Action != "" || ref.Name != "" {
+				findings = append(findings, validationFinding{
+					fieldPath: ".inputs." + name + ".targetOutput", code: "catalog.input.reference-invalid",
+					err: fmt.Errorf("%s requires a valid output key without an action or artifact name", subject),
+				})
 			}
 		}
 		if input.Artifact != nil {

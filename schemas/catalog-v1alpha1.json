@@ -456,6 +456,17 @@
                       "additionalProperties": false
                     }
                   },
+                  "outputs": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "description": "Defaults to /slipramp/artifacts/outputs.json."
+                      }
+                    },
+                    "description": "Publish a Terraform-compatible JSON output set on successful command or apply.",
+                    "additionalProperties": false
+                  },
                   "artifacts": {
                     "type": "object",
                     "additionalProperties": {
@@ -509,6 +520,11 @@
                             "target": {
                               "type": "string"
                             },
+                            "key": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            },
                             "action": {
                               "type": "string"
                             },
@@ -517,10 +533,40 @@
                             }
                           },
                           "required": [
-                            "target",
-                            "action"
+                            "target"
                           ],
-                          "additionalProperties": false
+                          "additionalProperties": false,
+                          "oneOf": [
+                            {
+                              "required": [
+                                "action"
+                              ],
+                              "not": {
+                                "required": [
+                                  "key"
+                                ]
+                              }
+                            },
+                            {
+                              "required": [
+                                "key"
+                              ],
+                              "not": {
+                                "anyOf": [
+                                  {
+                                    "required": [
+                                      "action"
+                                    ]
+                                  },
+                                  {
+                                    "required": [
+                                      "name"
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          ]
                         },
                         "mountPath": {
                           "type": "string"

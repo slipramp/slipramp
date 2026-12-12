@@ -103,6 +103,11 @@ func renderExplanationText(output io.Writer, explanation catalog.Explanation) er
 	}
 	for _, item := range explanation.Inputs {
 		ref := item.Input.Value.Producer(explanation.Target.Value.Name, item.Name)
+		if ref.Key != "" {
+			lines = append(lines, fmt.Sprintf("Artifact input %s: Target %s output key %q", item.Name, ref.Target, ref.Key))
+			addExplanationValue(&lines, "  Input (bound at Run creation)", item.Input)
+			continue
+		}
 		if !item.RequiresSelection {
 			lines = append(lines, fmt.Sprintf("Artifact input %s: published output %s/%s/%s", item.Name, ref.Target, ref.Action, ref.Name))
 			addExplanationValue(&lines, "  Input (bound at Run creation)", item.Input)

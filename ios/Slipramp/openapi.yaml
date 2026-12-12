@@ -1999,6 +1999,61 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/targets/{targetId}/outputs:
+    get:
+      operationId: getTargetOutputs
+      summary: Inspect current Target outputs
+      description: Returns the last successful output set in key order. Sensitive values are always omitted. The publication is absent before the first successful upload.
+      security:
+        - ProductSession: []
+        - ProductBearer: []
+      tags:
+        - Catalog
+      parameters:
+        - name: targetId
+          in: path
+          required: true
+          description: Stable identity of the Target.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The current structured outputs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TargetOutputs'
+        '401':
+          description: A valid product session or bearer credential is required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The authenticated principal cannot read product state.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The Target does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '405':
+          description: The HTTP method is not supported for this resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: The Target outputs could not be loaded.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/targets/{targetId}/run-commits:
     get:
       operationId: listTargetRunCommits
@@ -10128,6 +10183,15 @@ components:
           minLength: 1
         argument:
           $ref: '#/components/schemas/ParameterArgument'
+    ActionOutputs:
+      type: object
+      description: Publish a Terraform-compatible JSON output set after a successful command or apply.
+      additionalProperties: false
+      properties:
+        path:
+          type: string
+          minLength: 1
+          description: Defaults to /slipramp/artifacts/outputs.json.
     ArtifactInputSource:
       type: object
       required:
@@ -10149,11 +10213,32 @@ components:
       pattern: ^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$
     TargetOutputReference:
       type: object
+      description: Select one structured key, or a published file by Action and optional name.
       additionalProperties: false
       required:
         - target
-        - action
+      if:
+        properties:
+          key: {}
+        required:
+          - key
+      then:
+        properties:
+          action:
+            not: {}
+          name:
+            not: {}
+      else:
+        properties:
+          action: {}
+        required:
+          - action
       properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Bind this key as a JSON file from the current Target output set.
         target:
           $ref: '#/components/schemas/CatalogName'
         action:
@@ -10295,6 +10380,8 @@ components:
           type: object
           additionalProperties:
             $ref: '#/components/schemas/Parameter'
+        outputs:
+          $ref: '#/components/schemas/ActionOutputs'
         artifacts:
           type: object
           additionalProperties:
@@ -11190,6 +11277,49 @@ components:
         - unknown
         - different-or-unknown
       description: Select synced, out-of-sync, or unknown targets, or show out-of-sync and unknown targets together. All options require a current sync Action.
+    TargetOutputPublication:
+      type: object
+      required:
+        - runId
+        - action
+        - commit
+        - finishedAt
+      properties:
+        runId:
+          type: string
+          format: uuid
+        action:
+          $ref: '#/components/schemas/CatalogName'
+        commit:
+          $ref: '#/components/schemas/GitCommit'
+        finishedAt:
+          type: string
+          format: date-time
+    TargetOutput:
+      type: object
+      required:
+        - key
+        - sensitive
+      properties:
+        key:
+          type: string
+        sensitive:
+          type: boolean
+        value:
+          description: The original JSON value, including null. Omitted for sensitive keys.
+          x-go-type: json.RawMessage
+          x-go-type-skip-optional-pointer: true
+    TargetOutputs:
+      type: object
+      required:
+        - items
+      properties:
+        publication:
+          $ref: '#/components/schemas/TargetOutputPublication'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TargetOutput'
     TargetRunCommit:
       type: object
       required:

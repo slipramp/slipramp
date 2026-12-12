@@ -164,7 +164,9 @@ struct ActionDetailView: View {
                 ForEach(inputs.keys.sorted(), id: \.self) { name in
                     if let input = inputs[name] {
                         if let ref = input.targetOutput {
-                            artifactInputLabel(name: name, producerName: "\(ref.target)/\(ref.action)/\(ref.name ?? name)")
+                            let source = [ref.target, ref.action, ref.key ?? ref.name ?? name]
+                                .compactMap { $0 }.joined(separator: "/")
+                            artifactInputLabel(name: name, producerName: source)
                         } else if let producerName = input.artifact?.fromAction, let producer = target.definition.spec.actions.additionalProperties[producerName] {
                             NavigationLink {
                                 ActionDetailView(

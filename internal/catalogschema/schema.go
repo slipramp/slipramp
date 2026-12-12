@@ -98,6 +98,11 @@ func configurePresentationMetadata(resource *jsonschema.Schema) {
 		"triggers": {Contains: &jsonschema.Schema{Required: []string{"pullRequest"}}},
 	}}
 	action.Then = &jsonschema.Schema{Properties: map[string]*jsonschema.Schema{"intent": {Enum: []any{catalog.ActionIntentPreview}}}}
+	outputs := action.Properties["outputs"]
+	outputs.Type = "object"
+	outputs.Types = nil
+	outputs.Description = "Publish a Terraform-compatible JSON output set on successful command or apply."
+	outputs.Properties["path"].Description = "Defaults to /slipramp/artifacts/outputs.json."
 	phases := action.Properties["phases"]
 	phases.Types = nil
 	phases.Type = "object"
@@ -135,6 +140,16 @@ func configurePresentationMetadata(resource *jsonschema.Schema) {
 	for _, key := range []string{"artifact", "targetOutput"} {
 		input.Properties[key].Type = "object"
 		input.Properties[key].Types = nil
+	}
+
+	ref := input.Properties["targetOutput"]
+	ref.Properties["key"].MinLength = new(1)
+	ref.Properties["key"].MaxLength = new(256)
+	ref.OneOf = []*jsonschema.Schema{
+		{Required: []string{"action"}, Not: &jsonschema.Schema{Required: []string{"key"}}},
+		{Required: []string{"key"}, Not: &jsonschema.Schema{AnyOf: []*jsonschema.Schema{
+			{Required: []string{"action"}}, {Required: []string{"name"}},
+		}}},
 	}
 
 	trigger := action.Properties["triggers"].Items

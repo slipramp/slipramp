@@ -114,6 +114,7 @@ slipramp target list --query storage --limit 25
 slipramp target list --repository-id 018f90ff-9fd8-7b5f-b7e1-f32ff54c1201 --format json
 slipramp target list --all --format json
 slipramp target get 018f90ff-9fd8-7b5f-b7e1-f32ff54c1202
+slipramp target outputs 018f90ff-9fd8-7b5f-b7e1-f32ff54c1202 --format json
 slipramp target explain 018f90ff-9fd8-7b5f-b7e1-f32ff54c1202 preview
 slipramp run list --target-id 018f90ff-9fd8-7b5f-b7e1-f32ff54c1202 --phase running
 slipramp run list --review-state pending --all --format json
@@ -132,7 +133,10 @@ slipramp artifact download 018f90ff-9fd8-7b5f-b7e1-f32ff54c1206 --output plan.tf
 
 `target list` also accepts exact `--runtime` and `--placement` filters plus
 `--offset`. `target get` returns a durable active or archived Target and its most
-recently accepted definition. `target explain` returns the effective Action
+recently accepted definition. `target outputs` shows the latest
+[structured output set](./design/artifacts.md#structured-keys) and producing
+Run. Sensitive keys have a marker in text and omit `value` in JSON.
+`target explain` returns the effective Action
 contract resolved against the Server's current Placement configuration;
 required parameters may remain omitted for inspection, and parameter simulation
 stays with the offline `catalog explain` command. `run list` supports the
@@ -162,7 +166,7 @@ declared outputs for one Run. `artifact download` requires `--output PATH`, or
 use mode `0600`, verify the Server's SHA-256 digest, and remove partial or invalid
 outputs.
 
-Text is the default for `target list`, `target get`, `target explain`, `run
+Text is the default for `target list`, `target get`, `target outputs`, `target explain`, `run
 list`, `run create`, `run get`, `run wait`, `run rerun`, both Run review
 decisions, `run cancel`, and `artifact list`; each accepts `--format json` to
 emit the generated API response shape. Structured and text results go to

@@ -44,6 +44,13 @@ The RustFS target offers:
   preview. Its `sync-on-change` Git trigger requires an operator review before
   the triggered Run can execute.
 
+Both RustFS `apply` and `sync` write `terraform output -json` to
+`/slipramp/artifacts/outputs.json`. The latest successful Run of either
+Action supplies the Target's **Outputs** tab. Sensitive keys appear with
+their values hidden. Another Target can bind a JSON value using
+`targetOutput: {target: rustfs-buckets, key: bucket_names}` if the Terraform
+root module exports `bucket_names`.
+
 The direct `sync` actions are deliberate. Slipramp's safety policy is opt-in;
 previews and canaries are useful operations rather than mandatory gates. The
 RustFS trigger's `review: required` applies only to automatic Runs created by

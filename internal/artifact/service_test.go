@@ -19,15 +19,16 @@ import (
 )
 
 type serviceMetadataStore struct {
-	runCluster string
-	record     *Artifact
-	chunks     map[int64]LogChunk
-	events     *[]string
-	context    RunContext
-	usage      StorageUsage
-	usageErr   error
-	reports    map[uuid.UUID]runreport.ArtifactReport
-	reportErr  error
+	publication *OutputPublication
+	runCluster  string
+	record      *Artifact
+	chunks      map[int64]LogChunk
+	events      *[]string
+	context     RunContext
+	usage       StorageUsage
+	usageErr    error
+	reports     map[uuid.UUID]runreport.ArtifactReport
+	reportErr   error
 }
 
 func (s *serviceMetadataStore) GetArtifactExecution(_ context.Context, id uuid.UUID) (Execution, error) {
@@ -122,6 +123,10 @@ func (s *serviceMetadataStore) ListArtifactReportsForRun(
 	}
 
 	return result, nil
+}
+
+func (s *serviceMetadataStore) GetTargetOutputSet(context.Context, uuid.UUID) (*OutputPublication, error) {
+	return s.publication, nil
 }
 
 func (s *serviceMetadataStore) GetArtifactStorageUsage(context.Context) (StorageUsage, error) {
