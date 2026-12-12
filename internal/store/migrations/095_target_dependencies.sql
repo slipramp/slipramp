@@ -118,7 +118,12 @@ SELECT t.repository_id, t.id AS consumer_id, t.name AS consumer, act.key AS acti
        p.id AS producer_id, p.name AS producer, ref.value->>'action' AS producer_action,
        ref.input_name, ref.value->>'key' AS output_key,
        CASE WHEN NOT (ref.value ? 'key') THEN coalesce(ref.value->>'name', ref.input_name) END AS file_name,
-       act.value->'triggers' AS triggers
+       act.value->'triggers' AS triggers,
+       EXISTS (
+           SELECT FROM jsonb_array_elements(act.value->'triggers') AS tr(value)
+           WHERE tr.value->'dependency'->'inputs' ? ref.input_name
+              OR (ref.input_name IS NULL AND tr.value->'dependency'->'targets' ? p.name)
+       ) AS propagates
 FROM targets t
 JOIN repositories repo ON repo.id = t.repository_id AND repo.removed_at IS NULL
 JOIN catalog_revisions rev ON rev.id = t.catalog_revision_id
@@ -165,19 +170,13 @@ LEFT JOIN LATERAL (
 -- A grandparent may still be running before the intermediate trigger has a
 -- delivery of its own. Follow only edges that can propagate that event.
 CREATE VIEW blocked_dependency_actions AS
-WITH RECURSIVE blocked(target_id, action_name) AS (
-    SELECT consumer_id, action_name FROM target_dependency_state WHERE state <> 'current'
+WITH RECURSIVE blocked(target_id, action_name, propagates) AS (
+    SELECT consumer_id, action_name, propagates FROM target_dependency_state WHERE state <> 'current'
     UNION
-    SELECT d.consumer_id, d.action_name
+    SELECT d.consumer_id, d.action_name, d.propagates
     FROM blocked b JOIN target_dependencies d ON d.producer_id = b.target_id
     LEFT JOIN target_output_sets s ON s.target_id = d.producer_id AND d.output_key IS NOT NULL
-    WHERE (b.action_name = d.producer_action OR b.action_name = ANY(s.publishers))
-      AND EXISTS (
-          SELECT FROM target_dependencies upstream
-          CROSS JOIN LATERAL jsonb_array_elements(upstream.triggers) tr
-          WHERE upstream.consumer_id = b.target_id AND upstream.action_name = b.action_name
-            AND tr.value ? 'dependency'
-      )
+    WHERE b.propagates AND (b.action_name = d.producer_action OR b.action_name = ANY(s.publishers))
 )
 SELECT * FROM blocked;
 

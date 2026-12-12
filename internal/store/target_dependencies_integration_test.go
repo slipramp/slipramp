@@ -208,3 +208,87 @@ func TestTargetDependencyAlwaysReviewAndRetirement(t *testing.T) {
 		t.Fatalf("passive input triggered work: %v, %v", processed, err)
 	}
 }
+
+// A and C match the Git change. B is only triggered by a publication from A.
+// C must not bind B's old publication while A is still waiting to run.
+func TestTargetDependencyChain(t *testing.T) {
+	ctx, _, db := openIntegrationDatabase(t)
+	defer db.Close()
+	runs, dispatcher := newGitTriggerTestServices(t, db)
+	objects := artifact.NewService(artifact.Dependencies{Runs: db, Artifacts: db, Contents: planTestContents{}})
+	repo := createRefreshHistoryRepository(t, db, "chain", time.Now().UTC())
+	defs := persistedCatalog("1.14.3")
+	root := defs.Targets[0]
+	compute, baseline := root, root
+	compute.Metadata.Name = "compute"
+	compute.Source.Document = 4
+	baseline.Metadata.Name = "baseline"
+	baseline.Source.Document = 5
+	git := catalog.Trigger{Name: "on-change", Git: &catalog.GitTrigger{}}
+	root.Spec.Actions = map[string]catalog.Action{
+		"apply": {Intent: "reconcile", Command: []string{"./apply"}, Outputs: &catalog.ActionOutputs{}, Triggers: []catalog.Trigger{git}},
+	}
+	compute.Spec.Actions = map[string]catalog.Action{
+		"apply": {
+			Intent:  "reconcile",
+			Inputs:  map[string]catalog.Input{"subnets": {TargetOutput: &catalog.TargetOutputReference{Target: "network", Key: "subnets"}}},
+			Outputs: &catalog.ActionOutputs{},
+			Phases: &catalog.ActionPhases{
+				Plan:  catalog.PlanPhase{Command: []string{"./plan"}},
+				Apply: catalog.ApplyPhase{Command: []string{"./apply"}},
+			},
+			Triggers: []catalog.Trigger{{Name: "on-subnet", Dependency: &catalog.DependencyTrigger{Inputs: []string{"subnets"}}}},
+		},
+	}
+	baseline.Spec.Actions = map[string]catalog.Action{
+		"deploy": {
+			Intent: "reconcile", Command: []string{"./deploy"},
+			Inputs:   map[string]catalog.Input{"hosts": {TargetOutput: &catalog.TargetOutputReference{Target: "compute", Key: "hosts"}}},
+			Triggers: []catalog.Trigger{git},
+		},
+	}
+	defs.Targets = []catalog.Target{baseline, compute, root}
+	recordRunReviewHead(t, db, repo, "a", time.Now().UTC(), defs, false)
+	dispatch := func(want bool) {
+		t.Helper()
+		if processed, err := dispatcher.ProcessNext(ctx); err != nil || processed != want {
+			t.Fatalf("dispatch = %v, %v, want %v", processed, err, want)
+		}
+	}
+	for _, head := range []string{"b", "c"} {
+		recordRunReviewHead(t, db, repo, head, time.Now().UTC(), defs, true)
+		if head == "c" {
+			baselineID := activeTargetID(t, db, repo, "baseline")
+			deps, err := db.GetTargetDependencies(ctx, baselineID)
+			if err != nil || len(deps) != 1 || deps[0].Status != "waiting" {
+				t.Fatalf("expected baseline to wait on the pending network change: %+v, %v", deps, err)
+			}
+		}
+		dispatch(true)
+		dispatch(false)
+		network := claimTestExecution(t, db)
+		if network.TargetName != "network" {
+			t.Fatalf("first Run = %s", network.TargetName)
+		}
+		uploadTestOutput(t, objects, network, catalog.TargetOutputsArtifact, `{"subnets":{"value":"`+head+`","sensitive":false}}`)
+		reportExecutionOutcome(t, runs, network, run.OutcomeSucceeded)
+		dispatch(true)
+		dispatch(false)
+		plan := claimTestExecution(t, db)
+		if plan.ExecutionKind != run.ExecutionPlan || plan.Snapshot.Inputs["subnets"].ProducerRunID != network.ID {
+			t.Fatal("plan used the wrong upstream Run")
+		}
+		reportExecutionOutcome(t, runs, plan, run.OutcomeSucceeded)
+		dispatch(false)
+		apply := claimTestExecution(t, db)
+		uploadTestOutput(t, objects, apply, catalog.TargetOutputsArtifact, `{"hosts":{"value":["`+head+`"],"sensitive":false}}`)
+		reportExecutionOutcome(t, runs, apply, run.OutcomeSucceeded)
+		dispatch(true)
+		deploy := claimTestExecution(t, db)
+		if deploy.TargetName != "baseline" || deploy.Snapshot.Inputs["hosts"].ProducerRunID != apply.ID {
+			t.Fatal("baseline did not bind compute's new publication")
+		}
+		reportExecutionOutcome(t, runs, deploy, run.OutcomeSucceeded)
+		dispatch(false)
+	}
+}

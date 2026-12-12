@@ -72,6 +72,7 @@ type ArtifactReport struct {
 type BlockedDependencyAction struct {
 	TargetID   pgtype.UUID
 	ActionName interface{}
+	Propagates bool
 }
 
 type CatalogGate struct {
@@ -762,6 +763,7 @@ type TargetDependency struct {
 	OutputKey      interface{}
 	FileName       interface{}
 	Triggers       interface{}
+	Propagates     bool
 }
 
 type TargetDependencyState struct {
@@ -776,6 +778,7 @@ type TargetDependencyState struct {
 	OutputKey      interface{}
 	FileName       interface{}
 	Triggers       interface{}
+	Propagates     bool
 	ProducerRunID  pgtype.UUID
 	ArtifactID     pgtype.UUID
 	State          string

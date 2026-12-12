@@ -100,6 +100,12 @@ SELECT d.consumer_id, d.consumer, d.action_name::text AS action_name, d.producer
        coalesce(d.output_key,'')::text AS output_key, coalesce(d.file_name,'')::text AS file_name,
        d.producer_run_id, consumed.id AS consumer_run_id,
        CASE WHEN d.state <> 'current' THEN d.state
+            WHEN EXISTS (
+                SELECT FROM blocked_dependency_actions b
+                LEFT JOIN target_output_sets s ON s.target_id = b.target_id AND d.output_key IS NOT NULL
+                WHERE b.target_id = d.producer_id AND b.propagates
+                  AND (b.action_name = d.producer_action OR b.action_name = ANY(s.publishers))
+            ) THEN 'waiting'
             WHEN d.input_name IS NULL THEN 'current'
             WHEN d.artifact_id = bound.id AND consumed.input_key IS NOT DISTINCT FROM d.output_key THEN 'current'
             WHEN prior.target_id = d.producer_id AND
@@ -188,7 +194,7 @@ func (q *Queries) IsDeliveryBlocked(ctx context.Context, id pgtype.UUID) (bool, 
 }
 
 const supersedeRetiredDependencies = `-- name: SupersedeRetiredDependencies :exec
-UPDATE git_trigger_deliveries d SET superseded_at = $1
+UPDATE git_trigger_deliveries d SET superseded_at = greatest($1::timestamptz, d.created_at)
 WHERE d.repository_id = $2 AND d.producer_run_id IS NOT NULL
   AND d.run_id IS NULL AND d.superseded_at IS NULL AND d.failed_at IS NULL
   AND (NOT EXISTS (
