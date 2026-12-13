@@ -90,7 +90,7 @@ export default function TargetOutputs({ loaderData }: Route.ComponentProps) {
             <Table.Thead>
               <Table.Tr>
                 <Table.Th w={{ base: "40%", sm: "33%" }}>Key</Table.Th>
-                <Table.Th>JSON value</Table.Th>
+                <Table.Th>Value</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -106,7 +106,7 @@ export default function TargetOutputs({ loaderData }: Route.ComponentProps) {
                     </Code>
                   </Table.Th>
                   <Table.Td>
-                    {output.json === null ? (
+                    {output.text === null ? (
                       <Badge
                         color="orange"
                         variant="light"
@@ -115,7 +115,7 @@ export default function TargetOutputs({ loaderData }: Route.ComponentProps) {
                         Sensitive
                       </Badge>
                     ) : (
-                      <OutputValue name={output.key} json={output.json} />
+                      <OutputValue name={output.key} text={output.text} />
                     )}
                   </Table.Td>
                 </Table.Tr>
@@ -128,24 +128,25 @@ export default function TargetOutputs({ loaderData }: Route.ComponentProps) {
   );
 }
 
-function OutputValue({ name, json }: Readonly<{ name: string; json: string }>) {
+function OutputValue({ name, text }: Readonly<{ name: string; text: string }>) {
   return (
-    <Group align="flex-start" justify="space-between" wrap="nowrap" gap="xs">
-      <Text
-        component="pre"
-        ff="monospace"
-        size="sm"
+    <Group align="flex-start" wrap="nowrap" gap="xs">
+      <Code
+        block
+        color="color-mix(in srgb, var(--mantine-color-text) 5%, transparent)"
+        flex={1}
+        miw={0}
         mah={320}
-        m={0}
-        style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", overflow: "auto" }}
+        fz="sm"
+        style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", tabSize: 4 }}
       >
-        {json}
-      </Text>
-      <CopyButton value={json}>
+        {text}
+      </Code>
+      <CopyButton value={text}>
         {({ copy, copied }) => (
-          <Tooltip label={copied ? "Copied" : "Copy JSON"}>
+          <Tooltip label={copied ? "Copied" : "Copy value"}>
             <ActionIcon
-              aria-label={`Copy ${name} as JSON`}
+              aria-label={`Copy ${name} value`}
               color={copied ? "teal" : "gray"}
               variant="subtle"
               onClick={copy}

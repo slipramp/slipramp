@@ -14,7 +14,7 @@ export function displayTargetOutputs(body: unknown) {
     publication: outputs.publication,
     items: outputs.items.map(({ key, sensitive, value }) => ({
       key,
-      json: sensitive ? null : JSON.stringify(value, null, 2),
+      text: sensitive ? null : typeof value === "string" ? value : JSON.stringify(value, null, 2),
     })),
   };
 }

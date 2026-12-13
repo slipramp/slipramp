@@ -39,9 +39,12 @@ marked `sensitive: false`. The complete source file is a sensitive Run Artifact.
 
 ### Inspect the latest set
 
-Open the Target's **Outputs** tab or run `slipramp target outputs TARGET_ID --format json`.
-Each key shows its JSON value or a sensitive marker. Follow the producing
-Run link to see which Action and commit supplied the set.
+Open the Target's **Outputs** tab to view and copy strings as plain text,
+including line breaks and tabs. Other values appear as formatted JSON.
+Sensitive keys show only a **Sensitive** badge. Follow the producing Run
+link to see which Action and commit supplied the set.
+
+For JSON output in the CLI, run `slipramp target outputs TARGET_ID --format json`.
 
 Any publishing Action on this Target replaces the entire set on success.
 Keys omitted from a new set disappear. Publishing `{}` clears all keys.
