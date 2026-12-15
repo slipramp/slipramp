@@ -17,10 +17,9 @@ and pnpm release into the ignored repository cache.
 
 ## Local workflow
 
-The local stack includes a Keycloak realm and development-only Server
-configuration for the
-`kcloud-ops` repository and development homelab Controller. Run the Server and
-web process in separate terminals:
+The local stack includes a Keycloak realm and Server configuration for the
+`kcloud-ops` repository and the development Controllers in `homelab` and
+`prod-sjc1`. Run the Server and web process in separate terminals.
 
 ```console
 task deps
@@ -139,25 +138,28 @@ before registering the repositories. The Kargo integration allows both
 repositories because the `kargo-ivy` project promotes `universe`; its review
 preparation still runs from the `kcloud-ops` catalog.
 
-The development homelab Controller must use
-`slipramp-local-homelab-enrollment-token` as its enrollment token and continue
-mapping checkout credential `kcloud-ops` to Secret `kcloud-ops-git`. It owns
-the `slipramp-dev-runs` execution namespace and runs promotion preparation
-Jobs without sharing the production Controller's `slipramp-runs` namespace.
-The development `prod-sjc1` Controller must use
-`slipramp-local-prod-sjc1-enrollment-token`, own its cluster-local
-`slipramp-dev-runs` namespace, and observe the `kargo-core`,
-`kargo-devops`, `kargo-ivy`, `kargo-network`, `kargo-platform`, `kargo-play`,
-`kargo-sandbox`, `kargo-storage`, and `kargo-virt` namespaces for the `main`
-integration, because the centralized Kargo Stage objects live in that cluster.
+Use enrollment token `slipramp-local-homelab-enrollment-token` for the
+`homelab` development Controller and `slipramp-local-prod-sjc1-enrollment-token`
+for `prod-sjc1`. Each Controller owns `slipramp-dev-runs` in its cluster and
+maps checkout credential `kcloud-ops` to Secret `kcloud-ops-git`. Bootstrap the
+execution Secrets and private GHCR pull credential in that namespace.
 
-The local `homelab-infrastructure` and `prod-infrastructure` Placements expose
-their cluster-local `ops-ci`, host-known-hosts, and `kcloud-ops-git` Secret
-sources in `slipramp-dev-runs`; both Placements also expose `kargo-argocd` for
-promotion preparation Runs. The Controller bootstrap remains responsible for
-materializing those Secrets and the private-GHCR pull credential in each
-cluster. The configured Kargo integration is named `main`; configure the
-Controller's Stage observer and Kargo PromotionTask to use that same name.
+[Local Placements](../deploy/local/placements.yaml) mirror `server.placements`
+in `kcloud-ops/k8s/slipramp/base/values.yaml` with `slipramp-dev-runs` as the
+Job namespace. Single-node upgrades use `homelab-infrastructure` or
+`prod-infrastructure`. The maintenance Placements require amd64 nodes and
+expose only `ops-ci` and the cluster's known-hosts credential.
+
+| Kubernetes Actions | Homelab Placement | Production Placement |
+| --- | --- | --- |
+| `preview-cluster`, `upgrade-control-planes` | `homelab-on-compute` | `prod-on-compute` |
+| `upgrade-compute` | `homelab-on-control-planes` | `prod-on-control-planes` |
+
+Kargo promotion preparation runs on `prod-infrastructure`, the only Placement
+that exposes `kargo-argocd`. Configure the `prod-sjc1` Controller's Stage
+observer and the Kargo PromotionTask to use the `main` integration. The
+observer watches `kargo-core`, `kargo-devops`, `kargo-network`, `kargo-platform`,
+`kargo-play`, `kargo-sandbox`, `kargo-security`, `kargo-storage`, and `kargo-virt`.
 After signing in, create an operator service account and API key with
 `slipramp:promotions:submit` for the PromotionTask; there is intentionally no
 bootstrap API key in source control.

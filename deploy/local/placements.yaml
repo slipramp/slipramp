@@ -34,9 +34,54 @@ placements:
       kcloud-ops-git:
         secretRef:
           name: kcloud-ops-git
-      kargo-argocd:
+  homelab-on-compute:
+    cluster: homelab
+    jobNamespace: slipramp-dev-runs
+    serviceAccountName: infrastructure-admin
+    credentials:
+      ops-ci:
         secretRef:
-          name: kargo-argocd
+          name: ops-ci
+      homelab-known-hosts:
+        secretRef:
+          name: kcloud-ops-known-hosts
+    nodeSelector:
+      kubernetes.io/arch: amd64
+    podTemplate:
+      spec:
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/control-plane
+                      operator: DoesNotExist
+  homelab-on-control-planes:
+    cluster: homelab
+    jobNamespace: slipramp-dev-runs
+    serviceAccountName: infrastructure-admin
+    credentials:
+      ops-ci:
+        secretRef:
+          name: ops-ci
+      homelab-known-hosts:
+        secretRef:
+          name: kcloud-ops-known-hosts
+    nodeSelector:
+      kubernetes.io/arch: amd64
+    podTemplate:
+      spec:
+        tolerations:
+          - key: node-role.kubernetes.io/control-plane
+            operator: Exists
+            effect: NoSchedule
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/control-plane
+                      operator: Exists
   prod-infrastructure:
     cluster: prod-sjc1
     jobNamespace: slipramp-dev-runs
@@ -56,12 +101,60 @@ placements:
       prod-known-hosts:
         secretRef:
           name: kcloud-ops-known-hosts
-      aws-iam:
-        secretRef:
-          name: aws-iam
       kcloud-ops-git:
         secretRef:
           name: kcloud-ops-git
       kargo-argocd:
         secretRef:
           name: kargo-argocd
+      aws-iam:
+        secretRef:
+          name: aws-iam
+  prod-on-compute:
+    cluster: prod-sjc1
+    jobNamespace: slipramp-dev-runs
+    serviceAccountName: infrastructure-admin
+    credentials:
+      ops-ci:
+        secretRef:
+          name: ops-ci
+      prod-known-hosts:
+        secretRef:
+          name: kcloud-ops-known-hosts
+    nodeSelector:
+      kubernetes.io/arch: amd64
+    podTemplate:
+      spec:
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/control-plane
+                      operator: DoesNotExist
+  prod-on-control-planes:
+    cluster: prod-sjc1
+    jobNamespace: slipramp-dev-runs
+    serviceAccountName: infrastructure-admin
+    credentials:
+      ops-ci:
+        secretRef:
+          name: ops-ci
+      prod-known-hosts:
+        secretRef:
+          name: kcloud-ops-known-hosts
+    nodeSelector:
+      kubernetes.io/arch: amd64
+    podTemplate:
+      spec:
+        tolerations:
+          - key: node-role.kubernetes.io/control-plane
+            operator: Exists
+            effect: NoSchedule
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/control-plane
+                      operator: Exists
