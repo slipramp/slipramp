@@ -572,6 +572,42 @@ tr[id^="policy-history-"][aria-current="true"] > td {
   background: var(--slipramp-hover);
 }
 
+.run-history-action,
+.run-history-timing {
+  white-space: nowrap;
+}
+
+.run-history-status {
+  min-width: max-content;
+}
+
+.target-run-history .mantine-Table-table {
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+
+  & .run-history-action,
+  & .run-history-timing,
+  & .mantine-Badge-label {
+    white-space: normal;
+  }
+
+  & .run-history-status {
+    min-width: 0;
+  }
+
+  & .mantine-Badge-root {
+    height: auto;
+    min-height: var(--badge-height);
+    padding-block: 0.125rem;
+    border-radius: min(var(--badge-radius), calc(var(--badge-height) / 2));
+    line-height: 1.4;
+  }
+
+  & .status-badge .mantine-Badge-label::before {
+    flex-shrink: 0;
+  }
+}
+
 .target-action-card {
   overflow: hidden;
   border-top: 3px solid var(--mantine-color-brand-5) !important;

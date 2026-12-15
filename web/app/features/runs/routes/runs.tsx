@@ -3,6 +3,7 @@ import { redirect, replace, useSearchParams } from "react-router";
 
 import { createServerAPIClient } from "~/api/client.server";
 import {
+  cancelRun,
   listClusters,
   listRepositories,
   listRuns,
@@ -16,7 +17,8 @@ import { useActivityRefresh } from "~/features/shell/activity-refresh";
 import { ListPagination, SearchParamFilters } from "~/shared/list-controls";
 import { PageHeader } from "~/shared/page";
 import { pageTitle } from "~/shared/page-title";
-import { RunHistoryTable } from "~/features/runs/run-history-table";
+import { cancelSelectedRuns } from "~/features/runs/run-cancellation";
+import { RunHistoryWithActions } from "~/features/runs/run-history-table";
 import { readRunActivityFilter, runActivityOptions } from "~/features/runs/run-status";
 import { pageFromSearchParam } from "~/shared/search-params";
 
@@ -32,7 +34,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const repositoryId = optionalSearchValue(url, "repositoryId");
   const targetId = optionalSearchValue(url, "targetId");
-  const action = optionalSearchValue(url, "action");
+  const actionName = optionalSearchValue(url, "action");
   const source = optionalRunSource(url.searchParams.get("source"));
   const triggerName = optionalSearchValue(url, "triggerName");
   const cluster = optionalSearchValue(url, "cluster");
@@ -48,7 +50,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     listRuns({
       client,
       query: {
-        action,
+        action: actionName,
         activity,
         cluster,
         placement,
@@ -69,7 +71,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   if (!initialRunsResult.data) {
     return {
       available: false,
-      action,
+      action: actionName,
       activity,
       cluster,
       clusters: clustersResult.data?.items ?? [],
@@ -104,7 +106,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 
   return {
     available: true,
-    action,
+    action: actionName,
     activity,
     cluster,
     clusters: clustersResult.data?.items ?? [],
@@ -121,6 +123,13 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     total: initialRunsResult.data.total,
     triggerName,
   };
+}
+
+export async function action({ context, request }: Route.ActionArgs) {
+  const client = createServerAPIClient(request, context);
+  return cancelSelectedRuns(await request.formData(), (runId) =>
+    cancelRun({ client, path: { runId } }),
+  );
 }
 
 export default function RunHistory({ loaderData }: Route.ComponentProps) {
@@ -154,12 +163,12 @@ export default function RunHistory({ loaderData }: Route.ComponentProps) {
         </Alert>
       ) : (
         <>
-          <RunHistoryTable
+          <RunHistoryWithActions
+            key={searchParams.toString()}
             emptyMessage="No Runs match these filters."
             historyFilters={searchParams}
             repositoryNames={repositoryNames}
             runs={loaderData.runs}
-            showActions
             showRevision
             showSource
           />
@@ -179,7 +188,7 @@ export default function RunHistory({ loaderData }: Route.ComponentProps) {
 }
 
 function HistoryFilters({
-  action,
+  action: actionName,
   activity,
   cluster,
   clusters,
@@ -232,13 +241,13 @@ function HistoryFilters({
           value: targetId,
         },
         {
-          active: Boolean(action),
+          active: Boolean(actionName),
           kind: "text",
           label: "Action",
           maxLength: 63,
           name: "action",
           placeholder: "Action name",
-          value: action,
+          value: actionName,
         },
         {
           active: Boolean(source),

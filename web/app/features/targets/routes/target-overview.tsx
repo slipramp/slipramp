@@ -26,7 +26,6 @@ import { CommitReference } from "~/features/commits/git-commit";
 import { actionRunPath, sortedEntries } from "~/features/runs/action-run";
 import { RecentRuns } from "~/features/runs/recent-runs";
 import { RunCreateButton } from "~/features/runs/run-create-dialog";
-import { useActivityRefresh } from "~/features/shell/activity-refresh";
 import {
   loadLatestScheduledRuns,
   scheduledActionDefinitions,
@@ -133,13 +132,14 @@ export default function TargetOverview({ loaderData }: Route.ComponentProps) {
       ) : null}
 
       <RecentRuns
+        autoRefresh={false}
         available={loaderData.activeRunsAvailable}
         emptyMessage="No active Runs for this Target."
         plainEmpty
         runs={loaderData.activeRuns}
         showActions
         showSource
-        showTarget={false}
+        targetDetail
         title="Active runs"
         viewAllTo={`/targets/${record.id}/runs`}
       />
@@ -179,13 +179,6 @@ function ScheduledActions({
   records: ScheduledActionRun[];
   targetId: string;
 }>) {
-  useActivityRefresh(
-    records.some(
-      (record) =>
-        record.state === "available" && record.run !== undefined && record.run.phase !== "finished",
-    ),
-  );
-
   return (
     <Stack gap="md">
       <SectionHeader

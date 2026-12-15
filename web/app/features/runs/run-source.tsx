@@ -7,15 +7,6 @@ export function RunSourceLabel({
   source,
   timeZone,
 }: Readonly<{ source: RunSource; timeZone: string }>) {
-  if (source.type === "dependency") {
-    const cause = source.dependency;
-    if (!cause) return "Dependency";
-    return (
-      <Anchor component={Link} fz="inherit" to={`/runs/${cause.producerRunId}`}>
-        Dependency · {cause.triggerName}
-      </Anchor>
-    );
-  }
   if (source.type === "pull-request") {
     const pr = source.pullRequest;
     if (!pr) return "Pull request";
@@ -28,15 +19,18 @@ export function RunSourceLabel({
       label
     );
   }
-  if (source.type === "git" || source.type === "schedule") {
-    const label = source.type === "git" ? "Git commit" : "Schedule";
-    const trigger = source.type === "git" ? source.git : source.schedule;
+  if (source.type === "dependency" || source.type === "git" || source.type === "schedule") {
+    const label = { dependency: "Dependency", git: "Git commit", schedule: "Schedule" }[
+      source.type
+    ];
+    const trigger = source[source.type];
     if (!trigger) return label;
 
     const details = [`Trigger: ${trigger.triggerName}`];
-    if (source.type === "schedule" && source.schedule) {
-      details.push(`Instance: ${formatTimestamp(source.schedule.scheduledAt, timeZone)}`);
+    if ("scheduledAt" in trigger) {
+      details.push(`Instance: ${formatTimestamp(trigger.scheduledAt, timeZone)}`);
     }
+    const ariaLabel = `${label}. ${details.join(". ")}.`;
 
     return (
       <Tooltip
@@ -45,14 +39,25 @@ export function RunSourceLabel({
         openDelay={350}
         withArrow
       >
-        <UnstyledButton
-          aria-label={`${label}. ${details.join(". ")}.`}
-          fz="inherit"
-          style={{ cursor: "help" }}
-          type="button"
-        >
-          {label}
-        </UnstyledButton>
+        {"producerRunId" in trigger ? (
+          <Anchor
+            aria-label={ariaLabel}
+            component={Link}
+            fz="inherit"
+            to={`/runs/${trigger.producerRunId}`}
+          >
+            {label}
+          </Anchor>
+        ) : (
+          <UnstyledButton
+            aria-label={ariaLabel}
+            fz="inherit"
+            style={{ cursor: "help" }}
+            type="button"
+          >
+            {label}
+          </UnstyledButton>
+        )}
       </Tooltip>
     );
   }

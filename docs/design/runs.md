@@ -72,8 +72,10 @@ filtering requires a source that carries a named automatic trigger, currently
 named trigger without maintaining a separate latest-result projection.
 
 The Runs tab on a Target groups its Runs by checkout commit and orders commits
-by their newest Run. Commit groups and the Runs inside each group paginate
-independently. A rerun of an older checkout brings that commit back to the top.
+by their newest Run. All commits on the page start expanded. Each group can
+be collapsed or paginated independently. The URL records collapsed commits
+and Run pages by commit SHA, so a rerun that moves an older checkout to the
+top preserves the state of other visible commits.
 
 Run creation inserts a queued `command` or `plan` execution. The Run references its
 current execution by kind. A command execution uses the Run UUID so a
@@ -99,6 +101,14 @@ Duplicate terminal reports preserve the first completion time and result.
 Runs and Promotions both expose a `cancellation` object with `state` and, once
 requested, `requestedAt` and the original `requestedBy` actor snapshot.
 Posting to the resource's `/cancel` endpoint requires its write permission.
+
+Run history and the Target Overview and Runs tabs support **Cancel selected**.
+The table header checkbox selects eligible Runs on the current page. On the
+Runs tab, **Select all** includes all expanded commits on the page. Refreshing
+preserves checked Runs by ID, drops those that leave the view or become
+ineligible, and leaves new arrivals unchecked. The web application requests
+cancellation separately for each selected Run and reports individual failures.
+If a request fails, the Run stays selected while it remains eligible.
 
 Operator cancellation is derived from lifecycle phase, terminal outcome and
 reason, and `cancellation_requested_at`; it is not another persisted status or

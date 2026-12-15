@@ -1,40 +1,41 @@
-import { Alert, Button, Stack, Text } from "@mantine/core";
+import { Alert, Button, Stack } from "@mantine/core";
 import { IconListDetails } from "@tabler/icons-react";
 import { Link } from "react-router";
 
 import type { Run } from "~/api/generated";
-import { RunHistoryTable } from "~/features/runs/run-history-table";
+import { RunHistoryTable, RunHistoryWithActions } from "~/features/runs/run-history-table";
 import { useActivityRefresh } from "~/features/shell/activity-refresh";
 import { SectionHeader } from "~/shared/page";
 
 export const recentRunLimit = 10;
 
 export function RecentRuns({
+  autoRefresh,
   available,
   description,
   emptyMessage,
-  hasActiveRuns,
   plainEmpty = false,
   runs,
   showActions = false,
   showSource = false,
-  showTarget = true,
+  targetDetail = false,
   title = "Recent runs",
   viewAllTo,
 }: Readonly<{
+  autoRefresh?: boolean;
   available: boolean;
   description?: string;
   emptyMessage: string;
-  hasActiveRuns?: boolean;
   plainEmpty?: boolean;
   runs: Run[];
   showActions?: boolean;
   showSource?: boolean;
-  showTarget?: boolean;
+  targetDetail?: boolean;
   title?: string;
   viewAllTo: string;
 }>) {
-  useActivityRefresh(hasActiveRuns ?? runs.some((run) => run.phase !== "finished"));
+  useActivityRefresh(autoRefresh ?? runs.some((run) => run.phase !== "finished"));
+  const History = showActions ? RunHistoryWithActions : RunHistoryTable;
 
   return (
     <Stack gap="md">
@@ -57,15 +58,13 @@ export function RecentRuns({
         <Alert color="red" title="Run history unavailable">
           Run history could not be loaded.
         </Alert>
-      ) : plainEmpty && runs.length === 0 ? (
-        <Text c="dimmed">{emptyMessage}</Text>
       ) : (
-        <RunHistoryTable
+        <History
           emptyMessage={emptyMessage}
+          plainEmpty={plainEmpty}
           runs={runs}
-          showActions={showActions}
           showSource={showSource}
-          showTarget={showTarget}
+          targetDetail={targetDetail}
         />
       )}
     </Stack>

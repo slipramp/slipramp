@@ -186,7 +186,7 @@ export default function ClusterDetail({ loaderData }: Route.ComponentProps) {
               available={loaderData.runsAvailable}
               description={`The latest ${recentRunLimit} executions assigned to this cluster.`}
               emptyMessage="No recent Runs were assigned to this cluster."
-              hasActiveRuns={
+              autoRefresh={
                 loaderData.scheduling &&
                 (loaderData.scheduling.activeRuns > 0 || loaderData.scheduling.queuedRuns > 0)
               }

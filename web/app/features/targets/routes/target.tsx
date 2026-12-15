@@ -15,6 +15,7 @@ import { getTarget, type Target } from "~/api/generated";
 import { CommitReference } from "~/features/commits/git-commit";
 import { loadLockStatus } from "~/features/gates/gate-policy.server";
 import { LockWarning } from "~/features/gates/lock-warning";
+import { useActivityRefresh } from "~/features/shell/activity-refresh";
 import { targetDetailTab } from "~/features/targets/target-detail";
 import { PageHeader, PageHeaderFact, PageHeaderFacts } from "~/shared/page";
 import { PageBackLink } from "~/shared/page-back-link";
@@ -54,8 +55,15 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
   };
 }
 
-export default function TargetDetail({ loaderData }: Route.ComponentProps) {
+export default function TargetDetail({ loaderData, params }: Route.ComponentProps) {
   const location = useLocation();
+  const targetPath = `/targets/${params.targetId}`;
+  const activeTab = targetDetailTab(location.pathname, targetPath);
+  // Gates schedules its own refresh around lock and window transitions.
+  useActivityRefresh(
+    loaderData.target !== undefined && activeTab !== "gates",
+    activeTab === "overview" || activeTab === "runs" ? undefined : 30_000,
+  );
 
   if (!loaderData.target) {
     return (
@@ -70,8 +78,6 @@ export default function TargetDetail({ loaderData }: Route.ComponentProps) {
 
   const record = loaderData.target;
   const target = record.definition;
-  const targetPath = `/targets/${record.id}`;
-  const activeTab = targetDetailTab(location.pathname, targetPath);
   return (
     <Stack gap="lg">
       <LockWarning

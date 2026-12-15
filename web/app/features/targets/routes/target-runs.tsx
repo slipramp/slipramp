@@ -1,18 +1,19 @@
-import { Alert, Badge, Group, Stack, Text, UnstyledButton } from "@mantine/core";
+import { Alert, Group, Stack, Text, UnstyledButton } from "@mantine/core";
 import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import { Link, replace, useSearchParams } from "react-router";
 
 import { createServerAPIClient } from "~/api/client.server";
 import { listRuns, listTargetRunCommits } from "~/api/generated";
 import { CommitReference } from "~/features/commits/git-commit";
+import { RunCancellationForm, useRunCancellation } from "~/features/runs/run-history-actions";
 import { RunHistoryTable } from "~/features/runs/run-history-table";
-import { useActivityRefresh } from "~/features/shell/activity-refresh";
 import {
-  clearRunCommit,
+  clearRunCommitState,
   historyPage,
   historyPageSize,
-  selectRunCommit,
-  selectedRunCommit,
+  loadCommitRuns,
+  runCommitGroups,
+  toggleRunCommit,
 } from "~/features/targets/target-run-history";
 import { RelativeTime } from "~/shared/display-values";
 import { ListPagination } from "~/shared/list-controls";
@@ -35,49 +36,28 @@ export async function loader({ context, params, request, url: routeURL }: Route.
   if (!pageData) return { error: groups.error?.detail ?? "Commit history could not be loaded." };
 
   if (historyPage(search, "page", pageData.total) !== page) {
-    clearRunCommit(search);
+    clearRunCommitState(search);
     return replace(url.pathname + url.search);
   }
 
-  const selected = selectedRunCommit(
-    search,
-    pageData.items.map((item) => item.commit.sha),
-  );
-  const group = pageData.items.find((item) => item.commit.sha === selected);
-  const runsPage = historyPage(search, "runsPage");
-  if (runsPage > 1 && selected && !search.has("commit")) search.set("commit", selected);
+  const commits = runCommitGroups(search, pageData.items);
   if (search.toString() !== original) return replace(url.pathname + url.search);
 
-  const runs =
-    group &&
-    (await listRuns({
+  const items = await loadCommitRuns(commits, page, (query) =>
+    listRuns({
       client,
-      query: {
-        repositoryId: group.repositoryId,
-        targetId: params.targetId,
-        commitSha: group.commit.sha,
-        limit: historyPageSize,
-        offset: (runsPage - 1) * historyPageSize,
-      },
-    }));
-  if (runs?.data && historyPage(search, "runsPage", runs.data.total) !== runsPage) {
-    return replace(url.pathname + url.search);
-  }
-  return {
-    groups: pageData,
-    page,
-    selected,
-    runsPage,
-    runs: runs?.data,
-    runsError:
-      group && !runs?.data ? (runs?.error?.detail ?? "Runs could not be loaded.") : undefined,
-  };
+      query: { ...query, targetId: params.targetId },
+      signal: request.signal,
+    }),
+  );
+  return { groups: { items, total: pageData.total }, page };
 }
 
 export default function TargetRuns({ loaderData }: Route.ComponentProps) {
   const [search] = useSearchParams();
-  const { groups, page, selected, runs, runsPage, runsError } = loaderData;
-  useActivityRefresh(runs?.items.some((run) => run.phase !== "finished") ?? false);
+  const { groups, page } = loaderData;
+  const cancellation = useRunCancellation(groups?.items.flatMap((group) => group.runs ?? []) ?? []);
+
   if (!groups) {
     return (
       <Alert color="red" title="Run history unavailable">
@@ -87,11 +67,14 @@ export default function TargetRuns({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <Stack gap="lg">
-      <SectionHeader title="Runs by commit" />
+    <Stack className="target-run-history" gap="lg">
+      <SectionHeader
+        title="Runs by commit"
+        actions={<RunCancellationForm {...cancellation} selectAll={groups.items.length > 1} />}
+      />
       {groups.total === 0 && <Text c="dimmed">No Runs for this Target yet.</Text>}
-      {groups.items.map(({ commit, repositoryId, runCount, latestRunAt }) => {
-        const expanded = selected === commit.sha;
+      {groups.items.map((group) => {
+        const { commit, repositoryId, runCount, latestRunAt, expanded, runs, runsError } = group;
         const Chevron = expanded ? IconChevronDown : IconChevronRight;
         const panelId = `runs-${commit.sha}`;
         return (
@@ -100,7 +83,7 @@ export default function TargetRuns({ loaderData }: Route.ComponentProps) {
               <UnstyledButton
                 component={Link}
                 maw="100%"
-                to={selectRunCommit(search, expanded ? undefined : commit.sha)}
+                to={toggleRunCommit(search, commit.sha)}
                 preventScrollReset
                 aria-expanded={expanded}
                 aria-controls={expanded ? panelId : undefined}
@@ -111,15 +94,12 @@ export default function TargetRuns({ loaderData }: Route.ComponentProps) {
                   <Text fw={650} lineClamp={2} style={{ overflowWrap: "anywhere" }}>
                     {commit.title ?? `Commit ${commit.sha.slice(0, 12)}`}
                   </Text>
-                  <Badge variant="light" style={{ flexShrink: 0 }}>
-                    {runCount} {runCount === 1 ? "Run" : "Runs"}
-                  </Badge>
                 </Group>
               </UnstyledButton>
               {(commit.title || commit.url) && (
                 <CommitReference commit={commit} repositoryId={repositoryId} />
               )}
-              <Text c="dimmed" size="sm">
+              <Text c="dimmed" ml="auto" size="sm">
                 Latest Run <RelativeTime inherit value={latestRunAt} />
               </Text>
             </Group>
@@ -132,22 +112,21 @@ export default function TargetRuns({ loaderData }: Route.ComponentProps) {
                 )}
                 {runs && (
                   <RunHistoryTable
+                    cancellation={cancellation}
                     emptyMessage="No Runs for this commit."
-                    runs={runs.items}
-                    showActions
+                    runs={runs}
                     showSource
-                    showTarget={false}
+                    targetDetail
                   />
                 )}
-                {runs && runs.total > historyPageSize && (
+                {runs && runCount > historyPageSize && (
                   <ListPagination
-                    itemCount={runs.items.length}
+                    itemCount={runs.length}
                     noun="Runs"
-                    page={runsPage}
-                    pageParam="runsPage"
-                    updatePageParams={(next) => next.set("commit", commit.sha)}
+                    page={group.runsPage}
+                    pageParam={group.pageParam}
                     pageSize={historyPageSize}
-                    total={runs.total}
+                    total={runCount}
                   />
                 )}
               </Stack>
@@ -161,7 +140,7 @@ export default function TargetRuns({ loaderData }: Route.ComponentProps) {
           noun="commits"
           page={page}
           pageSize={historyPageSize}
-          updatePageParams={clearRunCommit}
+          updatePageParams={clearRunCommitState}
           total={groups.total}
         />
       )}
