@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 224">
+  <defs>
+    <path id="star" d="M0-7Q1-1 6 0Q1 1 0 7Q-1 1-6 0Q-1-1 0-7"/>
+    <linearGradient id="trail">
+      <stop stop-color="#93e8ff"/>
+      <stop offset="1" stop-color="#70caff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="aura">
+      <stop stop-color="#70cbff" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#699efa" stop-opacity="0"/>
+    </radialGradient>
+    <g id="meteor">
+      <path d="M0 0L58-24 1 2Z" fill="url(#trail)"/>
+      <circle cy="1" r="2" fill="#dffbff"/>
+    </g>
+  </defs>
+  <g fill="none" stroke-linecap="round">
+    <path d="M12 30h.1M46 47h.1M81 13h.1M121 55h.1M155 12h.1M203 21h.1M246 61h.1M280 49h.1M331 16h.1M344 53h.1M394 33h.1M477 9h.1M501 61h.1
+      M18 116h.1M58 71h.1M93 135h.1M124 92h.1M168 119h.1M216 104h.1M232 139h.1M285 83h.1M323 134h.1M353 95h.1M379 126h.1M415 77h.1M455 142h.1M482 104h.1
+      M8 195h.1M51 159h.1M91 215h.1M130 182h.1M192 162h.1M231 204h.1M281 152h.1M313 211h.1M358 177h.1M403 185h.1M435 159h.1M470 206h.1M500 170h.1"
+      stroke="#bdd8ff" stroke-width="1.8" opacity=".75"/>
+    <path d="M17 87h.1M72 186h.1M105 38h.1M147 141h.1M191 68h.1M199 192h.1M272 115h.1M304 20h.1M366 70h.1M398 216h.1M432 122h.1M454 56h.1M507 14h.1"
+      stroke="#a0fcf4" stroke-width="2.6"/>
+    <path d="M25 136L56 111 96 98 137 126 182 93 153 57 96 98M302 103L342 122 387 90 418 110 391 136 342 122M418 110L444 67 485 75"
+      stroke="#78cbff" stroke-opacity=".6" stroke-width="1.25"/>
+    <path d="M25 136h.1M56 111h.1M137 126h.1M153 57h.1M391 136h.1M342 122h.1M387 90h.1M444 67h.1M485 75h.1"
+      stroke="#93dbff" stroke-width="4"/>
+  </g>
+  <g fill="url(#aura)">
+    <circle cx="96" cy="98" r="16"/>
+    <circle cx="182" cy="93" r="11"/>
+    <circle cx="418" cy="110" r="16"/>
+    <circle cx="302" cy="103" r="12"/>
+  </g>
+  <g fill="#ffe097">
+    <use href="#star" x="96" y="98"/>
+    <use href="#star" x="248" y="32"/>
+    <use href="#star" x="418" y="110"/>
+    <use href="#star" x="336" y="187"/>
+  </g>
+  <g fill="#e7f4ff">
+    <use href="#star" x="182" y="93"/>
+    <use href="#star" x="302" y="103"/>
+    <use href="#star" x="481" y="128"/>
+    <use href="#star" x="58" y="24"/>
+    <use href="#star" x="164" y="207"/>
+  </g>
+  <use href="#meteor" x="201" y="130"/>
+  <use href="#meteor" x="393" y="52"/>
+</svg>

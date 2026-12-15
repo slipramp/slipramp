@@ -6,6 +6,8 @@
   --mantine-color-default-color: var(--mantine-color-text);
   --mantine-color-default-border: #ccd4e4;
   --slipramp-canvas: #f5f7fc;
+  --slipramp-header-gradient: linear-gradient(110deg, #f1edff, #e1f8f7 46%, #efebff);
+  --slipramp-header-pattern: url("/app/features/shell/contours.svg");
   --slipramp-border: #dfe4f0;
   --slipramp-shadow: rgb(42 51 92 / 5%);
   --slipramp-hover: #f4f2ff;
@@ -29,6 +31,8 @@
   --mantine-color-success: var(--mantine-color-teal-4);
   --mantine-color-anchor: #80c8ff;
   --slipramp-canvas: var(--mantine-color-dark-8);
+  --slipramp-header-gradient: linear-gradient(110deg, #12233c, #27305d 46%, #12304a);
+  --slipramp-header-pattern: url("/app/features/shell/constellations.svg");
   --slipramp-border: var(--mantine-color-dark-5);
   --slipramp-shadow: rgb(3 8 19 / 20%);
   --slipramp-hover: #1e3250;
@@ -79,6 +83,8 @@
   --mantine-radius-lg: 1.25rem;
   --mantine-radius-xl: 1.75rem;
   --slipramp-canvas: #fff4f8;
+  --slipramp-header-gradient: linear-gradient(110deg, #ffe2ea, #f2e6ff 46%, #ffebda);
+  --slipramp-header-pattern: url("/app/features/shell/woodland.svg");
   --slipramp-border: #efd6e3;
   --slipramp-shadow: rgb(165 45 100 / 7%);
   --slipramp-hover: #ffedf4;
@@ -94,13 +100,6 @@
 html,
 body {
   min-height: 100%;
-}
-
-:root[data-slipramp-theme="kawaii"] .product-shell {
-  background:
-    radial-gradient(#b84d8c12 0.9px, transparent 1px) 0 0 / 1.125rem 1.125rem,
-    radial-gradient(ellipse at bottom right, #dcf8ef85, transparent 65%);
-  background-attachment: fixed;
 }
 
 body {
@@ -160,7 +159,45 @@ a {
 }
 
 .product-header {
+  background: var(--slipramp-header-gradient);
   border-color: var(--slipramp-border);
+}
+
+.product-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--slipramp-header-pattern) 14rem center / 32rem auto;
+  mask-image: linear-gradient(
+    to right,
+    transparent 10rem,
+    black 16rem,
+    black calc(100% - 14rem),
+    transparent calc(100% - 7rem)
+  );
+}
+
+@media (width < 36em) {
+  .product-header::before {
+    background-position: calc(50% + 6.5rem) center;
+    background-size: 22rem auto;
+    mask-image: linear-gradient(to right, #0001 36%, black 48%, #0002 62%);
+  }
+}
+
+@media (22.5em <= width < 24em) {
+  .product-header::before {
+    background-position: calc(50% + 4.5rem) center;
+    background-size: 16rem auto;
+  }
+}
+
+@media (forced-colors: active) {
+  .product-header::before {
+    display: none;
+  }
 }
 
 .product-header .mantine-ActionIcon-root:not(:disabled) {
@@ -772,6 +809,11 @@ tr[id^="policy-history-"][aria-current="true"] > td {
 @media (width < 22.5em) {
   .product-name {
     display: none;
+  }
+
+  .product-header::before {
+    background-position: calc(50% + 4rem) center;
+    mask-image: linear-gradient(to right, #0001 20%, black 36%, #0002 50%);
   }
 }
 

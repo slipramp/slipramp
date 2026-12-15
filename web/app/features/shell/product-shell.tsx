@@ -48,7 +48,6 @@ import { Form, Link, useLocation, useNavigation } from "react-router";
 import type { ProductPrincipal } from "~/api/generated";
 import { ActivityRefreshControl, ActivityRefreshProvider } from "~/features/shell/activity-refresh";
 import { GlobalSearch } from "~/features/search/global-search";
-import { HeaderPattern } from "~/features/shell/header-pattern";
 import { Identity } from "~/shared/identity";
 import { PerformanceFooter } from "~/features/performance/performance-footer";
 import { TimeZoneControl } from "~/features/shell/time-zone-control";
@@ -151,7 +150,6 @@ function ProductShellLayout({
       </Box>
 
       <AppShell.Header className="product-header">
-        <HeaderPattern />
         <Box className="product-header-layout" px={{ base: "xs", sm: "lg" }}>
           <Group className="product-header-identity" gap="xs" wrap="nowrap">
             <Burger
