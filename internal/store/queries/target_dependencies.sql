@@ -47,6 +47,11 @@ WHERE NOT EXISTS (
 )
 ORDER BY t.id, m.action_name, m.trigger->>'name';
 
+-- name: DisableDependencyQueryJIT :exec
+-- Expanding catalog JSON and following recursive dependencies inflates row
+-- estimates. Compiling the resulting plan can take seconds for a few links.
+SET LOCAL jit = off;
+
 -- name: GetTargetDependencies :many
 SELECT d.consumer_id, d.consumer, d.action_name::text AS action_name, d.producer_id, d.producer,
        coalesce(d.producer_action, '')::text AS producer_action, coalesce(d.input_name,'')::text AS input_name,

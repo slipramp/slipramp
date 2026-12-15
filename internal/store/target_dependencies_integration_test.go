@@ -46,6 +46,15 @@ func TestTargetDependencyPresence(t *testing.T) {
 	check("hosts", true)
 	check("storage", false)
 
+	// A producer with only downstream links must be able to load its Dependencies tab.
+	links, err := db.GetTargetDependencies(ctx, activeTargetID(t, db, repo, "network"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(links) != 1 || links[0].Consumer != "hosts" || links[0].Action != "deploy" || links[0].Status != "missing" {
+		t.Fatalf("network downstream dependencies = %+v", links)
+	}
+
 	defs.Targets = defs.Targets[:1]
 	recordRunReviewHead(t, db, repo, "b", time.Now().UTC(), defs, false)
 	check("network", false)

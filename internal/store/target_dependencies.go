@@ -60,10 +60,24 @@ func checkRunDependencies(ctx context.Context, q *storedb.Queries, record run.Ru
 }
 
 func (d *Database) GetTargetDependencies(ctx context.Context, id uuid.UUID) ([]catalog.DependencyStatus, error) {
-	rows, err := d.queries.GetTargetDependencies(ctx, databaseUUID(id))
+	tx, err := d.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return nil, fmt.Errorf("begin Target dependency read: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+
+	queries := d.queries.WithTx(tx)
+	if err := queries.DisableDependencyQueryJIT(ctx); err != nil {
+		return nil, fmt.Errorf("disable JIT for Target dependency read: %w", err)
+	}
+	rows, err := queries.GetTargetDependencies(ctx, databaseUUID(id))
 	if err != nil {
 		return nil, err
 	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit Target dependency read: %w", err)
+	}
+
 	items := make([]catalog.DependencyStatus, 0, len(rows))
 	for _, r := range rows {
 		items = append(items, catalog.DependencyStatus{

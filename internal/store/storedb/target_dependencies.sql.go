@@ -34,6 +34,17 @@ func (q *Queries) CheckOrderingDependency(ctx context.Context, arg CheckOrdering
 	return ready, err
 }
 
+const disableDependencyQueryJIT = `-- name: DisableDependencyQueryJIT :exec
+SET LOCAL jit = off
+`
+
+// Expanding catalog JSON and following recursive dependencies inflates row
+// estimates. Compiling the resulting plan can take seconds for a few links.
+func (q *Queries) DisableDependencyQueryJIT(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, disableDependencyQueryJIT)
+	return err
+}
+
 const enqueueDependencyDeliveries = `-- name: EnqueueDependencyDeliveries :exec
 WITH matched AS (
     SELECT DISTINCT d.consumer_id, d.action_name, tr.value AS trigger
