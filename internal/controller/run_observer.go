@@ -260,9 +260,18 @@ func sameObservation(left, right runjob.Observation) bool {
 		equalPointers(left.Outcome, right.Outcome) &&
 		equalPointers(left.JobUID, right.JobUID) &&
 		equalExecutionImages(left.Images, right.Images) &&
+		samePreparationDiagnostic(left.PreparationDiagnostic, right.PreparationDiagnostic) &&
 		equalPointers(left.Reason, right.Reason) &&
 		equalPointers(left.Message, right.Message) &&
 		equalPointers(left.ExitCode, right.ExitCode)
+}
+
+func samePreparationDiagnostic(left, right *api.PreparationDiagnostic) bool {
+	if left == nil || right == nil {
+		return left == right
+	}
+	// A new sample time alone can wait for the next heartbeat.
+	return left.Reason == right.Reason && left.Message == right.Message && equalPointers(left.Container, right.Container)
 }
 
 func equalExecutionImages(left, right api.ExecutionImages) bool {

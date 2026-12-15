@@ -102,6 +102,9 @@ func TestReportObservationRejectsInvalidPhaseOutcomeCombinations(t *testing.T) {
 	invalidOutcome := Outcome("unknown")
 	blank := " "
 	negativeExitCode := int32(-1)
+	diagnostic := &PreparationDiagnostic{
+		Reason: "FailedScheduling", Message: PreparationMessage("FailedScheduling"), ObservedAt: time.Now(),
+	}
 	tests := []struct {
 		name        string
 		observation Observation
@@ -110,6 +113,17 @@ func TestReportObservationRejectsInvalidPhaseOutcomeCombinations(t *testing.T) {
 		{name: "assigned", observation: Observation{Phase: PhaseAssigned}},
 		{name: "preparing without Job UID", observation: Observation{Phase: PhasePreparing}},
 		{name: "running without Job UID", observation: Observation{Phase: PhaseRunning}},
+		{name: "running with preparation issue", observation: Observation{
+			Phase: PhaseRunning, JobUID: new("job"), PreparationDiagnostic: diagnostic,
+		}},
+		{name: "successful with preparation issue", observation: Observation{
+			Phase: PhaseFinished, Outcome: &succeeded, JobUID: new("job"), PreparationDiagnostic: diagnostic,
+		}},
+		{name: "raw preparation message", observation: Observation{
+			Phase: PhasePreparing, JobUID: new("job"), PreparationDiagnostic: &PreparationDiagnostic{
+				Container: new("action"), Reason: "ErrImagePull", Message: "Bearer private-token", ObservedAt: time.Now(),
+			},
+		}},
 		{name: "blank Job UID", observation: Observation{Phase: PhaseRunning, JobUID: &blank}},
 		{name: "unfinished outcome", observation: Observation{
 			Phase: PhaseRunning, Outcome: &succeeded,

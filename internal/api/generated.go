@@ -4016,6 +4016,21 @@ type PlanPhase struct {
 	Command   []string                        `json:"command"`
 }
 
+// PreparationDiagnostic An actionable problem before the Action starts. Omitted during normal startup. The current execution can retain this context after a preparation failure or timeout, independently of its terminal outcome.
+type PreparationDiagnostic struct {
+	// Container Affected container. Omitted for Pod scheduling problems.
+	Container *string `json:"container,omitempty"`
+
+	// Message Safe summary with resource identifiers only. Excludes raw Kubernetes messages and logs.
+	Message string `json:"message"`
+
+	// ObservedAt Time the Controller observed this problem.
+	ObservedAt time.Time `json:"observedAt"`
+
+	// Reason Controller classification such as CreateContainerConfigError or FailedScheduling.
+	Reason string `json:"reason"`
+}
+
 // Principal defines model for Principal.
 type Principal struct {
 	CreatedAt   time.Time          `json:"createdAt"`
@@ -5025,9 +5040,12 @@ type Run struct {
 	Parameters     map[string]ParameterValue `json:"parameters"`
 
 	// Phase Durable lifecycle position of the Run.
-	Phase       RunPhase    `json:"phase"`
-	Placement   CatalogName `json:"placement"`
-	PreparingAt *time.Time  `json:"preparingAt,omitempty"`
+	Phase     RunPhase    `json:"phase"`
+	Placement CatalogName `json:"placement"`
+
+	// PreparationDiagnostic An actionable problem before the Action starts. Omitted during normal startup. The current execution can retain this context after a preparation failure or timeout, independently of its terminal outcome.
+	PreparationDiagnostic *PreparationDiagnostic `json:"preparationDiagnostic,omitempty"`
+	PreparingAt           *time.Time             `json:"preparingAt,omitempty"`
 
 	// QueueAgeSeconds Whole seconds since the queued Run was created, evaluated at schedulingSnapshotAt. This is historical age, not an execution ETA.
 	QueueAgeSeconds *int64             `json:"queueAgeSeconds,omitempty"`
@@ -5238,8 +5256,11 @@ type RunObservation struct {
 	Outcome *RunObservationOutcome `json:"outcome,omitempty"`
 
 	// Phase Lifecycle phase observed from the Run's Kubernetes Job.
-	Phase  RunObservationPhase `json:"phase"`
-	Reason *string             `json:"reason,omitempty"`
+	Phase RunObservationPhase `json:"phase"`
+
+	// PreparationDiagnostic Current preparation problem. Omission while preparing clears the previous problem. May also accompany a failed or timed-out Job when the Action never started.
+	PreparationDiagnostic *PreparationDiagnostic `json:"preparationDiagnostic,omitempty"`
+	Reason                *string                `json:"reason,omitempty"`
 }
 
 // RunObservationOutcome Terminal result; required when phase is finished.

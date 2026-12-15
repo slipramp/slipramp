@@ -605,27 +605,29 @@ type RunDetail struct {
 	OutcomeMessage             *string
 	ExitCode                   *int32
 	ExecutionID                pgtype.UUID
+	PreparationDiagnostic      []byte
 }
 
 type RunExecution struct {
-	ID              pgtype.UUID
-	RunID           pgtype.UUID
-	Kind            string
-	Phase           string
-	Outcome         *string
-	CreatedAt       pgtype.Timestamptz
-	AssignedAt      pgtype.Timestamptz
-	PreparingAt     pgtype.Timestamptz
-	StartedAt       pgtype.Timestamptz
-	FinishedAt      pgtype.Timestamptz
-	LastObservedAt  pgtype.Timestamptz
-	JobUid          *string
-	ActionImageID   *string
-	CheckoutImageID *string
-	HarnessImageID  *string
-	OutcomeReason   *string
-	OutcomeMessage  *string
-	ExitCode        *int32
+	ID                    pgtype.UUID
+	RunID                 pgtype.UUID
+	Kind                  string
+	Phase                 string
+	Outcome               *string
+	CreatedAt             pgtype.Timestamptz
+	AssignedAt            pgtype.Timestamptz
+	PreparingAt           pgtype.Timestamptz
+	StartedAt             pgtype.Timestamptz
+	FinishedAt            pgtype.Timestamptz
+	LastObservedAt        pgtype.Timestamptz
+	JobUid                *string
+	ActionImageID         *string
+	CheckoutImageID       *string
+	HarnessImageID        *string
+	OutcomeReason         *string
+	OutcomeMessage        *string
+	ExitCode              *int32
+	PreparationDiagnostic []byte
 }
 
 type RunGate struct {

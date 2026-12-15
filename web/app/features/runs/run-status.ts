@@ -3,6 +3,24 @@ import { gateWaitLabel } from "../gates/gate-presentation.ts";
 
 export type RunLifecycleStage = Run["phase"] | "cancellation";
 
+export function preparationNotice(
+  run: Pick<Run, "phase" | "outcome" | "observationState" | "preparationDiagnostic">,
+) {
+  const diagnostic = run.preparationDiagnostic;
+  if (!diagnostic) return;
+
+  const preparing = run.phase === "preparing";
+  const failed =
+    run.phase === "finished" && (run.outcome === "timed-out" || run.outcome === "failed");
+  if (!preparing && !failed) return;
+
+  const title =
+    preparing && run.observationState !== "unknown"
+      ? "Preparation blocked"
+      : "Last preparation issue";
+  return { ...diagnostic, title };
+}
+
 function isAwaitingApproval(run: Pick<Run, "phase" | "review" | "schedulingState">) {
   return (
     run.phase === "queued" &&

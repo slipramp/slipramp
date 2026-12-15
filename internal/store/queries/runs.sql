@@ -388,6 +388,13 @@ SET phase = sqlc.arg(phase),
     action_image_id = COALESCE(action_image_id, sqlc.narg(action_image_id)),
     checkout_image_id = COALESCE(checkout_image_id, sqlc.narg(checkout_image_id)),
     harness_image_id = COALESCE(harness_image_id, sqlc.narg(harness_image_id)),
+    preparation_diagnostic = CASE
+        WHEN phase = 'finished' THEN preparation_diagnostic
+        -- The deadline can remove the Pod before the Controller sees the failed Job.
+        WHEN phase = 'preparing' AND sqlc.narg(outcome)::text = 'timed-out' AND sqlc.narg(exit_code)::integer IS NULL
+            THEN COALESCE(sqlc.narg(preparation_diagnostic)::jsonb, preparation_diagnostic)
+        ELSE sqlc.narg(preparation_diagnostic)::jsonb
+    END,
     last_observed_at = GREATEST(last_observed_at, sqlc.arg(observed_at)),
     preparing_at = CASE
         WHEN sqlc.arg(phase) IN ('preparing', 'running', 'finished')
@@ -416,6 +423,7 @@ SET phase = sqlc.arg(phase),
         ELSE outcome_message
     END,
     exit_code = CASE
+        WHEN phase = 'finished' AND preparation_diagnostic IS NOT NULL THEN exit_code
         WHEN sqlc.arg(phase) = 'finished'
             THEN COALESCE(exit_code, sqlc.narg(exit_code))
         ELSE exit_code

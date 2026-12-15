@@ -284,6 +284,34 @@ func TestShouldReportExecutionObservation(t *testing.T) {
 	}
 }
 
+func TestPreparationDiagnosticChangesTriggerReports(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now().UTC()
+	normal := runjob.Observation{Phase: api.RunObservationPhasePreparing}
+	blocked := normal
+	blocked.PreparationDiagnostic = &api.PreparationDiagnostic{
+		Container: new("action"), Reason: "ErrImagePull", Message: run.PreparationMessage("ErrImagePull"), ObservedAt: now,
+	}
+	if observationRequest(blocked).PreparationDiagnostic == nil {
+		t.Fatal("report omitted the preparation diagnostic")
+	}
+	if sameObservation(normal, blocked) || sameObservation(blocked, normal) {
+		t.Fatal("adding or clearing a diagnostic must trigger a report")
+	}
+	resampled := blocked
+	diagnostic := *blocked.PreparationDiagnostic
+	diagnostic.ObservedAt = now.Add(time.Second)
+	resampled.PreparationDiagnostic = &diagnostic
+	if !sameObservation(blocked, resampled) {
+		t.Fatal("sample time alone must not trigger a report")
+	}
+	diagnostic.Reason = "ImagePullBackOff"
+	if sameObservation(blocked, resampled) {
+		t.Fatal("a changed reason must trigger a report")
+	}
+}
+
 func TestObservationRequestIncludesExecutionImages(t *testing.T) {
 	t.Parallel()
 

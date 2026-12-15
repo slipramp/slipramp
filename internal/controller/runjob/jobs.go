@@ -124,13 +124,14 @@ func actionAlreadyTerminated(pods []corev1.Pod) bool {
 
 type Observation struct {
 	// Phase is empty while the Job has neither a Pod nor a terminal condition.
-	Phase    api.RunObservationPhase
-	Outcome  *api.RunObservationOutcome
-	JobUID   *string
-	Images   api.ExecutionImages
-	Reason   *string
-	Message  *string
-	ExitCode *int32
+	Phase                 api.RunObservationPhase
+	Outcome               *api.RunObservationOutcome
+	JobUID                *string
+	Images                api.ExecutionImages
+	PreparationDiagnostic *api.PreparationDiagnostic
+	Reason                *string
+	Message               *string
+	ExitCode              *int32
 }
 
 func (o Observation) Terminal() bool {
@@ -374,7 +375,11 @@ func (r *Manager) Observe(ctx context.Context, handle Handle) (Observation, erro
 		}
 	}
 	if terminal != nil {
-		return canceledIfAcknowledged(*terminal, cancellationRequested, cancellationAcknowledged), nil
+		result := canceledIfAcknowledged(*terminal, cancellationRequested, cancellationAcknowledged)
+		if *result.Outcome == api.RunObservationOutcomeFailed || *result.Outcome == api.RunObservationOutcomeTimedOut {
+			result.PreparationDiagnostic = preparationDiagnostic(pods)
+		}
+		return result, nil
 	}
 	if len(pods) == 0 {
 		// The first Pod may be pending creation, or an evicted Pod may already be gone.
@@ -382,9 +387,10 @@ func (r *Manager) Observe(ctx context.Context, handle Handle) (Observation, erro
 	}
 
 	return Observation{
-		Phase:  api.RunObservationPhasePreparing,
-		JobUID: uid,
-		Images: images,
+		Phase:                 api.RunObservationPhasePreparing,
+		JobUID:                uid,
+		Images:                images,
+		PreparationDiagnostic: preparationDiagnostic(pods),
 	}, nil
 }
 

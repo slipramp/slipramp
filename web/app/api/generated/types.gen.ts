@@ -792,6 +792,10 @@ export type RunObservation = {
    */
   jobUid?: string;
   images?: ExecutionImages;
+  /**
+   * Current preparation problem. Omission while preparing clears the previous problem. May also accompany a failed or timed-out Job when the Action never started.
+   */
+  preparationDiagnostic?: PreparationDiagnostic;
   reason?: string;
   message?: string;
   exitCode?: number;
@@ -931,6 +935,7 @@ export type Run = {
    */
   jobUid?: string;
   images?: ExecutionImages;
+  preparationDiagnostic?: PreparationDiagnostic;
   outcomeReason?: string;
   outcomeMessage?: string;
   exitCode?: number;
@@ -2699,6 +2704,28 @@ export type ExecutionImages = {
    * Kubernetes status.imageID for the Harness install init container.
    */
   harness?: string;
+};
+
+/**
+ * An actionable problem before the Action starts. Omitted during normal startup. The current execution can retain this context after a preparation failure or timeout, independently of its terminal outcome.
+ */
+export type PreparationDiagnostic = {
+  /**
+   * Affected container. Omitted for Pod scheduling problems.
+   */
+  container?: string;
+  /**
+   * Controller classification such as CreateContainerConfigError or FailedScheduling.
+   */
+  reason: string;
+  /**
+   * Safe summary with resource identifiers only. Excludes raw Kubernetes messages and logs.
+   */
+  message: string;
+  /**
+   * Time the Controller observed this problem.
+   */
+  observedAt: string;
 };
 
 export type LogSeal = {

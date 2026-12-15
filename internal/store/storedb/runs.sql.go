@@ -534,7 +534,7 @@ func (q *Queries) GetArtifactInputCandidate(ctx context.Context, artifactID pgty
 }
 
 const getAssignedRunForCluster = `-- name: GetAssignedRunForCluster :one
-SELECT id, phase, outcome, repository_id, catalog_revision_id, commit_sha, target_name, action_name, parameters, placement_name, cluster_name, source, idempotency_key, request_digest, snapshot, created_at, assigned_at, finished_at, cancellation_requested_at, outcome_reason, created_by_principal_id, created_by_snapshot, canceled_by_principal_id, canceled_by_snapshot, rerun_of_run_id, rerun_mode, target_id, target_relevance_commit_sha, review_state, review_decided_by_principal_id, review_decided_by_snapshot, review_decided_at, review_comment, server_gate_release_evidence, current_execution_kind, preparing_at, started_at, last_observed_at, job_uid, action_image_id, checkout_image_id, harness_image_id, outcome_message, exit_code, execution_id
+SELECT id, phase, outcome, repository_id, catalog_revision_id, commit_sha, target_name, action_name, parameters, placement_name, cluster_name, source, idempotency_key, request_digest, snapshot, created_at, assigned_at, finished_at, cancellation_requested_at, outcome_reason, created_by_principal_id, created_by_snapshot, canceled_by_principal_id, canceled_by_snapshot, rerun_of_run_id, rerun_mode, target_id, target_relevance_commit_sha, review_state, review_decided_by_principal_id, review_decided_by_snapshot, review_decided_at, review_comment, server_gate_release_evidence, current_execution_kind, preparing_at, started_at, last_observed_at, job_uid, action_image_id, checkout_image_id, harness_image_id, outcome_message, exit_code, execution_id, preparation_diagnostic
 FROM run_details
 WHERE cluster_name = $1
   AND phase = 'assigned'
@@ -591,6 +591,7 @@ func (q *Queries) GetAssignedRunForCluster(ctx context.Context, clusterName stri
 		&i.OutcomeMessage,
 		&i.ExitCode,
 		&i.ExecutionID,
+		&i.PreparationDiagnostic,
 	)
 	return i, err
 }
@@ -691,7 +692,7 @@ func (q *Queries) GetOldestEligibleRunCreatedAt(ctx context.Context, arg GetOlde
 }
 
 const getRun = `-- name: GetRun :one
-SELECT id, phase, outcome, repository_id, catalog_revision_id, commit_sha, target_name, action_name, parameters, placement_name, cluster_name, source, idempotency_key, request_digest, snapshot, created_at, assigned_at, finished_at, cancellation_requested_at, outcome_reason, created_by_principal_id, created_by_snapshot, canceled_by_principal_id, canceled_by_snapshot, rerun_of_run_id, rerun_mode, target_id, target_relevance_commit_sha, review_state, review_decided_by_principal_id, review_decided_by_snapshot, review_decided_at, review_comment, server_gate_release_evidence, current_execution_kind, preparing_at, started_at, last_observed_at, job_uid, action_image_id, checkout_image_id, harness_image_id, outcome_message, exit_code, execution_id
+SELECT id, phase, outcome, repository_id, catalog_revision_id, commit_sha, target_name, action_name, parameters, placement_name, cluster_name, source, idempotency_key, request_digest, snapshot, created_at, assigned_at, finished_at, cancellation_requested_at, outcome_reason, created_by_principal_id, created_by_snapshot, canceled_by_principal_id, canceled_by_snapshot, rerun_of_run_id, rerun_mode, target_id, target_relevance_commit_sha, review_state, review_decided_by_principal_id, review_decided_by_snapshot, review_decided_at, review_comment, server_gate_release_evidence, current_execution_kind, preparing_at, started_at, last_observed_at, job_uid, action_image_id, checkout_image_id, harness_image_id, outcome_message, exit_code, execution_id, preparation_diagnostic
 FROM run_details
 WHERE id = $1
 `
@@ -745,12 +746,13 @@ func (q *Queries) GetRun(ctx context.Context, id pgtype.UUID) (RunDetail, error)
 		&i.OutcomeMessage,
 		&i.ExitCode,
 		&i.ExecutionID,
+		&i.PreparationDiagnostic,
 	)
 	return i, err
 }
 
 const getRunByIdempotencyKey = `-- name: GetRunByIdempotencyKey :one
-SELECT id, phase, outcome, repository_id, catalog_revision_id, commit_sha, target_name, action_name, parameters, placement_name, cluster_name, source, idempotency_key, request_digest, snapshot, created_at, assigned_at, finished_at, cancellation_requested_at, outcome_reason, created_by_principal_id, created_by_snapshot, canceled_by_principal_id, canceled_by_snapshot, rerun_of_run_id, rerun_mode, target_id, target_relevance_commit_sha, review_state, review_decided_by_principal_id, review_decided_by_snapshot, review_decided_at, review_comment, server_gate_release_evidence, current_execution_kind, preparing_at, started_at, last_observed_at, job_uid, action_image_id, checkout_image_id, harness_image_id, outcome_message, exit_code, execution_id
+SELECT id, phase, outcome, repository_id, catalog_revision_id, commit_sha, target_name, action_name, parameters, placement_name, cluster_name, source, idempotency_key, request_digest, snapshot, created_at, assigned_at, finished_at, cancellation_requested_at, outcome_reason, created_by_principal_id, created_by_snapshot, canceled_by_principal_id, canceled_by_snapshot, rerun_of_run_id, rerun_mode, target_id, target_relevance_commit_sha, review_state, review_decided_by_principal_id, review_decided_by_snapshot, review_decided_at, review_comment, server_gate_release_evidence, current_execution_kind, preparing_at, started_at, last_observed_at, job_uid, action_image_id, checkout_image_id, harness_image_id, outcome_message, exit_code, execution_id, preparation_diagnostic
 FROM run_details
 WHERE idempotency_key = $1
   AND (
@@ -821,12 +823,13 @@ func (q *Queries) GetRunByIdempotencyKey(ctx context.Context, arg GetRunByIdempo
 		&i.OutcomeMessage,
 		&i.ExitCode,
 		&i.ExecutionID,
+		&i.PreparationDiagnostic,
 	)
 	return i, err
 }
 
 const getRunForUpdate = `-- name: GetRunForUpdate :one
-SELECT id, phase, outcome, repository_id, catalog_revision_id, commit_sha, target_name, action_name, parameters, placement_name, cluster_name, source, idempotency_key, request_digest, snapshot, created_at, assigned_at, finished_at, cancellation_requested_at, outcome_reason, created_by_principal_id, created_by_snapshot, canceled_by_principal_id, canceled_by_snapshot, rerun_of_run_id, rerun_mode, target_id, target_relevance_commit_sha, review_state, review_decided_by_principal_id, review_decided_by_snapshot, review_decided_at, review_comment, server_gate_release_evidence, current_execution_kind, preparing_at, started_at, last_observed_at, job_uid, action_image_id, checkout_image_id, harness_image_id, outcome_message, exit_code, execution_id
+SELECT id, phase, outcome, repository_id, catalog_revision_id, commit_sha, target_name, action_name, parameters, placement_name, cluster_name, source, idempotency_key, request_digest, snapshot, created_at, assigned_at, finished_at, cancellation_requested_at, outcome_reason, created_by_principal_id, created_by_snapshot, canceled_by_principal_id, canceled_by_snapshot, rerun_of_run_id, rerun_mode, target_id, target_relevance_commit_sha, review_state, review_decided_by_principal_id, review_decided_by_snapshot, review_decided_at, review_comment, server_gate_release_evidence, current_execution_kind, preparing_at, started_at, last_observed_at, job_uid, action_image_id, checkout_image_id, harness_image_id, outcome_message, exit_code, execution_id, preparation_diagnostic
 FROM run_details
 WHERE id = $1
 FOR UPDATE
@@ -881,6 +884,7 @@ func (q *Queries) GetRunForUpdate(ctx context.Context, id pgtype.UUID) (RunDetai
 		&i.OutcomeMessage,
 		&i.ExitCode,
 		&i.ExecutionID,
+		&i.PreparationDiagnostic,
 	)
 	return i, err
 }
@@ -1007,7 +1011,7 @@ func (q *Queries) GetRunSchedulingSnapshots(ctx context.Context, arg GetRunSched
 }
 
 const getRunToCancelForCluster = `-- name: GetRunToCancelForCluster :one
-SELECT id, phase, outcome, repository_id, catalog_revision_id, commit_sha, target_name, action_name, parameters, placement_name, cluster_name, source, idempotency_key, request_digest, snapshot, created_at, assigned_at, finished_at, cancellation_requested_at, outcome_reason, created_by_principal_id, created_by_snapshot, canceled_by_principal_id, canceled_by_snapshot, rerun_of_run_id, rerun_mode, target_id, target_relevance_commit_sha, review_state, review_decided_by_principal_id, review_decided_by_snapshot, review_decided_at, review_comment, server_gate_release_evidence, current_execution_kind, preparing_at, started_at, last_observed_at, job_uid, action_image_id, checkout_image_id, harness_image_id, outcome_message, exit_code, execution_id
+SELECT id, phase, outcome, repository_id, catalog_revision_id, commit_sha, target_name, action_name, parameters, placement_name, cluster_name, source, idempotency_key, request_digest, snapshot, created_at, assigned_at, finished_at, cancellation_requested_at, outcome_reason, created_by_principal_id, created_by_snapshot, canceled_by_principal_id, canceled_by_snapshot, rerun_of_run_id, rerun_mode, target_id, target_relevance_commit_sha, review_state, review_decided_by_principal_id, review_decided_by_snapshot, review_decided_at, review_comment, server_gate_release_evidence, current_execution_kind, preparing_at, started_at, last_observed_at, job_uid, action_image_id, checkout_image_id, harness_image_id, outcome_message, exit_code, execution_id, preparation_diagnostic
 FROM run_details
 WHERE cluster_name = $1
   AND cancellation_requested_at IS NOT NULL
@@ -1065,6 +1069,7 @@ func (q *Queries) GetRunToCancelForCluster(ctx context.Context, clusterName stri
 		&i.OutcomeMessage,
 		&i.ExitCode,
 		&i.ExecutionID,
+		&i.PreparationDiagnostic,
 	)
 	return i, err
 }
@@ -1120,7 +1125,7 @@ func (q *Queries) ListActiveRunStatesForMetrics(ctx context.Context) ([]ListActi
 }
 
 const listRuns = `-- name: ListRuns :many
-SELECT id, phase, outcome, repository_id, catalog_revision_id, commit_sha, target_name, action_name, parameters, placement_name, cluster_name, source, idempotency_key, request_digest, snapshot, created_at, assigned_at, finished_at, cancellation_requested_at, outcome_reason, created_by_principal_id, created_by_snapshot, canceled_by_principal_id, canceled_by_snapshot, rerun_of_run_id, rerun_mode, target_id, target_relevance_commit_sha, review_state, review_decided_by_principal_id, review_decided_by_snapshot, review_decided_at, review_comment, server_gate_release_evidence, current_execution_kind, preparing_at, started_at, last_observed_at, job_uid, action_image_id, checkout_image_id, harness_image_id, outcome_message, exit_code, execution_id
+SELECT id, phase, outcome, repository_id, catalog_revision_id, commit_sha, target_name, action_name, parameters, placement_name, cluster_name, source, idempotency_key, request_digest, snapshot, created_at, assigned_at, finished_at, cancellation_requested_at, outcome_reason, created_by_principal_id, created_by_snapshot, canceled_by_principal_id, canceled_by_snapshot, rerun_of_run_id, rerun_mode, target_id, target_relevance_commit_sha, review_state, review_decided_by_principal_id, review_decided_by_snapshot, review_decided_at, review_comment, server_gate_release_evidence, current_execution_kind, preparing_at, started_at, last_observed_at, job_uid, action_image_id, checkout_image_id, harness_image_id, outcome_message, exit_code, execution_id, preparation_diagnostic
 FROM run_details
 WHERE (
     $1::uuid IS NULL
@@ -1274,6 +1279,7 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]RunDetail
 			&i.OutcomeMessage,
 			&i.ExitCode,
 			&i.ExecutionID,
+			&i.PreparationDiagnostic,
 		); err != nil {
 			return nil, err
 		}
@@ -1333,7 +1339,7 @@ func (q *Queries) ListTargetRunCommits(ctx context.Context, arg ListTargetRunCom
 }
 
 const lockRunAssignmentCandidate = `-- name: LockRunAssignmentCandidate :one
-SELECT queued.id, queued.phase, queued.outcome, queued.repository_id, queued.catalog_revision_id, queued.commit_sha, queued.target_name, queued.action_name, queued.parameters, queued.placement_name, queued.cluster_name, queued.source, queued.idempotency_key, queued.request_digest, queued.snapshot, queued.created_at, queued.assigned_at, queued.finished_at, queued.cancellation_requested_at, queued.outcome_reason, queued.created_by_principal_id, queued.created_by_snapshot, queued.canceled_by_principal_id, queued.canceled_by_snapshot, queued.rerun_of_run_id, queued.rerun_mode, queued.target_id, queued.target_relevance_commit_sha, queued.review_state, queued.review_decided_by_principal_id, queued.review_decided_by_snapshot, queued.review_decided_at, queued.review_comment, queued.server_gate_release_evidence, queued.current_execution_kind, queued.preparing_at, queued.started_at, queued.last_observed_at, queued.job_uid, queued.action_image_id, queued.checkout_image_id, queued.harness_image_id, queued.outcome_message, queued.exit_code, queued.execution_id FROM run_details queued JOIN targets ON targets.id = queued.target_id
+SELECT queued.id, queued.phase, queued.outcome, queued.repository_id, queued.catalog_revision_id, queued.commit_sha, queued.target_name, queued.action_name, queued.parameters, queued.placement_name, queued.cluster_name, queued.source, queued.idempotency_key, queued.request_digest, queued.snapshot, queued.created_at, queued.assigned_at, queued.finished_at, queued.cancellation_requested_at, queued.outcome_reason, queued.created_by_principal_id, queued.created_by_snapshot, queued.canceled_by_principal_id, queued.canceled_by_snapshot, queued.rerun_of_run_id, queued.rerun_mode, queued.target_id, queued.target_relevance_commit_sha, queued.review_state, queued.review_decided_by_principal_id, queued.review_decided_by_snapshot, queued.review_decided_at, queued.review_comment, queued.server_gate_release_evidence, queued.current_execution_kind, queued.preparing_at, queued.started_at, queued.last_observed_at, queued.job_uid, queued.action_image_id, queued.checkout_image_id, queued.harness_image_id, queued.outcome_message, queued.exit_code, queued.execution_id, queued.preparation_diagnostic FROM run_details queued JOIN targets ON targets.id = queued.target_id
 WHERE queued.phase = 'queued' AND queued.id IN (
     SELECT run_id FROM assignable_cluster_runs($1::text, $2::integer,
         $3::jsonb, $4::uuid, $5::timestamptz)
@@ -1406,6 +1412,7 @@ func (q *Queries) LockRunAssignmentCandidate(ctx context.Context, arg LockRunAss
 		&i.OutcomeMessage,
 		&i.ExitCode,
 		&i.ExecutionID,
+		&i.PreparationDiagnostic,
 	)
 	return i, err
 }
@@ -1486,53 +1493,62 @@ SET phase = $1,
     action_image_id = COALESCE(action_image_id, $4),
     checkout_image_id = COALESCE(checkout_image_id, $5),
     harness_image_id = COALESCE(harness_image_id, $6),
-    last_observed_at = GREATEST(last_observed_at, $7),
+    preparation_diagnostic = CASE
+        WHEN phase = 'finished' THEN preparation_diagnostic
+        -- The deadline can remove the Pod before the Controller sees the failed Job.
+        WHEN phase = 'preparing' AND $2::text = 'timed-out' AND $7::integer IS NULL
+            THEN COALESCE($8::jsonb, preparation_diagnostic)
+        ELSE $8::jsonb
+    END,
+    last_observed_at = GREATEST(last_observed_at, $9),
     preparing_at = CASE
         WHEN $1 IN ('preparing', 'running', 'finished')
              AND (job_uid IS NOT NULL OR $3 IS NOT NULL)
-            THEN COALESCE(preparing_at, $7)
+            THEN COALESCE(preparing_at, $9)
         ELSE preparing_at
     END,
     started_at = CASE
         WHEN $1 = 'running'
-            THEN COALESCE(started_at, $7)
+            THEN COALESCE(started_at, $9)
         ELSE started_at
     END,
     finished_at = CASE
         WHEN $1 = 'finished'
-            THEN COALESCE(finished_at, $7)
+            THEN COALESCE(finished_at, $9)
         ELSE finished_at
     END,
     outcome_reason = CASE
         WHEN $1 = 'finished'
-            THEN COALESCE(outcome_reason, $8)
+            THEN COALESCE(outcome_reason, $10)
         ELSE outcome_reason
     END,
     outcome_message = CASE
         WHEN $1 = 'finished'
-            THEN COALESCE(outcome_message, $9)
+            THEN COALESCE(outcome_message, $11)
         ELSE outcome_message
     END,
     exit_code = CASE
+        WHEN phase = 'finished' AND preparation_diagnostic IS NOT NULL THEN exit_code
         WHEN $1 = 'finished'
-            THEN COALESCE(exit_code, $10)
+            THEN COALESCE(exit_code, $7)
         ELSE exit_code
     END
-WHERE id = $11
+WHERE id = $12
 `
 
 type UpdateExecutionObservationParams struct {
-	Phase           string
-	Outcome         *string
-	JobUid          *string
-	ActionImageID   *string
-	CheckoutImageID *string
-	HarnessImageID  *string
-	ObservedAt      pgtype.Timestamptz
-	Reason          *string
-	Message         *string
-	ExitCode        *int32
-	ExecutionID     pgtype.UUID
+	Phase                 string
+	Outcome               *string
+	JobUid                *string
+	ActionImageID         *string
+	CheckoutImageID       *string
+	HarnessImageID        *string
+	ExitCode              *int32
+	PreparationDiagnostic []byte
+	ObservedAt            pgtype.Timestamptz
+	Reason                *string
+	Message               *string
+	ExecutionID           pgtype.UUID
 }
 
 func (q *Queries) UpdateExecutionObservation(ctx context.Context, arg UpdateExecutionObservationParams) error {
@@ -1543,10 +1559,11 @@ func (q *Queries) UpdateExecutionObservation(ctx context.Context, arg UpdateExec
 		arg.ActionImageID,
 		arg.CheckoutImageID,
 		arg.HarnessImageID,
+		arg.ExitCode,
+		arg.PreparationDiagnostic,
 		arg.ObservedAt,
 		arg.Reason,
 		arg.Message,
-		arg.ExitCode,
 		arg.ExecutionID,
 	)
 	return err

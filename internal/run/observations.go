@@ -71,6 +71,7 @@ func ValidateObservationTransition(current ObservationTransitionState, observati
 		return ErrObservationConflict
 	}
 	if !validObservationPhaseTransition(current.Phase, observation.Phase) ||
+		(current.Phase == PhaseRunning && observation.PreparationDiagnostic != nil) ||
 		!sameObservationJob(current.JobUID, observation.JobUID) ||
 		!sameExecutionImages(current.Images, observation.Images) ||
 		!sameFinishedOutcome(current, observation.Outcome) {
@@ -128,6 +129,13 @@ func validateObservation(observation Observation) error {
 	}
 	if observation.ExitCode != nil && *observation.ExitCode < 0 {
 		return fmt.Errorf("%w: exit code must not be negative", ErrInvalidRequest)
+	}
+	if diagnostic := observation.PreparationDiagnostic; diagnostic != nil {
+		failedBeforeStart := observation.Phase == PhaseFinished && observation.ExitCode == nil &&
+			observation.Outcome != nil && (*observation.Outcome == OutcomeFailed || *observation.Outcome == OutcomeTimedOut)
+		if (observation.Phase != PhasePreparing && !failedBeforeStart) || observation.JobUID == nil || !diagnostic.valid() {
+			return fmt.Errorf("%w: invalid preparation diagnostic", ErrInvalidRequest)
+		}
 	}
 	images := []struct {
 		name  string

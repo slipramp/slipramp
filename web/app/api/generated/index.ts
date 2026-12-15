@@ -635,6 +635,7 @@ export type {
   PollForControllerCommandErrors,
   PollForControllerCommandResponse,
   PollForControllerCommandResponses,
+  PreparationDiagnostic,
   Principal,
   PrincipalList,
   PrincipalUpdate,

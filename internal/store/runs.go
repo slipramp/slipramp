@@ -537,6 +537,11 @@ func runFromRow(row storedb.RunDetail) (run.Run, error) {
 		OutcomeMessage: row.OutcomeMessage,
 		ExitCode:       row.ExitCode,
 	}
+	if row.PreparationDiagnostic != nil {
+		if err := json.Unmarshal(row.PreparationDiagnostic, &record.PreparationDiagnostic); err != nil {
+			return run.Run{}, fmt.Errorf("decode preparation diagnostic: %w", err)
+		}
+	}
 	if _, err := record.CancellationState(); err != nil {
 		return run.Run{}, fmt.Errorf("validate Run cancellation state: %w", err)
 	}

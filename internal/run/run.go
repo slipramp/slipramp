@@ -211,16 +211,17 @@ type RunList struct {
 }
 
 type Observation struct {
-	ExecutionID uuid.UUID
-	ClusterName string
-	Phase       Phase
-	Outcome     *Outcome
-	JobUID      *string
-	Images      ExecutionImages
-	Reason      *string
-	Message     *string
-	ExitCode    *int32
-	ObservedAt  time.Time
+	ExecutionID           uuid.UUID
+	ClusterName           string
+	Phase                 Phase
+	Outcome               *Outcome
+	JobUID                *string
+	Images                ExecutionImages
+	PreparationDiagnostic *PreparationDiagnostic
+	Reason                *string
+	Message               *string
+	ExitCode              *int32
+	ObservedAt            time.Time
 }
 
 type ExecutionImages struct {
@@ -267,6 +268,7 @@ type Run struct {
 	CancellationRequestedAt  *time.Time
 	JobUID                   *string
 	Images                   ExecutionImages
+	PreparationDiagnostic    *PreparationDiagnostic
 	OutcomeReason            *string
 	OutcomeMessage           *string
 	ExitCode                 *int32

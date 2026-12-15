@@ -3,10 +3,40 @@ import test from "node:test";
 
 import {
   lifecycleStageLabel,
+  preparationNotice,
   readRunActivityFilter,
   runStatusColor,
   runStatusLabel,
 } from "./run-status.ts";
+
+test("preparation warnings follow refreshed Run data and distinguish past observations", () => {
+  const preparing = { phase: "preparing", observationState: "current" };
+  const diagnostic = {
+    container: "action",
+    reason: "CreateContainerConfigError",
+    message: 'Secret "aws-iam" in namespace "slipramp-dev-runs" was not found.',
+    observedAt: "2026-10-27T12:00:00Z",
+  };
+  assert.equal(preparationNotice(preparing), undefined);
+  const blocked = { ...preparing, preparationDiagnostic: diagnostic };
+  assert.deepEqual(preparationNotice(blocked), { ...diagnostic, title: "Preparation blocked" });
+  assert.equal(
+    preparationNotice({ ...blocked, observationState: "unknown" }).title,
+    "Last preparation issue",
+  );
+  assert.equal(preparationNotice({ ...blocked, preparationDiagnostic: undefined }), undefined);
+  assert.equal(preparationNotice({ ...blocked, phase: "running" }), undefined);
+  for (const outcome of ["failed", "timed-out"]) {
+    assert.deepEqual(preparationNotice({ ...blocked, phase: "finished", outcome }), {
+      ...diagnostic,
+      title: "Last preparation issue",
+    });
+  }
+  assert.equal(
+    preparationNotice({ ...blocked, phase: "finished", outcome: "succeeded" }),
+    undefined,
+  );
+});
 
 function readActivity(search) {
   return readRunActivityFilter(new URL("/runs" + search, "http://localhost"));

@@ -1366,6 +1366,8 @@ internal enum Components {
             internal var jobUid: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Run/images`.
             internal var images: Components.Schemas.ExecutionImages?
+            /// - Remark: Generated from `#/components/schemas/Run/preparationDiagnostic`.
+            internal var preparationDiagnostic: Components.Schemas.PreparationDiagnostic?
             /// - Remark: Generated from `#/components/schemas/Run/outcomeReason`.
             internal var outcomeReason: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Run/outcomeMessage`.
@@ -1418,6 +1420,7 @@ internal enum Components {
             ///   - cancellation:
             ///   - jobUid: Kubernetes UID of the materialized Job.
             ///   - images:
+            ///   - preparationDiagnostic:
             ///   - outcomeReason:
             ///   - outcomeMessage:
             ///   - exitCode:
@@ -1465,6 +1468,7 @@ internal enum Components {
                 cancellation: Components.Schemas.Cancellation,
                 jobUid: Swift.String? = nil,
                 images: Components.Schemas.ExecutionImages? = nil,
+                preparationDiagnostic: Components.Schemas.PreparationDiagnostic? = nil,
                 outcomeReason: Swift.String? = nil,
                 outcomeMessage: Swift.String? = nil,
                 exitCode: Swift.Int32? = nil
@@ -1512,6 +1516,7 @@ internal enum Components {
                 self.cancellation = cancellation
                 self.jobUid = jobUid
                 self.images = images
+                self.preparationDiagnostic = preparationDiagnostic
                 self.outcomeReason = outcomeReason
                 self.outcomeMessage = outcomeMessage
                 self.exitCode = exitCode
@@ -1560,6 +1565,7 @@ internal enum Components {
                 case cancellation
                 case jobUid
                 case images
+                case preparationDiagnostic
                 case outcomeReason
                 case outcomeMessage
                 case exitCode
@@ -5323,6 +5329,76 @@ internal enum Components {
                     "action",
                     "checkout",
                     "harness"
+                ])
+            }
+        }
+        /// An actionable problem before the Action starts. Omitted during normal startup. The current execution can retain this context after a preparation failure or timeout, independently of its terminal outcome.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PreparationDiagnostic`.
+        internal struct PreparationDiagnostic: Codable, Hashable, Sendable {
+            /// Affected container. Omitted for Pod scheduling problems.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PreparationDiagnostic/container`.
+            internal var container: Swift.String?
+            /// Controller classification such as CreateContainerConfigError or FailedScheduling.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PreparationDiagnostic/reason`.
+            internal var reason: Swift.String
+            /// Safe summary with resource identifiers only. Excludes raw Kubernetes messages and logs.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PreparationDiagnostic/message`.
+            internal var message: Swift.String
+            /// Time the Controller observed this problem.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PreparationDiagnostic/observedAt`.
+            internal var observedAt: Foundation.Date
+            /// Creates a new `PreparationDiagnostic`.
+            ///
+            /// - Parameters:
+            ///   - container: Affected container. Omitted for Pod scheduling problems.
+            ///   - reason: Controller classification such as CreateContainerConfigError or FailedScheduling.
+            ///   - message: Safe summary with resource identifiers only. Excludes raw Kubernetes messages and logs.
+            ///   - observedAt: Time the Controller observed this problem.
+            internal init(
+                container: Swift.String? = nil,
+                reason: Swift.String,
+                message: Swift.String,
+                observedAt: Foundation.Date
+            ) {
+                self.container = container
+                self.reason = reason
+                self.message = message
+                self.observedAt = observedAt
+            }
+            internal enum CodingKeys: String, CodingKey {
+                case container
+                case reason
+                case message
+                case observedAt
+            }
+            internal init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.container = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .container
+                )
+                self.reason = try container.decode(
+                    Swift.String.self,
+                    forKey: .reason
+                )
+                self.message = try container.decode(
+                    Swift.String.self,
+                    forKey: .message
+                )
+                self.observedAt = try container.decode(
+                    Foundation.Date.self,
+                    forKey: .observedAt
+                )
+                try decoder.ensureNoAdditionalProperties(knownKeys: [
+                    "container",
+                    "reason",
+                    "message",
+                    "observedAt"
                 ])
             }
         }

@@ -443,12 +443,13 @@ func (c *Controller) reportTerminalObservation(ctx context.Context, executionID 
 
 func observationRequest(observation runjob.Observation) api.RunObservation {
 	request := api.RunObservation{
-		Phase:    observation.Phase,
-		Outcome:  observation.Outcome,
-		JobUID:   observation.JobUID,
-		Reason:   observation.Reason,
-		Message:  observation.Message,
-		ExitCode: observation.ExitCode,
+		Phase:                 observation.Phase,
+		Outcome:               observation.Outcome,
+		JobUID:                observation.JobUID,
+		PreparationDiagnostic: observation.PreparationDiagnostic,
+		Reason:                observation.Reason,
+		Message:               observation.Message,
+		ExitCode:              observation.ExitCode,
 	}
 	if observation.Images.Action != nil || observation.Images.Checkout != nil || observation.Images.Harness != nil {
 		request.Images = &observation.Images

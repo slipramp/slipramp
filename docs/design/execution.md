@@ -98,6 +98,15 @@ Harness, checkout, and Action roles. A conflicting later identity is rejected.
 Observed image identity records what Kubernetes executed; it does not impose a
 digest-only image policy.
 
+While preparing, the Controller reports one actionable Pod scheduling,
+container startup, or init failure on the execution. Normal startup has no
+diagnostic. The Controller uses fixed summaries and extracts only resource
+names and key names from recognized missing Secret errors. It never needs
+to read Secret contents. A fresh Preparing observation replaces or clears
+the diagnostic, and Running clears it. If the deadline removes the Pod
+before the Action starts, the last unresolved issue remains visible
+alongside the terminal Job result.
+
 ## Harness contract
 
 The Harness:

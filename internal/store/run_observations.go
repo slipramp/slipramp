@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -60,20 +61,29 @@ func (d *Database) ApplyRunObservation(ctx context.Context, observation run.Obse
 		return err
 	}
 
+	var diagnostic []byte
+	if observation.PreparationDiagnostic != nil {
+		diagnostic, err = json.Marshal(observation.PreparationDiagnostic)
+		if err != nil {
+			return fmt.Errorf("encode preparation diagnostic: %w", err)
+		}
+	}
+
 	if err := queries.UpdateExecutionObservation(
 		ctx,
 		storedb.UpdateExecutionObservationParams{
-			Phase:           string(observation.Phase),
-			Outcome:         outcomeString(observation.Outcome),
-			JobUid:          observation.JobUID,
-			ActionImageID:   observation.Images.Action,
-			CheckoutImageID: observation.Images.Checkout,
-			HarnessImageID:  observation.Images.Harness,
-			ObservedAt:      databaseTime(observation.ObservedAt),
-			Reason:          observation.Reason,
-			Message:         observation.Message,
-			ExitCode:        observation.ExitCode,
-			ExecutionID:     current.ExecutionID,
+			Phase:                 string(observation.Phase),
+			Outcome:               outcomeString(observation.Outcome),
+			JobUid:                observation.JobUID,
+			ActionImageID:         observation.Images.Action,
+			CheckoutImageID:       observation.Images.Checkout,
+			HarnessImageID:        observation.Images.Harness,
+			PreparationDiagnostic: diagnostic,
+			ObservedAt:            databaseTime(observation.ObservedAt),
+			Reason:                observation.Reason,
+			Message:               observation.Message,
+			ExitCode:              observation.ExitCode,
+			ExecutionID:           current.ExecutionID,
 		},
 	); err != nil {
 		return fmt.Errorf("update Run observation: %w", err)

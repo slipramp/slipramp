@@ -19,6 +19,7 @@ import {
   Title,
 } from "@mantine/core";
 import {
+  IconAlertTriangle,
   IconBan,
   IconCheck,
   IconChevronDown,
@@ -98,6 +99,7 @@ import { useTimeZone } from "~/shared/time-zone-preference";
 import { runActivity, runResultActivity } from "~/features/mascot/execution-activity";
 import {
   lifecycleStageLabel,
+  preparationNotice,
   runStatusColor,
   runStatusLabel,
   type RunLifecycleStage,
@@ -342,6 +344,7 @@ export default function RunDetail({ actionData, loaderData }: Route.ComponentPro
   }
 
   const run = loaderData.run;
+  const preparation = preparationNotice(run);
   const applySelection = applicablePlan(run, loaderData.artifacts);
   const actor =
     run.createdBy?.displayName ??
@@ -456,6 +459,27 @@ export default function RunDetail({ actionData, loaderData }: Route.ComponentPro
           </>
         }
       />
+
+      {preparation && (
+        <Alert color="orange" icon={<IconAlertTriangle size={20} />} title={preparation.title}>
+          <Stack gap={4}>
+            <Text size="sm" style={{ overflowWrap: "anywhere" }}>
+              {preparation.message}
+            </Text>
+            <Group gap="xs">
+              <Code>{preparation.reason}</Code>
+              {preparation.container && (
+                <Text size="xs">
+                  Container <Code>{preparation.container}</Code>
+                </Text>
+              )}
+              <Text size="xs">
+                Observed <Timestamp inherit showSeconds value={preparation.observedAt} />
+              </Text>
+            </Group>
+          </Stack>
+        </Alert>
+      )}
 
       {actionData?.error ? (
         <Alert color="red" title="Run operation failed">
@@ -1123,7 +1147,7 @@ function RunLifecycle({
         run.preparingAt,
         run.startedAt,
         activeStep === 2,
-        "Preparing checkout and inputs",
+        "Waiting for the Action container to start",
         "Prepared in",
         currentTime,
       ),
@@ -1320,8 +1344,8 @@ function LifecycleRelevantDetail({
     case "preparing":
       return (
         <Text size="xs">
-          {run.jobUid ? `Job ${run.jobUid}` : "The execution Job"} prepared checkout, inputs, and
-          the Action container.
+          {run.jobUid ? `Job ${run.jobUid}` : "The execution Job"} handles checkout, inputs, and
+          Action container startup.
         </Text>
       );
     case "running":

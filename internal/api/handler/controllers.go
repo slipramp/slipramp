@@ -235,15 +235,16 @@ func (h *Handler) ReportExecutionObservation(
 	err = h.runs.ReportObservation(
 		ctx,
 		run.Observation{
-			ExecutionID: request.ExecutionID,
-			ClusterName: principal.ClusterName,
-			Phase:       run.Phase(request.Body.Phase),
-			Outcome:     runObservationOutcome(request.Body.Outcome),
-			JobUID:      request.Body.JobUID,
-			Images:      runObservationImages(request.Body.Images),
-			Reason:      request.Body.Reason,
-			Message:     request.Body.Message,
-			ExitCode:    request.Body.ExitCode,
+			ExecutionID:           request.ExecutionID,
+			ClusterName:           principal.ClusterName,
+			Phase:                 run.Phase(request.Body.Phase),
+			Outcome:               runObservationOutcome(request.Body.Outcome),
+			JobUID:                request.Body.JobUID,
+			Images:                runObservationImages(request.Body.Images),
+			PreparationDiagnostic: (*run.PreparationDiagnostic)(request.Body.PreparationDiagnostic),
+			Reason:                request.Body.Reason,
+			Message:               request.Body.Message,
+			ExitCode:              request.Body.ExitCode,
 		},
 	)
 	if err != nil {
