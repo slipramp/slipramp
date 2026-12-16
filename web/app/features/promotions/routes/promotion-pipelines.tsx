@@ -12,10 +12,10 @@ import {
 } from "~/features/promotions/promotion-project-inventory-state";
 import {
   PipelineList,
-  StagePolicyDialog,
   projectPipelines,
   type ProjectPipeline,
 } from "~/features/promotions/promotion-project-view";
+import { StagePolicyDialog } from "~/features/promotions/promotion-policy-dialog";
 import { promotionStagePolicyPresentation } from "~/features/promotions/promotion-policy";
 import { useActivityRefresh } from "~/features/shell/activity-refresh";
 import { ListPagination } from "~/shared/list-controls";
@@ -65,7 +65,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   return submitPromotionProjectAction(request, context);
 }
 
-export default function PromotionPipelines({ actionData, loaderData }: Route.ComponentProps) {
+export default function PromotionPipelines({ loaderData }: Route.ComponentProps) {
   useActivityRefresh(true, 30_000);
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -165,7 +165,7 @@ export default function PromotionPipelines({ actionData, loaderData }: Route.Com
         />
       ) : null}
 
-      <StagePolicyDialog actionData={actionData} onClose={closePolicy} stage={policyStage} />
+      <StagePolicyDialog onClose={closePolicy} stage={policyStage} />
     </Stack>
   );
 }

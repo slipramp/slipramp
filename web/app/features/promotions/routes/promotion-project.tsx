@@ -56,7 +56,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   return submitPromotionProjectAction(request, context);
 }
 
-export default function PromotionProject({ actionData, loaderData }: Route.ComponentProps) {
+export default function PromotionProject({ loaderData }: Route.ComponentProps) {
   if (!loaderData.project) {
     return (
       <Stack gap="lg">
@@ -70,7 +70,6 @@ export default function PromotionProject({ actionData, loaderData }: Route.Compo
 
   return (
     <ProjectDetail
-      actionData={actionData}
       canWrite={canWritePromotions(loaderData.principal)}
       project={loaderData.project}
     />

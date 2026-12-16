@@ -43,11 +43,20 @@ and edit the weekly schedule there. Administrators manage installation-wide
 policy under **Administer → Global Gates**. An active global lock also appears
 across signed-in pages with its reason, actor, and expiry.
 
-`review-required` can be selected only when the Stage has complete review
-context. If a Stage later loses that context, Slipramp preserves the configured
-policy and blocks new Promotions. It never silently changes the policy to
-automatic. An operator can restore the context or deliberately change the
-policy back to `automatic`.
+## Requiring review temporarily
+
+Select the Stage’s **Auto** or **Review required** badge. Choose **1 hour**,
+**4 hours**, **24 hours**, or **1 week**, then select **Save policy**. The
+duration starts when you save. You can also choose **Custom** to set an end
+time in UTC or **No expiry** to require review until you change the policy.
+
+When the review period ends, new Promotions use **Automatic**. Promotions
+already awaiting review still need a decision.
+
+You can select **Review required** only when the Stage has complete review
+context. If a Stage loses that context, Slipramp preserves the policy and
+blocks new Promotions while review is required. An operator can restore the
+context or switch to **Automatic** before the review period ends.
 
 ## Reading Promotion status
 

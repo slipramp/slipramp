@@ -50,6 +50,7 @@ import {
 import { canWritePromotions } from "~/features/promotions/promotion-creation";
 import { buildStageFreightDetailRows } from "~/features/promotions/promotion-freight";
 import { KargoButton } from "~/features/promotions/kargo-link";
+import { StagePolicyDialog } from "~/features/promotions/promotion-policy-dialog";
 import { submitPromotionProjectAction } from "~/features/promotions/promotion-project-action.server";
 import { promotionProjectDetailPath } from "~/features/promotions/promotion-project-inventory-state";
 import { promotionIsActive } from "~/features/promotions/promotion-status";
@@ -59,7 +60,6 @@ import {
   StageCard,
   StageFreightDetails,
   StageHealthBadge,
-  StagePolicyDialog,
 } from "~/features/promotions/promotion-project-view";
 import {
   canonicalPromotionStageSearchParams,
@@ -197,7 +197,7 @@ export async function action(args: Route.ActionArgs) {
   return submitPromotionProjectAction(request, context, form);
 }
 
-export default function PromotionStage({ actionData, loaderData }: Route.ComponentProps) {
+export default function PromotionStage({ loaderData }: Route.ComponentProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const detail = loaderData.detail;
   const freightRows = detail ? buildStageFreightDetailRows(detail.stage) : [];
@@ -448,7 +448,7 @@ export default function PromotionStage({ actionData, loaderData }: Route.Compone
       </Tabs>
 
       {canWrite ? <StagePromotionDialog stage={stage} /> : null}
-      <StagePolicyDialog actionData={actionData} onClose={closePolicy} stage={policyStage} />
+      <StagePolicyDialog onClose={closePolicy} stage={policyStage} />
     </Stack>
   );
 }

@@ -1,9 +1,10 @@
 import type { RouterContextProvider } from "react-router";
 
 import { createServerAPIClient } from "~/api/client.server";
-import { updatePromotionStagePolicy, type PromotionPolicyMode } from "~/api/generated";
+import { updatePromotionStagePolicy } from "~/api/generated";
 import { submitPromotionCreation } from "~/features/promotions/promotion-creation.server";
-import { formValue, optionalFormValue, problemDetail } from "~/shared/form-data";
+import { readStagePolicyUpdate } from "~/features/promotions/promotion-policy";
+import { formValue, problemDetail } from "~/shared/form-data";
 
 export async function submitPromotionProjectAction(
   request: Request,
@@ -14,16 +15,16 @@ export async function submitPromotionProjectAction(
   if (formData.has("mode")) return submitPromotionCreation(request, context, formData);
 
   const stageId = formValue(formData, "stageId");
-  const mode = formValue(formData, "policyMode") as PromotionPolicyMode;
-  const reason = optionalFormValue(formData, "reason");
-  const expiresAt = optionalFormValue(formData, "expiresAt");
+  const body = readStagePolicyUpdate(formData);
+  if ("error" in body) return body;
+
   const result = await updatePromotionStagePolicy({
-    body: { expiresAt: mode === "review-required" ? expiresAt : undefined, mode, reason },
+    body,
     client: createServerAPIClient(request, context),
     path: { stageId },
   });
 
   return result.data
-    ? { message: "The Stage policy was updated.", stageId }
-    : { error: problemDetail(result.error, "The Stage policy could not be updated."), stageId };
+    ? { policy: result.data }
+    : { error: problemDetail(result.error, "The Stage policy could not be updated.") };
 }

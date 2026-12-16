@@ -14,7 +14,7 @@ import { ListPagination, SearchParamFilters } from "~/shared/list-controls";
 import { PageHeader } from "~/shared/page";
 import { PromotionCreateButton } from "~/features/promotions/promotion-create-dialog";
 import { submitPromotionProjectAction } from "~/features/promotions/promotion-project-action.server";
-import { StagePolicyDialog } from "~/features/promotions/promotion-project-view";
+import { StagePolicyDialog } from "~/features/promotions/promotion-policy-dialog";
 import { promotionStagePolicyPresentation } from "~/features/promotions/promotion-policy";
 import { promotionScopeFilters } from "~/features/promotions/promotion-scope-filters";
 import { pageTitle } from "~/shared/page-title";
@@ -115,7 +115,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   return submitPromotionProjectAction(request, context);
 }
 
-export default function PromotionBranchDrift({ actionData, loaderData }: Route.ComponentProps) {
+export default function PromotionBranchDrift({ loaderData }: Route.ComponentProps) {
   useActivityRefresh(true, 30_000);
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -186,7 +186,7 @@ export default function PromotionBranchDrift({ actionData, loaderData }: Route.C
         />
       ) : null}
 
-      <StagePolicyDialog actionData={actionData} onClose={closePolicy} stage={policyStage} />
+      <StagePolicyDialog onClose={closePolicy} stage={policyStage} />
     </Stack>
   );
 }

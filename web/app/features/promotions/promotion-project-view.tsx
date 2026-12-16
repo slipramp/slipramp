@@ -20,8 +20,8 @@ import {
 } from "@mantine/core";
 import { useDebouncedCallback } from "@mantine/hooks";
 import { IconListDetails, IconRoute, IconSearch } from "@tabler/icons-react";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { Form, Link, useNavigation, useSearchParams } from "react-router";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router";
 
 import {
   type PromotionFreightAlignmentStatus,
@@ -50,6 +50,7 @@ import {
   stageHasNewerFreight,
   type StageFreightDetailRow,
 } from "~/features/promotions/promotion-freight";
+import { StagePolicyDialog } from "~/features/promotions/promotion-policy-dialog";
 import { promotionStagePolicyPresentation } from "~/features/promotions/promotion-policy";
 import { StagePolicyBadge } from "~/features/promotions/promotion-policy-badge";
 import { PromotionStageLink } from "~/features/promotions/promotion-stage-link";
@@ -77,11 +78,9 @@ import { ListPagination } from "~/shared/list-controls";
 import { EmptyState, PageHeader, PageHeaderFact, PageHeaderFacts } from "~/shared/page";
 
 export function ProjectDetail({
-  actionData,
   canWrite,
   project,
 }: Readonly<{
-  actionData: unknown;
   canWrite: boolean;
   project: PromotionProjectDetail;
 }>) {
@@ -283,7 +282,7 @@ export function ProjectDetail({
         </Tabs.Panel>
       </Tabs>
 
-      <StagePolicyDialog actionData={actionData} onClose={closePolicy} stage={policyStage} />
+      <StagePolicyDialog onClose={closePolicy} stage={policyStage} />
     </Stack>
   );
 }
@@ -1617,113 +1616,4 @@ function FreightStatusBadge({
       {badge}
     </Tooltip>
   );
-}
-
-export function StagePolicyDialog({
-  actionData,
-  onClose,
-  stage,
-}: Readonly<{
-  actionData: unknown;
-  onClose: () => void;
-  stage?: Pick<PromotionProjectStage, "id" | "name" | "policy" | "capabilities">;
-}>) {
-  return (
-    <Modal
-      centered
-      onClose={onClose}
-      opened={stage !== undefined}
-      size="lg"
-      stackId="stage-policy"
-      title={stage ? `Policy · ${stage.name}` : "Stage policy"}
-    >
-      {stage ? <PolicyForm actionData={actionData} onCancel={onClose} stage={stage} /> : null}
-    </Modal>
-  );
-}
-
-function PolicyForm({
-  actionData,
-  onCancel,
-  stage,
-}: Readonly<{
-  actionData: unknown;
-  onCancel: () => void;
-  stage: Pick<PromotionProjectStage, "id" | "name" | "policy" | "capabilities">;
-}>) {
-  const navigation = useNavigation();
-  const submitting = navigation.formData?.get("stageId") === stage.id;
-  const submitted = useRef(false);
-  const policyActionData = policyActionFeedback(actionData);
-  const policyPresentation = promotionStagePolicyPresentation(stage);
-
-  useEffect(() => {
-    if (submitting) {
-      submitted.current = true;
-      return;
-    }
-    if (!submitted.current || policyActionData?.stageId !== stage.id) return;
-
-    submitted.current = false;
-    if (policyActionData.message) onCancel();
-  }, [onCancel, policyActionData, stage.id, submitting]);
-
-  return (
-    <Form method="post">
-      <Stack gap="md">
-        {policyActionData?.stageId === stage.id && policyActionData.error ? (
-          <Alert color="red">{policyActionData.error}</Alert>
-        ) : null}
-        {policyActionData?.stageId === stage.id && policyActionData.message ? (
-          <Alert color="green">{policyActionData.message}</Alert>
-        ) : null}
-        <input name="stageId" type="hidden" value={stage.id} />
-        <NativeSelect
-          defaultValue={stage.policy.configuredMode}
-          label="Mode"
-          name="policyMode"
-          data={[
-            { label: "Automatic", value: "automatic" },
-            {
-              disabled: policyPresentation.reviewRequiredDisabled,
-              label: "Review required",
-              value: "review-required",
-            },
-          ]}
-        />
-        {policyPresentation.reviewRequiredDisabled ? (
-          <Text c="dimmed" size="sm">
-            {stage.capabilities.review.reason} The existing policy is preserved until you save an
-            explicit change.
-          </Text>
-        ) : null}
-        <TextInput defaultValue={stage.policy.expiresAt} label="Expires at" name="expiresAt" />
-        <TextInput
-          defaultValue={stage.policy.reason}
-          label="Reason"
-          maxLength={4096}
-          name="reason"
-        />
-        <Group justify="flex-end">
-          <Button onClick={onCancel} type="button" variant="default">
-            Cancel
-          </Button>
-          <Button loading={submitting} type="submit">
-            Save policy
-          </Button>
-        </Group>
-      </Stack>
-    </Form>
-  );
-}
-
-function policyActionFeedback(value: unknown) {
-  if (!value || typeof value !== "object" || !("stageId" in value)) return undefined;
-
-  const candidate = value as { error?: unknown; message?: unknown; stageId?: unknown };
-  return {
-    error: typeof candidate.error === "string" ? candidate.error : undefined,
-    message: typeof candidate.message === "string" ? candidate.message : undefined,
-    stageId: typeof candidate.stageId === "string" ? candidate.stageId : undefined,
-  };
 }

@@ -9,7 +9,8 @@ import {
   shouldRevalidatePromotionInventory,
 } from "~/features/promotions/promotion-project-inventory-state";
 import { loadPromotionStageInventory } from "~/features/promotions/promotion-stage-inventory.server";
-import { StageInventory, StagePolicyDialog } from "~/features/promotions/promotion-project-view";
+import { StageInventory } from "~/features/promotions/promotion-project-view";
+import { StagePolicyDialog } from "~/features/promotions/promotion-policy-dialog";
 import { promotionStagePolicyPresentation } from "~/features/promotions/promotion-policy";
 import { useActivityRefresh } from "~/features/shell/activity-refresh";
 import { ListPagination } from "~/shared/list-controls";
@@ -59,7 +60,7 @@ export async function action({ context, request }: Route.ActionArgs) {
   return submitPromotionProjectAction(request, context);
 }
 
-export default function PromotionStages({ actionData, loaderData }: Route.ComponentProps) {
+export default function PromotionStages({ loaderData }: Route.ComponentProps) {
   useActivityRefresh(true, 30_000);
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -166,7 +167,7 @@ export default function PromotionStages({ actionData, loaderData }: Route.Compon
         />
       ) : null}
 
-      <StagePolicyDialog actionData={actionData} onClose={closePolicy} stage={policyStage} />
+      <StagePolicyDialog onClose={closePolicy} stage={policyStage} />
     </Stack>
   );
 }
