@@ -43,7 +43,11 @@ export function shouldRevalidatePromotionInventory({
   formMethod,
   nextUrl,
 }: ShouldRevalidateFunctionArgs) {
-  if (formMethod !== undefined || currentUrl.pathname !== nextUrl.pathname) {
+  if (
+    formMethod !== undefined ||
+    currentUrl.pathname !== nextUrl.pathname ||
+    currentUrl.search === nextUrl.search
+  ) {
     return defaultShouldRevalidate;
   }
 

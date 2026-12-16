@@ -90,12 +90,6 @@ export default function PromotionStages({ loaderData }: Route.ComponentProps) {
     setSearchParams(next, { preventScrollReset: true });
   }
 
-  function closePolicy() {
-    const next = new URLSearchParams(searchParams);
-    next.delete("policy");
-    setSearchParams(next, { preventScrollReset: true, replace: true });
-  }
-
   function changeShowFreight(checked: boolean) {
     const next = new URLSearchParams(searchParams);
     if (checked) next.set("freight", "visible");
@@ -167,7 +161,7 @@ export default function PromotionStages({ loaderData }: Route.ComponentProps) {
         />
       ) : null}
 
-      <StagePolicyDialog onClose={closePolicy} stage={policyStage} />
+      <StagePolicyDialog stage={policyStage} />
     </Stack>
   );
 }

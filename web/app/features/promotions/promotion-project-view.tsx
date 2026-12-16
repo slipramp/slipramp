@@ -131,12 +131,6 @@ export function ProjectDetail({
         ? visiblePipelines.map((pipeline) => pipeline.key)
         : [];
 
-  function closePolicy() {
-    const next = new URLSearchParams(searchParams);
-    next.delete("policy");
-    setSearchParams(next, { preventScrollReset: true, replace: true });
-  }
-
   function editPolicy(stage: PromotionProjectStage) {
     const next = new URLSearchParams(searchParams);
     next.set("policy", stage.id);
@@ -282,7 +276,7 @@ export function ProjectDetail({
         </Tabs.Panel>
       </Tabs>
 
-      <StagePolicyDialog onClose={closePolicy} stage={policyStage} />
+      <StagePolicyDialog stage={policyStage} />
     </Stack>
   );
 }

@@ -98,12 +98,6 @@ export default function PromotionPipelines({ loaderData }: Route.ComponentProps)
     setSearchParams(next, { preventScrollReset: true });
   }
 
-  function closePolicy() {
-    const next = new URLSearchParams(searchParams);
-    next.delete("policy");
-    setSearchParams(next, { preventScrollReset: true, replace: true });
-  }
-
   function changeExpandedPipelines(keys: string[]) {
     const next = new URLSearchParams(searchParams);
     next.delete("pipeline");
@@ -165,7 +159,7 @@ export default function PromotionPipelines({ loaderData }: Route.ComponentProps)
         />
       ) : null}
 
-      <StagePolicyDialog onClose={closePolicy} stage={policyStage} />
+      <StagePolicyDialog stage={policyStage} />
     </Stack>
   );
 }

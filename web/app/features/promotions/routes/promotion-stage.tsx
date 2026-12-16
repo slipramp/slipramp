@@ -250,12 +250,6 @@ export default function PromotionStage({ loaderData }: Route.ComponentProps) {
     setSearchParams(next, { preventScrollReset: true });
   }
 
-  function closePolicy() {
-    const next = new URLSearchParams(searchParams);
-    next.delete("policy");
-    setSearchParams(next, { preventScrollReset: true, replace: true });
-  }
-
   function changeView(view: string | null) {
     if (!view) return;
     setSearchParams(updatePromotionStageView(searchParams, view as PromotionStageView), {
@@ -448,7 +442,7 @@ export default function PromotionStage({ loaderData }: Route.ComponentProps) {
       </Tabs>
 
       {canWrite ? <StagePromotionDialog stage={stage} /> : null}
-      <StagePolicyDialog onClose={closePolicy} stage={policyStage} />
+      <StagePolicyDialog stage={policyStage} />
     </Stack>
   );
 }

@@ -49,7 +49,12 @@ export function shouldRevalidate({
   const loaderStateChanged = loaderParamNames.some(
     (name) => currentUrl.searchParams.get(name) !== nextUrl.searchParams.get(name),
   );
-  if (formMethod === undefined && currentUrl.pathname === nextUrl.pathname && !loaderStateChanged) {
+  if (
+    formMethod === undefined &&
+    currentUrl.pathname === nextUrl.pathname &&
+    currentUrl.search !== nextUrl.search &&
+    !loaderStateChanged
+  ) {
     return false;
   }
   return defaultShouldRevalidate;
@@ -118,7 +123,7 @@ export async function action({ context, request }: Route.ActionArgs) {
 export default function PromotionBranchDrift({ loaderData }: Route.ComponentProps) {
   useActivityRefresh(true, 30_000);
 
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const canWrite = canWritePromotions(loaderData.principal);
   const policyStage = loaderData.repositories
     .flatMap((repository) => repository.stages)
@@ -126,12 +131,6 @@ export default function PromotionBranchDrift({ loaderData }: Route.ComponentProp
       (stage) =>
         stage.id === searchParams.get("policy") && promotionStagePolicyPresentation(stage).editable,
     );
-
-  function closePolicy() {
-    const next = new URLSearchParams(searchParams);
-    next.delete("policy");
-    setSearchParams(next, { preventScrollReset: true, replace: true });
-  }
 
   return (
     <Stack gap="lg">
@@ -186,7 +185,7 @@ export default function PromotionBranchDrift({ loaderData }: Route.ComponentProp
         />
       ) : null}
 
-      <StagePolicyDialog onClose={closePolicy} stage={policyStage} />
+      <StagePolicyDialog stage={policyStage} />
     </Stack>
   );
 }

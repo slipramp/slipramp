@@ -1,4 +1,4 @@
-import type { RouterContextProvider } from "react-router";
+import { data, type RouterContextProvider } from "react-router";
 
 import { createServerAPIClient } from "~/api/client.server";
 import { updatePromotionStagePolicy } from "~/api/generated";
@@ -16,7 +16,7 @@ export async function submitPromotionProjectAction(
 
   const stageId = formValue(formData, "stageId");
   const body = readStagePolicyUpdate(formData);
-  if ("error" in body) return body;
+  if ("error" in body) return data(body, { status: 400 });
 
   const result = await updatePromotionStagePolicy({
     body,
@@ -26,5 +26,8 @@ export async function submitPromotionProjectAction(
 
   return result.data
     ? { policy: result.data }
-    : { error: problemDetail(result.error, "The Stage policy could not be updated.") };
+    : data(
+        { error: problemDetail(result.error, "The Stage policy could not be updated.") },
+        { status: result.response?.status ?? 502 },
+      );
 }

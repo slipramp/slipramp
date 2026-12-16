@@ -26,6 +26,14 @@ test("aggregate inventory presentation state does not reload Project data", () =
   assert.equal(shouldRevalidate(base, `${base}&freight=visible`), false);
 });
 
+test("closing a Stage policy keeps filters and allows the subsequent inventory refresh", () => {
+  for (const path of ["/promotion-stages", "/promotion-pipelines"]) {
+    const inventory = path + "?cluster=east";
+    assert.equal(shouldRevalidate(inventory + "&policy=stage-1", inventory), false);
+    assert.equal(shouldRevalidate(inventory, inventory), true);
+  }
+});
+
 test("aggregate inventory scope and server filters reload Project data", () => {
   const base = "/promotion-stages?integration=prod";
 

@@ -45,10 +45,11 @@ across signed-in pages with its reason, actor, and expiry.
 
 ## Requiring review temporarily
 
-Select the Stage’s **Auto** or **Review required** badge. Choose **1 hour**,
-**4 hours**, **24 hours**, or **1 week**, then select **Save policy**. The
-duration starts when you save. You can also choose **Custom** to set an end
-time in UTC or **No expiry** to require review until you change the policy.
+Select the Stage’s **Auto** or **Review required** badge, then select
+**Review required** to see the duration options. Choose **1 hour**, **4 hours**,
+**24 hours**, or **1 week**, then select **Save policy**. The duration starts
+when you save. You can also choose **Custom** to set an end time in UTC or
+**No expiry** to require review until you change the policy.
 
 When the review period ends, new Promotions use **Automatic**. Promotions
 already awaiting review still need a decision.

@@ -12,8 +12,8 @@ import {
 } from "@mantine/core";
 import { useInterval } from "@mantine/hooks";
 import { IconClock } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
-import { useFetcher } from "react-router";
+import { useEffect, useEffectEvent, useState } from "react";
+import { useFetcher, useNavigate, useRevalidator, useSearchParams } from "react-router";
 
 import type { PromotionPolicyMode, PromotionProjectStage } from "~/api/generated";
 import {
@@ -30,31 +30,48 @@ import { useTimeZone } from "~/shared/time-zone-preference";
 
 type PolicyStage = Pick<PromotionProjectStage, "id" | "name" | "policy" | "capabilities">;
 
-export function StagePolicyDialog({
-  onClose,
-  stage,
-}: Readonly<{ onClose: () => void; stage?: PolicyStage }>) {
+export function StagePolicyDialog({ stage }: Readonly<{ stage?: PolicyStage }>) {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+
+  function closePolicy() {
+    const next = new URLSearchParams(searchParams);
+    next.delete("policy");
+    return navigate(
+      { search: next.toString() },
+      { defaultShouldRevalidate: false, preventScrollReset: true, replace: true },
+    );
+  }
+
   return (
     <Modal
       centered
-      onClose={onClose}
+      onClose={closePolicy}
       opened={stage !== undefined}
+      size="32rem"
       stackId="stage-policy"
       styles={{ title: { fontWeight: 600, overflowWrap: "anywhere" } }}
       title={stage ? `Stage policy · ${stage.name}` : "Stage policy"}
     >
-      {stage && <PolicyForm key={stage.id} onClose={onClose} stage={stage} />}
+      {stage && <PolicyForm key={stage.id} onClose={closePolicy} stage={stage} />}
     </Modal>
   );
 }
 
-function PolicyForm({ onClose, stage }: Readonly<{ onClose: () => void; stage: PolicyStage }>) {
+function PolicyForm({
+  onClose,
+  stage,
+}: Readonly<{ onClose: () => void | Promise<void>; stage: PolicyStage }>) {
   const fetcher = useFetcher<typeof submitPromotionProjectAction>();
+  const { revalidate } = useRevalidator();
   const submitting = fetcher.state !== "idle";
   const saved = fetcher.data && "policy" in fetcher.data ? fetcher.data.policy : undefined;
   const error = fetcher.data && "error" in fetcher.data ? fetcher.data.error : undefined;
   const { timeZone } = useTimeZone();
   const { reviewRequiredDisabled } = promotionStagePolicyPresentation(stage);
+  const reviewUnavailableReason = reviewRequiredDisabled
+    ? stage.capabilities.review.reason
+    : undefined;
   const [mode, setMode] = useState(stage.policy.effectiveMode);
   const reviewRequired = mode === "review-required";
   const [customExpiry, setCustomExpiry] = useState(
@@ -64,7 +81,7 @@ function PolicyForm({ onClose, stage }: Readonly<{ onClose: () => void; stage: P
   const [now, setNow] = useState(Date.now);
   useInterval(() => setNow(Date.now()), 10_000, { autoInvoke: true });
 
-  const expiresAt = reviewExpiry(duration, customExpiry, now);
+  const expiresAt = reviewRequired ? reviewExpiry(duration, customExpiry, now) : undefined;
   const expired = expiresAt !== undefined && Date.parse(expiresAt) <= now;
 
   useActionSuccessToast(
@@ -77,55 +94,51 @@ function PolicyForm({ onClose, stage }: Readonly<{ onClose: () => void; stage: P
         : "New Promotions can proceed without manual review.",
   );
 
+  // Closing the dialog navigates and can cancel a refresh that is already in flight.
+  const closeAfterSave = useEffectEvent(async () => {
+    await onClose();
+    await revalidate();
+  });
   useEffect(() => {
-    if (!submitting && saved) onClose();
-  }, [onClose, saved, submitting]);
+    if (saved) void closeAfterSave();
+  }, [saved]);
 
   function selectDuration(value: ReviewDuration) {
-    setMode("review-required");
     setDuration(value);
     setNow(Date.now());
   }
 
   return (
-    <fetcher.Form method="post">
+    <fetcher.Form method="post" defaultShouldRevalidate={false}>
       <Stack gap="md">
-        {error && <Alert color="red">{error}</Alert>}
+        {error && fetcher.state !== "submitting" && (
+          <Alert color="red" title="Policy could not be saved">
+            {error}
+          </Alert>
+        )}
         <input name="stageId" type="hidden" value={stage.id} />
-        <Stack gap="xs">
-          <Radio.Group<PromotionPolicyMode> name="policyMode" onChange={setMode} value={mode}>
-            <Stack gap="md">
-              <Radio
-                label="Automatic"
-                description="Skip manual review for new Promotions."
-                value="automatic"
-              />
-              <Radio
-                label="Review required"
-                description={
-                  reviewRequiredDisabled
-                    ? stage.capabilities.review.reason
-                    : "Presets start when you save."
-                }
-                disabled={reviewRequiredDisabled}
-                value="review-required"
-              />
-            </Stack>
-          </Radio.Group>
-          {reviewRequiredDisabled ? (
-            <Text c="dimmed" size="sm">
-              The current policy stays in effect until you change it or it expires.
-            </Text>
-          ) : (
-            <ReviewDurationButtons
-              selected={reviewRequired ? duration : undefined}
-              onSelect={selectDuration}
+        <Radio.Group<PromotionPolicyMode> name="policyMode" onChange={setMode} value={mode}>
+          <Stack gap="md">
+            <Radio label="Automatic" value="automatic" />
+            <Radio
+              label="Review required"
+              aria-description={reviewUnavailableReason}
+              disabled={reviewRequiredDisabled}
+              value="review-required"
+              wrapperProps={{ title: reviewUnavailableReason }}
             />
-          )}
-        </Stack>
+          </Stack>
+        </Radio.Group>
         {reviewRequired && (
           <Stack gap="xs" aria-live="polite">
             <input name="reviewDuration" type="hidden" value={duration} />
+            {reviewRequiredDisabled ? (
+              <Text c="dimmed" size="sm">
+                The current policy stays in effect until you change it or it expires.
+              </Text>
+            ) : (
+              <ReviewDurationButtons selected={duration} onSelect={selectDuration} />
+            )}
             {duration === "custom" && !reviewRequiredDisabled && (
               <>
                 <TextInput
@@ -182,7 +195,7 @@ function PolicyForm({ onClose, stage }: Readonly<{ onClose: () => void; stage: P
 function ReviewDurationButtons({
   selected,
   onSelect,
-}: Readonly<{ selected?: ReviewDuration; onSelect: (duration: ReviewDuration) => void }>) {
+}: Readonly<{ selected: ReviewDuration; onSelect: (duration: ReviewDuration) => void }>) {
   return (
     <Fieldset variant="unstyled" aria-label="Require review for">
       <SimpleGrid cols={3} spacing="xs">
