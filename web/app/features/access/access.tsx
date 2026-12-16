@@ -5,6 +5,8 @@ import {
   Checkbox,
   Code,
   CopyButton,
+  Divider,
+  Flex,
   Group,
   NativeSelect,
   Paper,
@@ -15,25 +17,19 @@ import {
   Text,
   TextInput,
 } from "@mantine/core";
-import type { CSSProperties } from "react";
+import { IconPlus } from "@tabler/icons-react";
+import { Fragment } from "react";
 import { Form, Link, useNavigation, useSearchParams } from "react-router";
 
 import {
   apiKeyIsActive,
+  apiKeyScopeGroups,
   apiKeyScopeOptions,
   showRevokedAPIKeys,
   updateRevokedAPIKeyFilter,
 } from "~/features/access/api-key-form";
 import type { ApiKey, ApiKeyScope } from "~/api/generated";
 import { RelativeTime } from "~/shared/display-values";
-
-export function CreatedToken({ token }: Readonly<{ token: string }>) {
-  return (
-    <Paper p="md" withBorder>
-      <APIKeyToken token={token} />
-    </Paper>
-  );
-}
 
 export function APIKeyToken({ token }: Readonly<{ token: string }>) {
   return (
@@ -58,57 +54,27 @@ export function APIKeyToken({ token }: Readonly<{ token: string }>) {
   );
 }
 
-export function APIKeyForm({
-  intent,
-  principalId,
-}: Readonly<{
-  intent: "create-api-key" | "create-principal-api-key";
-  principalId?: string;
-}>) {
-  const navigation = useNavigation();
-  const isSubmitting =
-    navigation.state === "submitting" &&
-    navigation.formData?.get("intent") === intent &&
-    (principalId === undefined || navigation.formData.get("principalId") === principalId);
-
-  return (
-    <Form method="post">
-      <Stack gap="sm">
-        <input name="intent" type="hidden" value={intent} />
-        {principalId ? <input name="principalId" type="hidden" value={principalId} /> : null}
-        <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          <TextInput label="Key name" maxLength={200} name="name" required />
-          <TextInput
-            label="Expires at (optional)"
-            name="expiresAt"
-            placeholder="2027-01-01T00:00:00Z"
-          />
-        </SimpleGrid>
-        <Group align="flex-end" gap="lg" justify="space-between" wrap="wrap">
-          <APIKeyScopeFields style={{ flex: "1 1 720px" }} />
-          <Button loading={isSubmitting} type="submit">
-            Create API key
-          </Button>
-        </Group>
-      </Stack>
-    </Form>
-  );
-}
-
-export function APIKeyRevokedFilter() {
+export function APIKeyListActions({ createTo }: Readonly<{ createTo?: string }>) {
   const [params, setParams] = useSearchParams();
 
   return (
-    <Switch
-      checked={showRevokedAPIKeys(params)}
-      label="Show revoked"
-      onChange={(event) => {
-        setParams(updateRevokedAPIKeyFilter(params, event.currentTarget.checked), {
-          preventScrollReset: true,
-          replace: true,
-        });
-      }}
-    />
+    <Group>
+      <Switch
+        checked={showRevokedAPIKeys(params)}
+        label="Show revoked"
+        onChange={(event) => {
+          setParams(updateRevokedAPIKeyFilter(params, event.currentTarget.checked), {
+            preventScrollReset: true,
+            replace: true,
+          });
+        }}
+      />
+      {createTo ? (
+        <Button component={Link} leftSection={<IconPlus size={17} />} to={createTo}>
+          New API key
+        </Button>
+      ) : null}
+    </Group>
   );
 }
 
@@ -129,26 +95,27 @@ export function APIKeyTable({
   }
 
   return (
-    <Table.ScrollContainer minWidth={620} type="native">
+    <Paper style={{ overflow: "hidden" }} withBorder>
       <Table verticalSpacing="sm">
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Name</Table.Th>
-            <Table.Th>Scopes</Table.Th>
             <Table.Th>Current token last used</Table.Th>
-            <Table.Th>Status</Table.Th>
+            <Table.Th miw={104}>Status</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
           {apiKeys.map((apiKey) => (
             <Table.Tr key={apiKey.id}>
               <Table.Td>
-                <Anchor component={Link} fw={600} to={`/access/${apiKey.id}`}>
+                <Anchor
+                  component={Link}
+                  fw={600}
+                  style={{ overflowWrap: "anywhere" }}
+                  to={`/access/${apiKey.id}`}
+                >
                   {apiKey.name}
                 </Anchor>
-              </Table.Td>
-              <Table.Td>
-                <APIKeyScopeBadges scopes={apiKey.scopes} />
               </Table.Td>
               <Table.Td>
                 {apiKey.lastUsedAt ? (
@@ -166,7 +133,7 @@ export function APIKeyTable({
           ))}
         </Table.Tbody>
       </Table>
-    </Table.ScrollContainer>
+    </Paper>
   );
 }
 
@@ -185,31 +152,48 @@ export function APIKeyScopeBadges({ scopes }: Readonly<{ scopes: ApiKeyScope[] }
 export function APIKeyScopeFields({
   disabled,
   onChange,
-  showLabel = true,
-  style,
   value,
 }: Readonly<{
-  disabled?: boolean;
-  onChange?: (scopes: string[]) => void;
-  showLabel?: boolean;
-  style?: CSSProperties;
-  value?: string[];
+  disabled: boolean;
+  onChange: (scopes: string[]) => void;
+  value: string[];
 }>) {
   return (
-    <Checkbox.Group
-      aria-label={showLabel ? undefined : "Scopes"}
-      disabled={disabled}
-      label={showLabel ? "Scopes" : undefined}
-      onChange={onChange}
-      style={style}
-      value={value}
-      withAsterisk={showLabel}
-    >
-      <Group mt="xs">
-        {apiKeyScopeOptions.map((scope) => (
-          <Checkbox key={scope.value} label={scope.label} name="scopes" value={scope.value} />
+    <Checkbox.Group aria-label="Scopes" disabled={disabled} onChange={onChange} value={value}>
+      <Stack gap="sm">
+        <Text c="dimmed" size="sm">
+          Select at least one scope. The key can only use permissions its owner has.
+        </Text>
+        {apiKeyScopeGroups.map((group) => (
+          <Fragment key={group.label}>
+            <Divider />
+            <Flex
+              aria-label={group.label}
+              bd={0}
+              component="fieldset"
+              direction={{ base: "column", xs: "row" }}
+              gap="xs"
+              m={0}
+              miw={0}
+              p={0}
+            >
+              <Text fw={650} size="sm" w={{ xs: 160 }}>
+                {group.label}
+              </Text>
+              <Stack gap="xs">
+                {group.scopes.map((scope) => (
+                  <Checkbox
+                    key={scope.value}
+                    label={scope.label}
+                    name="scopes"
+                    value={scope.value}
+                  />
+                ))}
+              </Stack>
+            </Flex>
+          </Fragment>
         ))}
-      </Group>
+      </Stack>
     </Checkbox.Group>
   );
 }

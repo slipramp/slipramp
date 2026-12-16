@@ -13,9 +13,13 @@ export default [
   route("gates", "features/gates/routes/global-gates.tsx"),
   route("gates/lock-status/:kind?/:ownerId?", "features/gates/routes/lock-status.ts"),
   route("access", "features/access/routes/access.tsx"),
+  route("access/new", "features/access/routes/api-key-new.tsx"),
   route("access/:apiKeyId", "features/access/routes/api-key.tsx"),
   route("principals", "features/access/routes/principals.tsx"),
   route("principals/:principalId", "features/access/routes/principal.tsx"),
+  route("principals/:principalId/api-keys/new", "features/access/routes/api-key-new.tsx", {
+    id: "features/access/routes/principal-api-key-new",
+  }),
   route("clusters", "features/clusters/routes/clusters.tsx"),
   route("clusters/:clusterName", "features/clusters/routes/cluster.tsx"),
   route("placements", "features/placements/routes/placements.tsx"),

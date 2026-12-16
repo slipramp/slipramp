@@ -212,12 +212,7 @@ export function APIKeyScopeEditor({
     <Form method="post" preventScrollReset>
       <Stack gap="sm">
         <input name="intent" type="hidden" value="update-api-key-scopes" />
-        <APIKeyScopeFields
-          disabled={submitting}
-          onChange={setDraft}
-          showLabel={false}
-          value={draft}
-        />
+        <APIKeyScopeFields disabled={submitting} onChange={setDraft} value={draft} />
         <Group justify="flex-end">
           <Button
             disabled={!changed || draft.length === 0}

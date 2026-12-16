@@ -2,27 +2,16 @@ import { Alert, Badge, Button, Group, Paper, SimpleGrid, Stack, Text } from "@ma
 import type { ReactNode } from "react";
 import { Form, redirect, replace, useNavigation } from "react-router";
 
-import {
-  apiKeyCreateBody,
-  normalizeRevokedAPIKeyFilter,
-  showRevokedAPIKeys,
-} from "~/features/access/api-key-form";
-import type { AccessActionResult } from "~/features/access/api-key-form.server";
 import { createServerAPIClient } from "~/api/client.server";
 import {
-  createPrincipalApiKey,
   getPrincipal,
   listPrincipalApiKeys,
   revokePrincipalApiKeys,
   revokePrincipalSessions,
   updatePrincipal,
 } from "~/api/generated";
-import {
-  APIKeyForm,
-  APIKeyRevokedFilter,
-  APIKeyTable,
-  CreatedToken,
-} from "~/features/access/access";
+import { APIKeyListActions, APIKeyTable } from "~/features/access/access";
+import { normalizeRevokedAPIKeyFilter, showRevokedAPIKeys } from "~/features/access/api-key-form";
 import { getProductPrincipal } from "~/features/auth/product-authentication.server";
 import { useActionSuccessToast } from "~/shared/action-notifications";
 import { RelativeTime } from "~/shared/display-values";
@@ -83,25 +72,11 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
   };
 }
 
-export async function action({
-  context,
-  params,
-  request,
-}: Route.ActionArgs): Promise<AccessActionResult> {
+export async function action({ context, params, request }: Route.ActionArgs) {
   const formData = await request.formData();
   const client = createServerAPIClient(request, context);
 
   switch (formValue(formData, "intent")) {
-    case "create-principal-api-key": {
-      const result = await createPrincipalApiKey({
-        body: apiKeyCreateBody(formData),
-        client,
-        path: { principalId: params.principalId },
-      });
-      return result.data
-        ? { token: result.data.token }
-        : { error: problemDetail(result.error, "The service-account key could not be created.") };
-    }
     case "set-principal-disabled": {
       const disabled = formValue(formData, "disabled") === "true";
       const result = await updatePrincipal({
@@ -138,11 +113,7 @@ export async function action({
 
 export default function Principal({ actionData, loaderData }: Route.ComponentProps) {
   const navigation = useNavigation();
-  useActionSuccessToast(
-    actionData,
-    "Principal updated",
-    actionData?.message ?? (actionData?.token ? "The API key was created." : undefined),
-  );
+  useActionSuccessToast(actionData, "Principal updated", actionData?.message);
   if (loaderData.currentPrincipal?.role !== "admin") {
     return (
       <Alert color="yellow" title="Administrator access required">
@@ -205,7 +176,6 @@ export default function Principal({ actionData, loaderData }: Route.ComponentPro
           {actionData.error}
         </Alert>
       ) : null}
-      {actionData?.token ? <CreatedToken token={actionData.token} /> : null}
       {isCurrentPrincipal ? (
         <Alert color="orange" title="This is your signed-in Principal">
           Disabling it or revoking all of its browser sessions can immediately end your access.
@@ -269,12 +239,18 @@ export default function Principal({ actionData, loaderData }: Route.ComponentPro
       </Stack>
 
       <Stack gap="lg">
-        <SectionHeader actions={<APIKeyRevokedFilter />} title="API keys" />
-        {principal.kind === "service-account" ? (
-          <Paper p="md" withBorder>
-            <APIKeyForm intent="create-principal-api-key" principalId={principal.principalId} />
-          </Paper>
-        ) : null}
+        <SectionHeader
+          actions={
+            <APIKeyListActions
+              createTo={
+                principal.kind === "service-account"
+                  ? `/principals/${principal.principalId}/api-keys/new`
+                  : undefined
+              }
+            />
+          }
+          title="API keys"
+        />
         <APIKeyTable
           apiKeys={loaderData.apiKeys}
           available={loaderData.apiKeysAvailable}

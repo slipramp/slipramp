@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { parse } from "yaml";
 
 import {
   apiKeyCreateBody,
   apiKeyIsActive,
   apiKeyRotationIsOpen,
+  apiKeyScopeGroups,
+  apiKeyScopesFromForm,
   normalizeRevokedAPIKeyFilter,
   retiringAPIKeyToken,
   shouldRevalidateAPIKeyRotation,
@@ -12,6 +16,21 @@ import {
   updateAPIKeyRotation,
   updateRevokedAPIKeyFilter,
 } from "./api-key-form.ts";
+
+test("the scope groups offer every API key scope exactly once for creation and editing", async () => {
+  const schema = new URL("../../../../api/components/authentication.yaml", import.meta.url);
+  const { APIKeyScope } = parse(await readFile(schema, "utf8"));
+  const formData = new FormData();
+
+  for (const group of apiKeyScopeGroups) {
+    assert.ok(group.label && group.scopes.length > 0);
+    for (const scope of group.scopes) formData.append("scopes", scope.value);
+  }
+
+  const expected = APIKeyScope.enum.toSorted();
+  assert.deepEqual(formData.getAll("scopes").toSorted(), expected);
+  assert.deepEqual(apiKeyScopesFromForm(formData).toSorted(), expected);
+});
 
 test("parses the comma-separated scopes submitted by a Mantine checkbox group", () => {
   const formData = new FormData();

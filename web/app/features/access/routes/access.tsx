@@ -1,24 +1,12 @@
-import { Alert, Paper, Stack } from "@mantine/core";
+import { Stack } from "@mantine/core";
 import { redirect, replace } from "react-router";
 
-import {
-  apiKeyCreateBody,
-  normalizeRevokedAPIKeyFilter,
-  showRevokedAPIKeys,
-} from "~/features/access/api-key-form";
-import type { AccessActionResult } from "~/features/access/api-key-form.server";
 import { createServerAPIClient } from "~/api/client.server";
-import { createApiKey, listApiKeys } from "~/api/generated";
-import {
-  APIKeyForm,
-  APIKeyRevokedFilter,
-  APIKeyTable,
-  CreatedToken,
-} from "~/features/access/access";
-import { useActionSuccessToast } from "~/shared/action-notifications";
-import { PageHeader, SectionHeader } from "~/shared/page";
+import { listApiKeys } from "~/api/generated";
+import { APIKeyListActions, APIKeyTable } from "~/features/access/access";
+import { normalizeRevokedAPIKeyFilter, showRevokedAPIKeys } from "~/features/access/api-key-form";
 import { ListPagination } from "~/shared/list-controls";
-import { formValue, problemDetail } from "~/shared/form-data";
+import { PageHeader } from "~/shared/page";
 import { pageTitle } from "~/shared/page-title";
 import { pageFromSearchParam } from "~/shared/search-params";
 
@@ -64,63 +52,28 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   };
 }
 
-export async function action({ context, request }: Route.ActionArgs): Promise<AccessActionResult> {
-  const formData = await request.formData();
-  const client = createServerAPIClient(request, context);
-
-  switch (formValue(formData, "intent")) {
-    case "create-api-key": {
-      const result = await createApiKey({ body: apiKeyCreateBody(formData), client });
-      return result.data
-        ? { token: result.data.token }
-        : { error: problemDetail(result.error, "The API key could not be created.") };
-    }
-    default:
-      return { error: "The requested access operation is not supported." };
-  }
-}
-
-export default function PersonalAccess({ actionData, loaderData }: Route.ComponentProps) {
-  useActionSuccessToast(
-    actionData,
-    "Access updated",
-    actionData?.message ?? (actionData?.token ? "The API key was created." : undefined),
-  );
-
+export default function PersonalAccess({ loaderData }: Route.ComponentProps) {
   return (
     <Stack gap="lg">
       <PageHeader
+        actions={<APIKeyListActions createTo="/access/new" />}
         description="Credentials for scripts and tools acting as your user."
         title="Personal API keys"
       />
-
-      {actionData?.error ? (
-        <Alert color="red" title="Access change failed">
-          {actionData.error}
-        </Alert>
-      ) : null}
-      {actionData?.token ? <CreatedToken token={actionData.token} /> : null}
-
-      <Stack gap="lg">
-        <SectionHeader actions={<APIKeyRevokedFilter />} title="Your keys" />
-        <Paper p="md" withBorder>
-          <APIKeyForm intent="create-api-key" />
-        </Paper>
-        <APIKeyTable
-          apiKeys={loaderData.apiKeys}
-          available={loaderData.apiKeysAvailable}
-          loadedAt={loaderData.loadedAt}
+      <APIKeyTable
+        apiKeys={loaderData.apiKeys}
+        available={loaderData.apiKeysAvailable}
+        loadedAt={loaderData.loadedAt}
+      />
+      {loaderData.apiKeysAvailable && loaderData.total > 0 ? (
+        <ListPagination
+          itemCount={loaderData.apiKeys.length}
+          noun="API keys"
+          page={loaderData.page}
+          pageSize={pageSize}
+          total={loaderData.total}
         />
-        {loaderData.apiKeysAvailable && loaderData.total > 0 ? (
-          <ListPagination
-            itemCount={loaderData.apiKeys.length}
-            noun="API keys"
-            page={loaderData.page}
-            pageSize={pageSize}
-            total={loaderData.total}
-          />
-        ) : null}
-      </Stack>
+      ) : null}
     </Stack>
   );
 }

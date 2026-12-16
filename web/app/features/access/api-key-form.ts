@@ -5,18 +5,46 @@ import type { ApiKey, ApiKeyCreate, ApiKeyScope } from "~/api/generated";
 export const rotateParam = "rotate";
 const showRevokedParam = "showRevoked";
 
-export const apiKeyScopeOptions = [
-  { label: "Read product state", value: "slipramp:read" },
-  { label: "Create and cancel Runs", value: "slipramp:runs:write" },
-  { label: "Decide Run reviews", value: "slipramp:runs:review" },
-  { label: "Manage Server gate locks and windows", value: "slipramp:gates:manage" },
-  { label: "Override Run gates", value: "slipramp:runs:override-gates" },
-  { label: "Override Promotion gates", value: "slipramp:promotions:override-gates" },
-  { label: "Acknowledge Inbox problems", value: "slipramp:inbox:write" },
-  { label: "Submit Kargo Promotions", value: "slipramp:promotions:submit" },
-  { label: "Decide Promotions and change policy", value: "slipramp:promotions:write" },
-  { label: "Administrator", value: "slipramp:admin" },
-] as const satisfies ReadonlyArray<{ label: string; value: ApiKeyScope }>;
+export const apiKeyScopeGroups: {
+  label: string;
+  scopes: { label: string; value: ApiKeyScope }[];
+}[] = [
+  {
+    label: "General",
+    scopes: [
+      { label: "Read product state", value: "slipramp:read" },
+      { label: "Acknowledge Inbox problems", value: "slipramp:inbox:write" },
+    ],
+  },
+  {
+    label: "Runs",
+    scopes: [
+      { label: "Create and cancel Runs", value: "slipramp:runs:write" },
+      { label: "Decide Run reviews", value: "slipramp:runs:review" },
+    ],
+  },
+  {
+    label: "Promotions",
+    scopes: [
+      { label: "Submit Kargo Promotions", value: "slipramp:promotions:submit" },
+      { label: "Decide Promotions and change policy", value: "slipramp:promotions:write" },
+    ],
+  },
+  {
+    label: "Gates",
+    scopes: [
+      { label: "Manage Server gate locks and windows", value: "slipramp:gates:manage" },
+      { label: "Override Run gates", value: "slipramp:runs:override-gates" },
+      { label: "Override Promotion gates", value: "slipramp:promotions:override-gates" },
+    ],
+  },
+  {
+    label: "Administration",
+    scopes: [{ label: "Administrator", value: "slipramp:admin" }],
+  },
+];
+
+export const apiKeyScopeOptions = apiKeyScopeGroups.flatMap((group) => group.scopes);
 
 export function apiKeyCreateBody(formData: FormData): ApiKeyCreate {
   const expiresAt = formValue(formData, "expiresAt");
