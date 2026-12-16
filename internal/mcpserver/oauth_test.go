@@ -46,6 +46,7 @@ func TestOAuthAccessTokenVerifier(t *testing.T) {
 		!slices.Equal(verified.Credential.Scopes, []productidentity.Scope{
 			productidentity.ScopeRead,
 			productidentity.ScopeRunsWrite,
+			productidentity.ScopePromotionsWrite,
 			productidentity.ScopeGatesManage,
 			productidentity.ScopeRunsOverrideGates,
 			productidentity.ScopePromotionsOverrideGates,
@@ -151,12 +152,13 @@ func newTestOAuthIssuer(t *testing.T) *testOAuthIssuer {
 	resource := "https://slipramp.example.com/mcp"
 
 	return &testOAuthIssuer{
-		issuer:      "https://identity.example.com/realms/slipramp",
-		resource:    resource,
-		audience:    resource,
-		tokenScopes: "openid slipramp:read slipramp:runs:write slipramp:gates:manage slipramp:runs:override-gates slipramp:promotions:override-gates unknown",
-		expiry:      time.Now().Add(time.Hour).Truncate(time.Second),
-		key:         key,
+		issuer:   "https://identity.example.com/realms/slipramp",
+		resource: resource,
+		audience: resource,
+		tokenScopes: "openid slipramp:read slipramp:runs:write slipramp:promotions:write " +
+			"slipramp:gates:manage slipramp:runs:override-gates slipramp:promotions:override-gates unknown",
+		expiry: time.Now().Add(time.Hour).Truncate(time.Second),
+		key:    key,
 	}
 }
 

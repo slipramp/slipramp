@@ -2,9 +2,9 @@
 
 Slipramp exposes a remote Model Context Protocol endpoint at `/mcp`. It uses
 stateless Streamable HTTP and accepts either a scoped Slipramp API key or a JWT
-OAuth access token as a Bearer credential. The adapter reuses the same
-Principals, authorization rules, catalog, Run, Artifact, and Gate services as the
-product API.
+OAuth access token as a Bearer credential. The adapter shares Principals and
+authorization rules with the product API and calls the same catalog, Run,
+Artifact, Promotion, and Gate services.
 
 OAuth is optional. When configured, the Server publishes RFC 9728 metadata at
 `/.well-known/oauth-protected-resource/mcp`, advertises the credential scopes described below, and directs clients to the configured external
@@ -28,7 +28,9 @@ browser OIDC login.
 | `read_artifact`         | Read a bounded retained Artifact content page   | Read                |
 | `cancel_run`            | Request cancellation of a queued or active Run | Run write           |
 | `list_promotion_stages` | Find Stage IDs by integration, Cluster, and Project | Read |
-| `list_promotions` | Find Promotion IDs, optionally for a destination Stage | Read |
+| `list_promotions` | Find Promotions by Stage, review status, and cancellation state | Read |
+| `get_promotion` | Inspect the destination Stage, Git revisions, diff Artifact IDs, and decision | Read |
+| `decide_promotion` | Approve or reject one pending Promotion with an optional comment | Promotion write |
 | `get_gate_scope` | Inspect one scope’s current policies, versions, and history | Read |
 | `lock_gate_scope` | Place a hold with an optional reason and expiry | Manage Gates |
 | `unlock_gate_scope` | Release the observed lock | Manage Gates |
@@ -39,7 +41,8 @@ browser OIDC login.
 
 A Principal's role and credential scopes both apply. Read tools require
 `slipramp:read` and Viewer or higher. Run writes require
-`slipramp:runs:write` and Operator or higher. Locks and windows require
+`slipramp:runs:write` and Operator or higher. Promotion decisions require
+`slipramp:promotions:write` and Operator or higher. Locks and windows require
 `slipramp:gates:manage` with Administrator for global policy and Operator or
 higher for Target and Stage policy. Overrides require Operator or higher and
 `slipramp:runs:override-gates` or `slipramp:promotions:override-gates`,
@@ -81,6 +84,38 @@ Sensitive contents additionally require an `operator` or `admin` Principal;
 the credential still uses the ordinary `slipramp:read` scope, matching the
 product API authorization contract. Expired or deleted contents remain visible
 as metadata but cannot be read.
+
+## Reviewing Promotions
+
+Use `list_promotions` with `{"status":"pending","cancellationState":"not-requested"}`
+to find open reviews. Optionally narrow the search with a `stageId` from
+`list_promotion_stages`. Pass the Slipramp `id` as `promotionId` to
+`get_promotion`. Check the destination Stage, target branch, base and
+candidate revisions, and expiry. To inspect the sensitive diffs, pass
+`gitDiffArtifactId` and `argoDiffArtifactId` separately as `artifactId` to
+`read_artifact`. Reading these diffs requires `slipramp:read` and Operator
+or higher.
+
+Call `decide_promotion` only when the user requests a decision for that
+Promotion. For example, to reject a candidate, send the following arguments.
+
+```json
+{
+  "promotionId": "018f90ff-9fd8-7b5f-b7e1-f32ff54c1201",
+  "decision": "rejected",
+  "comment": "The candidate removes the production ingress."
+}
+```
+
+Use `"decision":"approved"` to approve. Omit `comment` or supply a single
+line of 1 to 4096 characters without surrounding whitespace. The result
+includes the recorded decision, reviewer, and time. A decision is immutable.
+After an uncertain response, inspect `get_promotion` or retry with the same
+Principal, decision, and comment. Only pending, unexpired Promotions without
+a cancellation request accept new decisions.
+
+Approval permits Kargo to proceed once release Gates allow it. The separate
+`kargoOutcome` field appears when Slipramp observes a terminal Kargo outcome.
 
 ## Working with Gates
 
@@ -155,9 +190,10 @@ auth = "oauth"
 scopes = ["slipramp:read", "slipramp:runs:write"]
 ```
 
+For Promotion reviews, request `slipramp:read` and `slipramp:promotions:write`.
 For Gate operations, add the corresponding Gate scopes from the permissions
-section to the client configuration and enable them at your authorization
-server. After changing requested scopes, sign in again.
+section. Enable the requested scopes at your authorization server and sign in
+again after changing them.
 
 Start the authorization-code flow with the following command.
 

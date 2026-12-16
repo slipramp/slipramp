@@ -122,9 +122,9 @@ existing OIDC enrollment map. Configuration and domain authentication reject a
 different issuer so both login methods share one Principal and disabled state.
 
 MCP tools invoke the same domain services and role checks as product requests.
-Gate management, Run overrides, and Promotion overrides use their respective
-product scopes and role requirements. See [MCP.md](../MCP.md) for client setup and tool
-contracts.
+Promotion decisions use `slipramp:promotions:write` and require Operator or
+higher. Gate management and overrides retain their separate product scopes and
+role requirements. See [MCP.md](../MCP.md) for client setup and tool contracts.
 
 ## HTTP protections
 

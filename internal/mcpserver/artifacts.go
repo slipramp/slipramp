@@ -309,7 +309,7 @@ func newArtifactOutput(record artifact.Record) (artifactOutput, error) {
 }
 
 type readArtifactInput struct {
-	ArtifactID string `json:"artifactId" jsonschema:"Artifact UUID from list_run_artifacts."`
+	ArtifactID string `json:"artifactId" jsonschema:"Artifact UUID from list_run_artifacts or get_promotion."`
 	contentPageInput
 }
 

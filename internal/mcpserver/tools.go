@@ -4,20 +4,23 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"strings"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/slipramp/slipramp/internal/gate"
 	"github.com/slipramp/slipramp/internal/kubevalidate"
+	"github.com/slipramp/slipramp/internal/promotion"
 )
 
 var errInternalToolCall = errors.New("Slipramp could not complete the request") //nolint:staticcheck // Product name.
 
 type toolHandler struct {
 	stages                 StageInventory
-	promotions             PromotionInventory
+	promotions             PromotionReviewService
 	gateScopes             gate.ScopeService
 	gateOverrides          gate.OverrideStore
 	gateSources            gate.SourceSet
@@ -108,12 +111,51 @@ func (s *toolHandler) register(server *mcp.Server) {
 	}, s.listPromotionStages, nil)
 	addObservedTool(s, server, &mcp.Tool{
 		Name: "list_promotions", Title: "List Slipramp Promotions",
-		Description: "Find recent Promotions, optionally for one destination Stage. Use the Promotion ID to inspect eligible Gate overrides.",
+		Description: "Find Promotions by Stage, status, and cancellation state. For reviews use status pending " +
+			"and cancellationState not-requested. Use the ID with get_promotion or list_gate_overrides.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closedWorld},
 	}, s.listPromotions, func(input listPromotionsInput, _ promotionInventoryPage[promotionOutput]) []any {
 		return appendUUIDToolCallAttribute(nil, "stage_id", input.StageID)
 	})
-	s.registerGateTools(server)
+
+	// UUIDs are encoded as strings in product responses.
+	schemas := &jsonschema.ForOptions{TypeSchemas: map[reflect.Type]*jsonschema.Schema{
+		reflect.TypeFor[uuid.UUID](): {Type: "string", Format: "uuid"},
+	}}
+	review := toolSchema[promotionReviewOutput](schemas)
+	addObservedTool(s, server, &mcp.Tool{
+		Name: "get_promotion", Title: "Get a Slipramp Promotion",
+		Description: "Inspect the destination Stage, review state, revisions, and recorded decision. " +
+			"Use read_artifact with the Git and Argo CD diff Artifact IDs to review the changes.",
+		Annotations:  &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &closedWorld},
+		OutputSchema: review,
+	}, s.getPromotion, inputToolCallAttributes)
+
+	decision := toolSchema[decidePromotionInput](schemas)
+	decision.Properties["decision"].Enum = []any{string(promotion.DecisionApproved), string(promotion.DecisionRejected)}
+	decision.Properties["comment"].MinLength = new(1)
+	decision.Properties["comment"].MaxLength = new(4096)
+	addObservedTool(s, server, &mcp.Tool{
+		Name: "decide_promotion", Title: "Approve or reject a Slipramp Promotion",
+		Description: "Record an immutable decision on one pending Promotion. Approval lets Kargo proceed " +
+			"subject to release Gates. Retry only with the same decision and comment.",
+		Annotations:  &mcp.ToolAnnotations{DestructiveHint: &destructive, IdempotentHint: true},
+		InputSchema:  decision,
+		OutputSchema: review,
+	}, s.decidePromotion, inputToolCallAttributes)
+	s.registerGateTools(server, schemas)
+}
+
+func toolSchema[T any](options *jsonschema.ForOptions) *jsonschema.Schema {
+	schema, err := jsonschema.For[T](options)
+	if err != nil {
+		panic(err)
+	}
+	return schema
+}
+
+func inputToolCallAttributes[Input interface{ attributes() []any }, Output any](input Input, _ Output) []any {
+	return input.attributes()
 }
 
 func appendUUIDToolCallAttribute(attributes []any, name, value string) []any {

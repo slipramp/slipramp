@@ -22,6 +22,7 @@ import (
 var oauthScopes = [...]productidentity.Scope{
 	productidentity.ScopeRead,
 	productidentity.ScopeRunsWrite,
+	productidentity.ScopePromotionsWrite,
 	productidentity.ScopeGatesManage,
 	productidentity.ScopeRunsOverrideGates,
 	productidentity.ScopePromotionsOverrideGates,

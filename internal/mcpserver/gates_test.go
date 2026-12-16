@@ -100,17 +100,6 @@ func gateClient(t *testing.T, auth productidentity.Authentication, store *record
 	return connectTestClient(t, handler, testAPIKey)
 }
 
-func rejectedGateTool(t *testing.T, session *mcp.ClientSession, name string, args map[string]any, message string) {
-	t.Helper()
-	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
-	if err != nil || !result.IsError {
-		t.Fatalf("%s returned %v, %v; want tool error", name, result, err)
-	}
-	if len(result.Content) != 1 || !strings.Contains(result.Content[0].(*mcp.TextContent).Text, message) {
-		t.Fatalf("%s error = %v, want %q", name, result.Content, message)
-	}
-}
-
 func TestGatePolicyTools(t *testing.T) {
 	t.Parallel()
 	owner := uuid.New()
@@ -151,21 +140,21 @@ func TestGatePolicyTools(t *testing.T) {
 	if store.state.Window != nil || store.wakeups != 2 {
 		t.Fatalf("removed window = %#v, wakeups = %d", store.state.Window, store.wakeups)
 	}
-	rejectedGateTool(t, client, "get_gate_scope", map[string]any{"scope": "global", "ownerId": owner}, "omit ownerId")
-	rejectedGateTool(t, client, "get_gate_scope", map[string]any{"scope": "target"}, "UUID")
-	rejectedGateTool(t, client, "get_gate_scope", map[string]any{"scope": "repository"}, "scope must be")
+	requireToolError(t, client, "get_gate_scope", map[string]any{"scope": "global", "ownerId": owner}, "omit ownerId")
+	requireToolError(t, client, "get_gate_scope", map[string]any{"scope": "target"}, "UUID")
+	requireToolError(t, client, "get_gate_scope", map[string]any{"scope": "repository"}, "scope must be")
 	callTool(t, client, "lock_gate_scope", map[string]any{"scope": "global"})
 	if store.state.Lock == nil || store.state.Lock.Reason != "" {
 		t.Fatalf("lock without a reason = %#v", store.state.Lock)
 	}
-	rejectedGateTool(t, client, "lock_gate_scope", map[string]any{"scope": "global", "reason": strings.Repeat("a", 1025)}, gate.ErrLockReason.Error())
-	rejectedGateTool(t, client, "unlock_gate_scope", map[string]any{"scope": "global", "lockVersion": "bad"}, "lockVersion")
+	requireToolError(t, client, "lock_gate_scope", map[string]any{"scope": "global", "reason": strings.Repeat("a", 1025)}, gate.ErrLockReason.Error())
+	requireToolError(t, client, "unlock_gate_scope", map[string]any{"scope": "global", "lockVersion": "bad"}, "lockVersion")
 	set["window"] = gate.WeeklyWindow{TimeZone: "Local"}
-	rejectedGateTool(t, client, "set_gate_window", set, gate.ErrInvalidWindow.Error())
+	requireToolError(t, client, "set_gate_window", set, gate.ErrInvalidWindow.Error())
 	store.err = gate.ErrLockVersion
-	rejectedGateTool(t, client, "unlock_gate_scope", map[string]any{"scope": "global", "lockVersion": "1"}, gate.ErrLockVersion.Error())
+	requireToolError(t, client, "unlock_gate_scope", map[string]any{"scope": "global", "lockVersion": "1"}, gate.ErrLockVersion.Error())
 	store.err = errors.New("internal database detail")
-	rejectedGateTool(t, client, "get_gate_scope", stage, errInternalToolCall.Error())
+	requireToolError(t, client, "get_gate_scope", stage, errInternalToolCall.Error())
 }
 
 func TestGateOverrideTools(t *testing.T) {
@@ -209,9 +198,9 @@ func TestGateOverrideTools(t *testing.T) {
 				t.Fatalf("override without a reason = %#v", store.request)
 			}
 			store.err = gate.ErrOverrideConflict
-			rejectedGateTool(t, client, "override_gate", args, gate.ErrOverrideConflict.Error())
+			requireToolError(t, client, "override_gate", args, gate.ErrOverrideConflict.Error())
 			args["reason"] = strings.Repeat("a", 1025)
-			rejectedGateTool(t, client, "override_gate", args, gate.ErrOverrideInvalid.Error())
+			requireToolError(t, client, "override_gate", args, gate.ErrOverrideInvalid.Error())
 		})
 	}
 }
@@ -251,7 +240,7 @@ func TestGateToolsEnforceRoleAndScopes(t *testing.T) {
 			auth := testAuthentication(tc.scope)
 			auth.Principal.Role = tc.role
 			client := gateClient(t, auth, store, uuid.New())
-			rejectedGateTool(t, client, tc.tool, tc.args, tc.message)
+			requireToolError(t, client, tc.tool, tc.args, tc.message)
 			if store.calls != 0 {
 				t.Fatalf("unauthorized store calls = %d", store.calls)
 			}

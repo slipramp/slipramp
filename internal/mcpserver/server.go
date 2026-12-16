@@ -21,7 +21,7 @@ type GateStore interface {
 
 type Dependencies struct {
 	Stages                 StageInventory
-	Promotions             PromotionInventory
+	Promotions             PromotionReviewService
 	Gates                  GateStore
 	GateSources            gate.SourceSet
 	WindowWake             gate.EvaluationNotifier
@@ -54,7 +54,7 @@ func NewHTTP(dependencies Dependencies, options Options) (http.Handler, error) {
 		return nil, errors.New("MCP artifact service is required")
 	}
 	if dependencies.Stages == nil || dependencies.Promotions == nil {
-		return nil, errors.New("MCP Stage and Promotion inventories are required")
+		return nil, errors.New("MCP Stage inventory and Promotion review service are required")
 	}
 	if dependencies.Gates == nil || dependencies.GateEvaluatorProcessID == uuid.Nil {
 		return nil, errors.New("MCP Gate store and evaluator process ID are required")
@@ -106,6 +106,8 @@ func NewHTTP(dependencies Dependencies, options Options) (http.Handler, error) {
 				"reuse it only for the same request. Bind every declared input to a compatible Artifact ID from " +
 				"list_run_artifacts. Runs may change external infrastructure. Use read_run_log with " +
 				"nextOffsetBytes to page durable logs, and list_run_artifacts before reading Artifact contents. " +
+				"Use get_promotion to check the destination, revisions, and diff Artifact IDs before a decision. " +
+				"Call decide_promotion only when the user explicitly requests approval or rejection of that Promotion. " +
 				"Inspect policy with get_gate_scope. Use list_gate_overrides for the exact key and version on a " +
 				"waiting Run or Promotion. Change Gate policy or record an override only when the user requests it.",
 			Logger: protocolLogger,

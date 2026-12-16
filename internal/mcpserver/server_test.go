@@ -228,8 +228,10 @@ func TestHTTPTools(t *testing.T) {
 	wantTools := []string{
 		"cancel_run",
 		"create_run",
+		"decide_promotion",
 		"explain_target_action",
 		"get_gate_scope",
+		"get_promotion",
 		"get_run",
 		"list_gate_overrides",
 		"list_promotion_stages",
@@ -642,7 +644,7 @@ func TestSDKLoggerLevel(t *testing.T) {
 }
 
 func testDependencies(authentication productidentity.Authentication) Dependencies {
-	inventory := &recordingPromotionInventory{}
+	inventory := &recordingPromotions{}
 	return Dependencies{
 		Authentication: staticAuthenticator{authentication: authentication},
 		Catalogs:       &recordingCatalogs{}, Runs: &recordingRuns{}, Artifacts: &recordingArtifacts{},
@@ -715,6 +717,17 @@ func callTool(t *testing.T, session *mcp.ClientSession, name string, arguments m
 	}
 
 	return result
+}
+
+func requireToolError(t *testing.T, session *mcp.ClientSession, name string, args map[string]any, message string) {
+	t.Helper()
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
+	if err != nil || !result.IsError {
+		t.Fatalf("%s returned %v, %v; want tool error", name, result, err)
+	}
+	if len(result.Content) != 1 || !strings.Contains(result.Content[0].(*mcp.TextContent).Text, message) {
+		t.Fatalf("%s error = %v, want %q", name, result.Content, message)
+	}
 }
 
 func decodeStructuredContent(t *testing.T, result *mcp.CallToolResult, target any) {
