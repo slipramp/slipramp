@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
@@ -37,12 +38,6 @@ type receivedLogChunk struct {
 	contentType   string
 	authorization string
 	body          string
-}
-
-type httpDoerFunc func(request *http.Request) (*http.Response, error)
-
-func (f httpDoerFunc) Do(request *http.Request) (*http.Response, error) {
-	return f(request)
 }
 
 type roundTripperFunc func(request *http.Request) (*http.Response, error)
@@ -82,15 +77,47 @@ func TestServerClientUsesConfiguredHTTPTransport(t *testing.T) {
 	}
 }
 
+func TestServerClientLogSealTimeout(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		var timeout time.Duration
+		client, err := newServerClient(validConfig(), roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			deadline, ok := req.Context().Deadline()
+			if !ok {
+				t.Fatal("request has no deadline")
+			}
+			timeout = time.Until(deadline)
+			return &http.Response{StatusCode: http.StatusNoContent, Body: http.NoBody}, nil
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.Poll(t.Context()); err != nil || timeout != 35*time.Second {
+			t.Fatalf("poll timeout = %s, error = %v", timeout, err)
+		}
+		runID := uuid.New()
+		digest := emptyLogSummary().sha256
+		if err := client.SealLog(t.Context(), runID, 0, digest); err != nil || timeout != 2*time.Minute {
+			t.Fatalf("seal timeout = %s, error = %v", timeout, err)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		if err := client.SealLog(ctx, runID, 0, digest); err != nil || timeout != time.Second {
+			t.Fatalf("parent-limited seal timeout = %s, error = %v", timeout, err)
+		}
+	})
+}
+
 func TestServerClientEnrollsControllerCredential(t *testing.T) {
 	t.Parallel()
 
 	var enrollment receivedEnrollment
 	cfg := validConfig()
 	cfg.ServerURL = "https://slipramp.example.com/slipramp"
-	client, err := newServerClientWithHTTPClient(
+	client, err := newServerClient(
 		cfg,
-		httpDoerFunc(func(request *http.Request) (*http.Response, error) {
+		roundTripperFunc(func(request *http.Request) (*http.Response, error) {
 			body, readErr := io.ReadAll(request.Body)
 			if readErr != nil {
 				t.Fatalf("read request body: %v", readErr)
@@ -109,7 +136,7 @@ func TestServerClientEnrollsControllerCredential(t *testing.T) {
 		}),
 	)
 	if err != nil {
-		t.Fatalf("newServerClientWithHTTPClient() error = %v", err)
+		t.Fatalf("newServerClient() error = %v", err)
 	}
 	client.buildInfo.Version = "1.2.3"
 
@@ -135,9 +162,9 @@ func TestServerClientPollSendsAuthenticatedRequest(t *testing.T) {
 
 	cfg := validConfig()
 	cfg.ServerURL = "https://slipramp.example.com/slipramp"
-	client, err := newServerClientWithHTTPClient(
+	client, err := newServerClient(
 		cfg,
-		httpDoerFunc(func(request *http.Request) (*http.Response, error) {
+		roundTripperFunc(func(request *http.Request) (*http.Response, error) {
 			poll = receivedPoll{
 				method:        request.Method,
 				path:          request.URL.Path,
@@ -152,7 +179,7 @@ func TestServerClientPollSendsAuthenticatedRequest(t *testing.T) {
 		}),
 	)
 	if err != nil {
-		t.Fatalf("newServerClientWithHTTPClient() error = %v", err)
+		t.Fatalf("newServerClient() error = %v", err)
 	}
 
 	assignment, err := client.Poll(context.Background())
@@ -183,9 +210,9 @@ func TestServerClientPollSendsAuthenticatedRequest(t *testing.T) {
 func TestServerClientPollRejectsUnauthorizedResponse(t *testing.T) {
 	t.Parallel()
 
-	client, err := newServerClientWithHTTPClient(
+	client, err := newServerClient(
 		validConfig(),
-		httpDoerFunc(func(_ *http.Request) (*http.Response, error) {
+		roundTripperFunc(func(_ *http.Request) (*http.Response, error) {
 			return &http.Response{
 				StatusCode: http.StatusUnauthorized,
 				Body:       io.NopCloser(strings.NewReader("")),
@@ -193,7 +220,7 @@ func TestServerClientPollRejectsUnauthorizedResponse(t *testing.T) {
 		}),
 	)
 	if err != nil {
-		t.Fatalf("newServerClientWithHTTPClient() error = %v", err)
+		t.Fatalf("newServerClient() error = %v", err)
 	}
 
 	_, err = client.Poll(context.Background())
@@ -208,9 +235,9 @@ func TestServerClientSubmitsAuthenticatedKargoStageSnapshot(t *testing.T) {
 	var received receivedEnrollment
 	cfg := validConfig()
 	cfg.ServerURL = "https://slipramp.example.com/slipramp"
-	client, err := newServerClientWithHTTPClient(
+	client, err := newServerClient(
 		cfg,
-		httpDoerFunc(func(request *http.Request) (*http.Response, error) {
+		roundTripperFunc(func(request *http.Request) (*http.Response, error) {
 			body, readErr := io.ReadAll(request.Body)
 			if readErr != nil {
 				t.Fatalf("read request body: %v", readErr)
@@ -229,7 +256,7 @@ func TestServerClientSubmitsAuthenticatedKargoStageSnapshot(t *testing.T) {
 		}),
 	)
 	if err != nil {
-		t.Fatalf("newServerClientWithHTTPClient() error = %v", err)
+		t.Fatalf("newServerClient() error = %v", err)
 	}
 
 	snapshotID := uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1905")
@@ -255,9 +282,9 @@ func TestServerClientReportsAuthenticatedKargoPromotionDispatch(t *testing.T) {
 	var received receivedEnrollment
 	cfg := validConfig()
 	cfg.ServerURL = "https://slipramp.example.com/slipramp"
-	client, err := newServerClientWithHTTPClient(
+	client, err := newServerClient(
 		cfg,
-		httpDoerFunc(func(request *http.Request) (*http.Response, error) {
+		roundTripperFunc(func(request *http.Request) (*http.Response, error) {
 			body, readErr := io.ReadAll(request.Body)
 			if readErr != nil {
 				t.Fatalf("read request body: %v", readErr)
@@ -276,7 +303,7 @@ func TestServerClientReportsAuthenticatedKargoPromotionDispatch(t *testing.T) {
 		}),
 	)
 	if err != nil {
-		t.Fatalf("newServerClientWithHTTPClient() error = %v", err)
+		t.Fatalf("newServerClient() error = %v", err)
 	}
 
 	promotionID := uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1962")
@@ -308,9 +335,9 @@ func TestServerClientReportsAuthenticatedKargoPromotionReconciliation(t *testing
 	var received receivedEnrollment
 	cfg := validConfig()
 	cfg.ServerURL = "https://slipramp.example.com/slipramp"
-	client, err := newServerClientWithHTTPClient(
+	client, err := newServerClient(
 		cfg,
-		httpDoerFunc(func(request *http.Request) (*http.Response, error) {
+		roundTripperFunc(func(request *http.Request) (*http.Response, error) {
 			body, readErr := io.ReadAll(request.Body)
 			if readErr != nil {
 				t.Fatalf("read request body: %v", readErr)
@@ -329,7 +356,7 @@ func TestServerClientReportsAuthenticatedKargoPromotionReconciliation(t *testing
 		}),
 	)
 	if err != nil {
-		t.Fatalf("newServerClientWithHTTPClient() error = %v", err)
+		t.Fatalf("newServerClient() error = %v", err)
 	}
 
 	promotionID := uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1965")
@@ -363,9 +390,9 @@ func TestServerClientAppendsAuthenticatedRunLogChunk(t *testing.T) {
 	var chunk receivedLogChunk
 	cfg := validConfig()
 	cfg.ServerURL = "https://slipramp.example.com/slipramp"
-	client, err := newServerClientWithHTTPClient(
+	client, err := newServerClient(
 		cfg,
-		httpDoerFunc(func(request *http.Request) (*http.Response, error) {
+		roundTripperFunc(func(request *http.Request) (*http.Response, error) {
 			body, readErr := io.ReadAll(request.Body)
 			if readErr != nil {
 				t.Fatalf("read request body: %v", readErr)
@@ -386,7 +413,7 @@ func TestServerClientAppendsAuthenticatedRunLogChunk(t *testing.T) {
 		}),
 	)
 	if err != nil {
-		t.Fatalf("newServerClientWithHTTPClient() error = %v", err)
+		t.Fatalf("newServerClient() error = %v", err)
 	}
 
 	runID := uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1200")
@@ -412,9 +439,9 @@ func TestServerClientReturnsTerminalLogCursor(t *testing.T) {
 			t.Parallel()
 
 			digest := strings.Repeat("a", 64)
-			client, err := newServerClientWithHTTPClient(
+			client, err := newServerClient(
 				validConfig(),
-				httpDoerFunc(func(*http.Request) (*http.Response, error) {
+				roundTripperFunc(func(*http.Request) (*http.Response, error) {
 					body := fmt.Sprintf(`{"nextOffsetBytes":12,"state":%q}`, state)
 					if state == "sealed" {
 						body = fmt.Sprintf(
@@ -431,7 +458,7 @@ func TestServerClientReturnsTerminalLogCursor(t *testing.T) {
 				}),
 			)
 			if err != nil {
-				t.Fatalf("newServerClientWithHTTPClient() error = %v", err)
+				t.Fatalf("newServerClient() error = %v", err)
 			}
 
 			cursor, err := client.GetLogCursor(context.Background(), uuid.New())
@@ -457,9 +484,9 @@ func TestServerClientFailsRunLog(t *testing.T) {
 	var request *http.Request
 	cfg := validConfig()
 	cfg.ServerURL = "https://slipramp.example.com/slipramp"
-	client, err := newServerClientWithHTTPClient(
+	client, err := newServerClient(
 		cfg,
-		httpDoerFunc(func(received *http.Request) (*http.Response, error) {
+		roundTripperFunc(func(received *http.Request) (*http.Response, error) {
 			request = received
 
 			return &http.Response{
@@ -469,7 +496,7 @@ func TestServerClientFailsRunLog(t *testing.T) {
 		}),
 	)
 	if err != nil {
-		t.Fatalf("newServerClientWithHTTPClient() error = %v", err)
+		t.Fatalf("newServerClient() error = %v", err)
 	}
 
 	if err := client.FailLog(context.Background(), runID); err != nil {
@@ -528,9 +555,9 @@ func TestServerClientClassifiesFailures(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/%d", test.name, outcome.status), func(t *testing.T) {
 				t.Parallel()
 
-				client, err := newServerClientWithHTTPClient(
+				client, err := newServerClient(
 					validConfig(),
-					httpDoerFunc(func(*http.Request) (*http.Response, error) {
+					roundTripperFunc(func(*http.Request) (*http.Response, error) {
 						return &http.Response{
 							StatusCode: outcome.status,
 							Body:       io.NopCloser(strings.NewReader("")),
@@ -538,7 +565,7 @@ func TestServerClientClassifiesFailures(t *testing.T) {
 					}),
 				)
 				if err != nil {
-					t.Fatalf("newServerClientWithHTTPClient() error = %v", err)
+					t.Fatalf("newServerClient() error = %v", err)
 				}
 
 				err = test.call(client)

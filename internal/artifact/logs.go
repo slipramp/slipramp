@@ -302,32 +302,25 @@ func (s *Service) copyLogContents(ctx context.Context, artifactID uuid.UUID, des
 		return 0, err
 	}
 
+	// Sealing must stop at the end of this snapshot even while the log is open.
 	var offset int64
-	for _, chunk := range chunks {
-		if chunk.OffsetBytes != offset {
+	for len(chunks) > 0 {
+		if chunks[0].OffsetBytes != offset {
 			return offset, fmt.Errorf("log chunk gap at byte %d", offset)
 		}
-		object, err := s.contents.Open(ctx, chunk.ObjectKey)
+		batch, remaining, err := s.readLogBatch(ctx, offset, chunks)
 		if err != nil {
 			return offset, err
 		}
-		written, copyErr := io.Copy(destination, object.Body)
-		closeErr := object.Body.Close()
-		if copyErr != nil {
-			return offset, copyErr
+		written, err := destination.Write(batch.Contents)
+		offset += int64(written)
+		if err != nil {
+			return offset, err
 		}
-		if closeErr != nil {
-			return offset, closeErr
+		if written != len(batch.Contents) {
+			return offset, io.ErrShortWrite
 		}
-		if written != chunk.SizeBytes {
-			return offset, fmt.Errorf(
-				"log chunk at byte %d has size %d, expected %d",
-				chunk.OffsetBytes,
-				written,
-				chunk.SizeBytes,
-			)
-		}
-		offset = chunk.EndOffset()
+		chunks = remaining
 	}
 
 	return offset, nil

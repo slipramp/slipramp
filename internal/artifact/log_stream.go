@@ -108,35 +108,17 @@ func (s *durableLogStream) next() (LogStreamChunk, error) {
 			}
 			s.pending = chunks
 		}
-		result := LogStreamChunk{OffsetBytes: s.cursor, NextOffsetBytes: s.cursor}
-		selected := make([]LogChunk, 0, min(len(s.pending), maximumLogStreamSourceReads))
-		selectionCursor := s.cursor
-		var resultSize int64
-		for sourceReads := 0; len(s.pending) > 0 && sourceReads < maximumLogStreamSourceReads; {
-			chunk := s.pending[0]
-			if chunk.EndOffset() <= selectionCursor {
-				s.pending = s.pending[1:]
-				continue
-			}
-			if chunk.OffsetBytes > selectionCursor {
-				return LogStreamChunk{}, fmt.Errorf("log chunk gap at byte %d", selectionCursor)
-			}
-
-			remainingBytes := chunk.EndOffset() - selectionCursor
-			if resultSize > 0 && resultSize+remainingBytes > MaxLogChunkSizeBytes {
-				break
-			}
-
+		for len(s.pending) > 0 && s.pending[0].EndOffset() <= s.cursor {
 			s.pending = s.pending[1:]
-			selected = append(selected, chunk)
-			resultSize += remainingBytes
-			result.NextOffsetBytes = chunk.EndOffset()
-			selectionCursor = chunk.EndOffset()
-			sourceReads++
 		}
-		if len(selected) > 0 {
-			result.Contents = make([]byte, 0, resultSize)
-			return s.readChunks(result, selected)
+		if len(s.pending) > 0 {
+			batch, remaining, err := s.service.readLogBatch(s.ctx, s.cursor, s.pending)
+			if err != nil {
+				return LogStreamChunk{}, err
+			}
+			s.cursor = batch.NextOffsetBytes
+			s.pending = remaining
+			return batch, nil
 		}
 
 		record, err := s.service.artifacts.GetArtifact(s.ctx, s.artifactID)
@@ -165,11 +147,45 @@ func (s *durableLogStream) next() (LogStreamChunk, error) {
 	}
 }
 
-func (s *durableLogStream) readChunks(
+// readLogBatch reads a bounded prefix of the listed chunks without waiting for
+// more data. Only a reconnecting stream can start partway through the first chunk.
+func (s *Service) readLogBatch(
+	ctx context.Context,
+	offset int64,
+	chunks []LogChunk,
+) (LogStreamChunk, []LogChunk, error) {
+	nextOffset := min(offset, chunks[0].OffsetBytes)
+	count := 0
+	for count < len(chunks) && count < maximumLogStreamSourceReads {
+		chunk := chunks[count]
+		if chunk.OffsetBytes != nextOffset {
+			return LogStreamChunk{}, nil, fmt.Errorf("log chunk gap at byte %d", nextOffset)
+		}
+		if chunk.SizeBytes <= 0 || chunk.SizeBytes > MaxLogChunkSizeBytes {
+			return LogStreamChunk{}, nil, fmt.Errorf("invalid log chunk size %d at byte %d", chunk.SizeBytes, nextOffset)
+		}
+		if count > 0 && chunk.EndOffset()-offset > MaxLogChunkSizeBytes {
+			break
+		}
+		nextOffset = chunk.EndOffset()
+		count++
+	}
+
+	result := LogStreamChunk{
+		OffsetBytes:     offset,
+		NextOffsetBytes: nextOffset,
+		Contents:        make([]byte, 0, nextOffset-offset),
+	}
+	batch, err := s.readChunks(ctx, result, chunks[:count])
+	return batch, chunks[count:], err
+}
+
+func (s *Service) readChunks(
+	ctx context.Context,
 	result LogStreamChunk,
 	chunks []LogChunk,
 ) (LogStreamChunk, error) {
-	ctx, cancel := context.WithCancel(s.ctx)
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
 	results := make([][]byte, len(chunks))
@@ -216,19 +232,17 @@ func (s *durableLogStream) readChunks(
 	for _, contents := range results {
 		result.Contents = append(result.Contents, contents...)
 	}
-	s.cursor = result.NextOffsetBytes
-
 	return result, nil
 }
 
-func (s *durableLogStream) readChunk(ctx context.Context, chunk LogChunk, cursor int64) ([]byte, error) {
-	object, err := s.service.contents.Open(ctx, chunk.ObjectKey)
+func (s *Service) readChunk(ctx context.Context, chunk LogChunk, cursor int64) ([]byte, error) {
+	object, err := s.contents.Open(ctx, chunk.ObjectKey)
 	if err != nil {
 		return nil, logStreamSourceError("open log chunk", err)
 	}
 	closeBody := sync.OnceValue(object.Body.Close)
 	stopClose := context.AfterFunc(ctx, func() { _ = closeBody() })
-	contents, readErr := io.ReadAll(object.Body)
+	contents, readErr := io.ReadAll(io.LimitReader(object.Body, chunk.SizeBytes+1))
 	stopClose()
 	closeErr := closeBody()
 	if err := ctx.Err(); err != nil {

@@ -67,7 +67,7 @@ func testControllerObservesEviction(t *testing.T, restart bool) {
 	logs := &memoryLogReporter{}
 	state := run.ObservationTransitionState{Phase: run.PhaseAssigned}
 	var received api.RunObservation
-	transport := httpDoerFunc(func(req *http.Request) (*http.Response, error) {
+	transport := roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 		var report api.RunObservation
 		if err := json.NewDecoder(req.Body).Decode(&report); err != nil {
 			t.Errorf("decode Run observation: %v", err)
@@ -101,7 +101,7 @@ func testControllerObservesEviction(t *testing.T, restart bool) {
 		response.WriteHeader(http.StatusNoContent)
 		return response.Result(), nil
 	})
-	reports, err := newServerClientWithHTTPClient(validConfig(), transport)
+	reports, err := newServerClient(validConfig(), transport)
 	if err != nil {
 		t.Fatal(err)
 	}

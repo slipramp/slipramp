@@ -146,13 +146,17 @@ func TestArtifactTransferIntegration(t *testing.T) {
 	}
 
 	logContents := []byte("first line\nsecond line\n")
-	if err := service.AppendLogChunk(ctx, artifact.AppendLogChunkRequest{
-		ExecutionID: runID,
-		ClusterName: "colo",
-		OffsetBytes: 0,
-		Contents:    logContents,
-	}); err != nil {
-		t.Fatalf("AppendLogChunk() error = %v", err)
+	var offset int64
+	for line := range bytes.Lines(logContents) {
+		if err := service.AppendLogChunk(ctx, artifact.AppendLogChunkRequest{
+			ExecutionID: runID,
+			ClusterName: "colo",
+			OffsetBytes: offset,
+			Contents:    line,
+		}); err != nil {
+			t.Fatalf("AppendLogChunk(%d) error = %v", offset, err)
+		}
+		offset += int64(len(line))
 	}
 	logDigest := sha256.Sum256(logContents)
 	encodedLogDigest := hex.EncodeToString(logDigest[:])

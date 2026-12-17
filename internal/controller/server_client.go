@@ -15,7 +15,11 @@ import (
 	"github.com/slipramp/slipramp/internal/api"
 )
 
-const pollRequestTimeout = 35 * time.Second
+const (
+	pollRequestTimeout = 35 * time.Second
+	// A seal verifies every stored chunk before the Server can acknowledge it.
+	logSealRequestTimeout = 2 * time.Minute
+)
 
 type controllerAPI interface {
 	EnrollControllerWithResponse(
@@ -90,6 +94,7 @@ type serverClient struct {
 	enrollmentToken string
 	buildInfo       api.ControllerBuildInfo
 	api             controllerAPI
+	sealAPI         controllerAPI
 }
 
 func optionalStringValue(value *string) string {
@@ -140,7 +145,7 @@ func (c *serverClient) FailLog(ctx context.Context, executionID uuid.UUID) error
 }
 
 func (c *serverClient) SealLog(ctx context.Context, executionID uuid.UUID, sizeBytes int64, digest string) error {
-	response, err := c.api.SealExecutionLogWithResponse(
+	response, err := c.sealAPI.SealExecutionLogWithResponse(
 		ctx,
 		executionID,
 		api.LogSeal{SizeBytes: sizeBytes, Sha256: digest},
@@ -180,18 +185,18 @@ func (c *serverClient) AppendLogChunk(ctx context.Context, executionID uuid.UUID
 }
 
 func newServerClient(cfg Config, transport http.RoundTripper) (*serverClient, error) {
-	httpClient := &http.Client{
-		Transport: transport,
-		Timeout:   pollRequestTimeout,
+	newAPI := func(timeout time.Duration) (*api.ClientWithResponses, error) {
+		httpClient := &http.Client{Transport: transport, Timeout: timeout}
+		return api.NewClientWithResponses(cfg.ServerURL, api.WithHTTPClient(httpClient))
 	}
 
-	return newServerClientWithHTTPClient(cfg, httpClient)
-}
-
-func newServerClientWithHTTPClient(cfg Config, httpClient api.HttpRequestDoer) (*serverClient, error) {
-	client, err := api.NewClientWithResponses(cfg.ServerURL, api.WithHTTPClient(httpClient))
+	client, err := newAPI(pollRequestTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("create Server API client: %w", err)
+	}
+	sealClient, err := newAPI(logSealRequestTimeout)
+	if err != nil {
+		return nil, fmt.Errorf("create log seal API client: %w", err)
 	}
 
 	return &serverClient{
@@ -200,6 +205,7 @@ func newServerClientWithHTTPClient(cfg Config, httpClient api.HttpRequestDoer) (
 		enrollmentToken: cfg.EnrollmentToken,
 		buildInfo:       api.ControllerBuildInfo{Version: "dev"},
 		api:             client,
+		sealAPI:         sealClient,
 	}, nil
 }
 
