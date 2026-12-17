@@ -33,6 +33,9 @@ Before reporting a terminal outcome, the Controller gives each seal request
 two minutes to complete. The Server reads the committed chunks in bounded
 parallel batches and verifies the final byte size and SHA-256 digest in offset
 order. Verification stops at the end of the snapshot, even while the log is open.
+If shutdown interrupts sealing, the Controller retries the same size and digest.
+The Server acknowledges a new or matching seal with HTTP 204. An empty HTTP
+200 leaves the seal unconfirmed and triggers a retry.
 
 If the source disappears after a durable prefix, the log enters `failed` without
 a digest. Failed prefixes remain streamable as incomplete evidence but are not

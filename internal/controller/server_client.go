@@ -155,12 +155,15 @@ func (c *serverClient) SealLog(ctx context.Context, executionID uuid.UUID, sizeB
 		return serverRequestError("seal Run log", err)
 	}
 
-	switch response.StatusCode() {
-	case http.StatusNoContent:
-		return nil
-	default:
+	// Shutdown can leave an empty HTTP 200 when the seal handler returns
+	// without writing a response. Only a 204 acknowledges the idempotent seal.
+	if response.StatusCode() == http.StatusOK && len(response.Body) == 0 {
+		return &serverResponseError{operation: "seal Run log", statusCode: http.StatusOK, kind: serverFailureRetryable}
+	}
+	if response.StatusCode() != http.StatusNoContent {
 		return newServerResponseError("seal Run log", response.StatusCode())
 	}
+	return nil
 }
 
 func (c *serverClient) AppendLogChunk(ctx context.Context, executionID uuid.UUID, offsetBytes int64, contents []byte) error {

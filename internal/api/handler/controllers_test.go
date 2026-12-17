@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -936,6 +938,49 @@ func TestControllerRunLogChunkMapsFailures(t *testing.T) {
 				t.Error("internal error details were exposed in the problem response")
 			}
 		})
+	}
+}
+
+type interruptedLogSeal struct {
+	ArtifactService
+	shutdown context.CancelFunc
+}
+
+func (s interruptedLogSeal) SealLog(ctx context.Context, _ artifact.SealLogRequest) error {
+	s.shutdown()
+	return ctx.Err()
+}
+
+func TestShutdownDuringLogSealAbortsResponse(t *testing.T) {
+	t.Parallel()
+
+	lifecycle, shutdown := context.WithCancel(t.Context())
+	defer shutdown()
+	handler := NewHTTP(Dependencies{
+		ControllerIdentities: controllerIdentityFor("controller-token", "colo"),
+		Artifacts:            interruptedLogSeal{shutdown: shutdown},
+	}, HTTPOptions{})
+	server := httptest.NewUnstartedServer(handler)
+	server.Config.BaseContext = func(net.Listener) context.Context { return lifecycle }
+	server.Start()
+	defer server.Close()
+
+	url := server.URL + "/controller/v1/executions/" + uuid.NewString() + "/log"
+	body := strings.NewReader(`{"sizeBytes":1,"sha256":"` + strings.Repeat("a", 64) + `"}`)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Authorization", "Bearer controller-token")
+
+	response, err := server.Client().Do(request)
+	if err == nil {
+		_ = response.Body.Close()
+		t.Fatalf("interrupted seal returned HTTP %d, want an aborted response", response.StatusCode)
+	}
+	if lifecycle.Err() == nil || !errors.Is(err, io.EOF) {
+		t.Fatalf("shutdown error = %v, seal request error = %v", lifecycle.Err(), err)
 	}
 }
 

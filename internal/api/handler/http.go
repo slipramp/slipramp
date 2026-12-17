@@ -40,7 +40,9 @@ func newHTTP(dependencies Dependencies, options HTTPOptions) *operationRouter {
 	}
 	responseErrorHandler := func(writer http.ResponseWriter, request *http.Request, err error) {
 		if request.Context().Err() != nil {
-			return
+			// Server shutdown can cancel a request while its client is still
+			// connected. Returning here would let net/http send an implicit 200.
+			panic(http.ErrAbortHandler)
 		}
 
 		if options.Logger != nil {

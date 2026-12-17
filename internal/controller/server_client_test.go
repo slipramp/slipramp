@@ -525,6 +525,12 @@ func TestServerClientClassifiesFailures(t *testing.T) {
 			},
 		},
 		{
+			name: "log seal",
+			call: func(client *serverClient) error {
+				return client.SealLog(t.Context(), uuid.New(), 0, emptyLogSummary().sha256)
+			},
+		},
+		{
 			name: "observation",
 			call: func(client *serverClient) error {
 				return client.ReportObservation(
