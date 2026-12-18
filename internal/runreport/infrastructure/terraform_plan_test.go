@@ -25,7 +25,7 @@ func TestDecodeInfrastructurePlanFixtures(t *testing.T) {
 			name: "empty_plan",
 			check: func(t *testing.T, report InfrastructurePlanReport, _ []byte) {
 				t.Helper()
-				if report.ToolVersion != "1.14.2" || report.Summary.ResourceChanges.Total != 0 ||
+				if !report.Summary.NoOp || report.ToolVersion != "1.14.2" || report.Summary.ResourceChanges.Total != 0 ||
 					report.Summary.DriftedResources != 0 || report.Summary.Checks.Total != 0 ||
 					report.Summary.OutputChanges.Total != 0 {
 					t.Errorf("report = %#v", report)
@@ -135,7 +135,7 @@ func TestDecodeOpenTofuPlanFixture(t *testing.T) {
 		t.Errorf("report metadata = %#v", report.Envelope)
 	}
 	wantCounts := InfrastructureActionCounts{Total: 1, Forget: 1}
-	if report.Summary.ResourceChanges != wantCounts || len(report.ResourceChanges) != 1 ||
+	if report.Summary.NoOp || report.Summary.ResourceChanges != wantCounts || len(report.ResourceChanges) != 1 ||
 		report.ResourceChanges[0].Action != InfrastructureActionForget {
 		t.Errorf("report changes = %#v, summary = %#v", report.ResourceChanges, report.Summary)
 	}
@@ -151,6 +151,44 @@ func TestDecodeOpenTofuPlanFixture(t *testing.T) {
 		if bytes.Contains(encoded, []byte(sourceValue)) {
 			t.Errorf("encoded projection retained source value %q", sourceValue)
 		}
+	}
+}
+
+func TestInfrastructurePlanNoOp(t *testing.T) {
+	t.Parallel()
+
+	const resource = `"address":"example.main","mode":"managed","type":"example","name":"main","provider_name":"example",`
+	const unchanged = `"change":{"actions":["no-op"]}`
+	for _, tc := range []struct {
+		name   string
+		fields string
+		noOp   bool
+	}{
+		{"empty changes", `"resource_changes":[]`, true},
+		{"empty OpenTofu plan", `"planned_values":{},"errored":false`, true},
+		{"unchanged resource", `"resource_changes":[{` + resource + unchanged + `}]`, true},
+		{"unchanged output", `"output_changes":{"ip":{"actions":["no-op"]}}`, true},
+		{"output change", `"output_changes":{"ip":{"actions":["update"]}}`, false},
+		{"read", `"resource_changes":[{` + resource + `"change":{"actions":["read"]}}]`, false},
+		{"move", `"resource_changes":[{` + resource + `"previous_address":"example.old",` + unchanged + `}]`, false},
+		{"import", `"resource_changes":[{` + resource + `"change":{"actions":["no-op"],"importing":{"id":"x"}}}]`, false},
+		{"drift without applyable", `"resource_changes":[],"resource_drift":[{` + resource + unchanged + `}]`, false},
+		{"action", `"resource_changes":[],"action_invocations":[{}]`, false},
+		{"deferred", `"resource_changes":[],"deferred_changes":[{}]`, false},
+		{"applyable", `"resource_changes":[],"applyable":true`, false},
+		{"incomplete", `"resource_changes":[],"complete":false`, false},
+		{"errored", `"resource_changes":[],"errored":true`, false},
+		{"checks alone", `"checks":[]`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			report, err := DecodeTerraformPlan(strings.NewReader(`{"format_version":"1.2",` + tc.fields + `}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if report.Summary.NoOp != tc.noOp {
+				t.Errorf("NoOp = %t, want %t", report.Summary.NoOp, tc.noOp)
+			}
+		})
 	}
 }
 

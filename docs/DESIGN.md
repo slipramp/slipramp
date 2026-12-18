@@ -40,8 +40,9 @@ explicitly requested.
 - PostgreSQL is authoritative for product state, history, scheduling, identity,
   and Artifact metadata. S3-compatible storage holds Artifact bytes only.
 - Every Run is an immutable execution snapshot. A manual, API, dependency, or per-commit
-  Git plan/apply Run owns two sequential Jobs and binds the plan output to apply by Artifact
-  ID and digest. Jobs clone the exact Git commit
+  Git plan/apply Run starts with a plan Job. A confirmed Terraform or OpenTofu
+  no-op finishes the Run there. Otherwise, a successful plan supplies the
+  apply Job with Artifacts bound by ID and digest. Jobs clone the exact Git commit
   directly; repository archives and source bundles are never copied through
   PostgreSQL or object storage.
 - Controller delivery is at least once and idempotent through deterministic Run

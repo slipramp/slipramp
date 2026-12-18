@@ -71,28 +71,48 @@ func (q *Queries) FinishRunAfterPlan(ctx context.Context, arg FinishRunAfterPlan
 	return err
 }
 
-const getSealedPlanOutput = `-- name: GetSealedPlanOutput :one
-SELECT id, sha256 FROM artifacts
-WHERE run_id = $1 AND execution_kind = 'plan' AND kind = 'output' AND name = $2
-  AND state = 'sealed' AND retention_state = 'retained'
-FOR SHARE
+const listSealedPlanOutputs = `-- name: ListSealedPlanOutputs :many
+SELECT a.id, a.name, a.sha256, r.kind AS report_kind,
+       coalesce(r.summary->'noOp' = 'true'::jsonb, false)::boolean AS no_op
+FROM artifacts a
+LEFT JOIN artifact_reports r ON r.artifact_id = a.id
+WHERE a.run_id = $1 AND a.execution_kind = 'plan' AND a.kind = 'output'
+  AND a.state = 'sealed' AND a.retention_state = 'retained'
+FOR SHARE OF a
 `
 
-type GetSealedPlanOutputParams struct {
-	RunID pgtype.UUID
-	Name  string
+type ListSealedPlanOutputsRow struct {
+	ID         pgtype.UUID
+	Name       string
+	Sha256     *string
+	ReportKind *string
+	NoOp       bool
 }
 
-type GetSealedPlanOutputRow struct {
-	ID     pgtype.UUID
-	Sha256 *string
-}
-
-func (q *Queries) GetSealedPlanOutput(ctx context.Context, arg GetSealedPlanOutputParams) (GetSealedPlanOutputRow, error) {
-	row := q.db.QueryRow(ctx, getSealedPlanOutput, arg.RunID, arg.Name)
-	var i GetSealedPlanOutputRow
-	err := row.Scan(&i.ID, &i.Sha256)
-	return i, err
+func (q *Queries) ListSealedPlanOutputs(ctx context.Context, runID pgtype.UUID) ([]ListSealedPlanOutputsRow, error) {
+	rows, err := q.db.Query(ctx, listSealedPlanOutputs, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSealedPlanOutputsRow
+	for rows.Next() {
+		var i ListSealedPlanOutputsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Sha256,
+			&i.ReportKind,
+			&i.NoOp,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const queueRunApply = `-- name: QueueRunApply :exec

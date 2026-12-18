@@ -69,6 +69,7 @@ type InfrastructurePlanReport struct {
 
 type InfrastructurePlanSummary struct {
 	reportKind       model.Kind
+	NoOp             bool                       `json:"noOp,omitempty"`
 	ResourceChanges  InfrastructureActionCounts `json:"resourceChanges"`
 	DriftedResources int                        `json:"driftedResources"`
 	Checks           InfrastructureCheckCounts  `json:"checks"`
@@ -169,6 +170,12 @@ type infrastructurePlanSource struct {
 	ResourceDrift    []infrastructureResourceChangeSource  `json:"resource_drift"`
 	OutputChanges    map[string]infrastructureChangeSource `json:"output_changes"`
 	Checks           []infrastructureCheckSource           `json:"checks"`
+
+	// Only presence matters for no-op detection. Discard the contents.
+	PlannedValues             *struct{}  `json:"planned_values"`
+	ActionInvocations         []struct{} `json:"action_invocations"`
+	DeferredChanges           []struct{} `json:"deferred_changes"`
+	DeferredActionInvocations []struct{} `json:"deferred_action_invocations"`
 }
 
 type infrastructureResourceChangeSource struct {
@@ -185,7 +192,8 @@ type infrastructureResourceChangeSource struct {
 }
 
 type infrastructureChangeSource struct {
-	Actions []string `json:"actions"`
+	Actions   []string  `json:"actions"`
+	Importing *struct{} `json:"importing"`
 }
 
 type infrastructureCheckSource struct {
@@ -355,6 +363,7 @@ func decodeInfrastructurePlan(
 		}
 	}
 
+	report.Summary.NoOp = document.isNoOp(report.Summary)
 	slices.SortFunc(report.ResourceChanges, compareInfrastructureResourceChanges)
 	slices.SortFunc(report.ResourceDrift, compareInfrastructureResourceChanges)
 	if _, err := model.Encode(report); err != nil {
@@ -362,6 +371,32 @@ func decodeInfrastructurePlan(
 	}
 
 	return report, nil
+}
+
+func (p infrastructurePlanSource) isNoOp(summary InfrastructurePlanSummary) bool {
+	if (p.Errored != nil && *p.Errored) || (p.Complete != nil && !*p.Complete) ||
+		(p.Applyable != nil && *p.Applyable) {
+		return false
+	}
+	if summary.ResourceChanges.Total != summary.ResourceChanges.NoOp ||
+		summary.OutputChanges.Total != summary.OutputChanges.NoOp ||
+		len(p.ActionInvocations)+len(p.DeferredChanges)+len(p.DeferredActionInvocations) != 0 {
+		return false
+	}
+
+	// Imports and moves can require a state update even with a no-op action.
+	for _, resource := range p.ResourceChanges {
+		if resource.PreviousAddress != "" || resource.Change.Importing != nil {
+			return false
+		}
+	}
+
+	// OpenTofu omits applyable and can omit both empty change collections.
+	// Without applyable, drift could represent a refresh-only plan.
+	if p.Applyable == nil {
+		return len(p.ResourceDrift) == 0 && (p.ResourceChanges != nil || p.OutputChanges != nil || p.PlannedValues != nil)
+	}
+	return true
 }
 
 func (r InfrastructurePlanReport) Metadata() model.Envelope {

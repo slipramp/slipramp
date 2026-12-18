@@ -67,7 +67,7 @@ creation. Apply can access only its own plan bindings.
 plan's declared outputs. The Server binds the sealed Artifact ID and SHA-256
 digest before queuing apply. The Harness downloads it using apply's execution
 token and verifies the digest before installing the file at `mountPath`.
-The Run owns separate `plan-log` and `apply-log` Artifacts. The Run log stream
+The Run owns a `plan-log` and, when apply runs, an `apply-log`. The Run log stream
 defaults to the current execution. A client can select a retained log by
 Artifact ID and reuse that ID with its byte offset when reconnecting. Sealed
 logs can also be downloaded by ID.
@@ -99,7 +99,8 @@ expiry. Superseded sources follow normal Run Artifact retention.
 
 All declaring Actions on a Target share one current reference. Recording a
 successful command or apply replaces the reference atomically with the Run
-outcome, so an empty object clears all keys. Failed, canceled, replayed,
+outcome, so an empty object clears all keys. A [no-op plan](./plan-apply-runs.md#no-op-plans)
+skips the apply Job and leaves the current set in place. Failed, canceled, replayed,
 off-branch and pull request executions leave the set unchanged. Catalog
 activation clears the reference if the publishing Action retires its
 declaration. Removing the Target or Repository also clears it.
@@ -135,7 +136,8 @@ successful terminal Run observation updates the references for its sealed,
 published outputs in the same transaction as the outcome. The most recently
 recorded success supplies the value, including when multiple Runs overlap.
 Replayed observations and unsuccessful Runs leave the publication intact.
-For phased Actions, a declared plan output becomes current when apply succeeds.
+For phased Actions, a published plan file becomes current when apply succeeds
+or a no-op plan finishes the Run successfully.
 Runs checking out a pull request head different from their catalog commit
 leave tracked-branch publications intact.
 Catalog activation removes retired declarations and releases their current Artifacts.

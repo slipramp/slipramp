@@ -23,6 +23,7 @@ import (
 	"github.com/slipramp/slipramp/internal/harness"
 	"github.com/slipramp/slipramp/internal/objectstore"
 	"github.com/slipramp/slipramp/internal/run"
+	"github.com/slipramp/slipramp/internal/runreport/infrastructure"
 )
 
 type planTestContents map[string][]byte
@@ -162,29 +163,130 @@ func TestReviewedPlanApplyIntegration(t *testing.T) {
 	}
 }
 
+func TestNoOpPlanIntegration(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		mediaType string
+		review    string
+		report    string
+	}{
+		{
+			name: "Terraform with review", mediaType: infrastructure.TerraformPlanMediaType, review: catalog.ReviewRequired,
+			report: `{"format_version":"1.2","applyable":false,"complete":true,"errored":false}`,
+		},
+		{
+			name: "OpenTofu without review", mediaType: infrastructure.OpenTofuPlanMediaType,
+			report: `{"format_version":"1.2","output_changes":{"ip":{"actions":["no-op"]}},"errored":false}`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db, runs, targetID := newPlanApplyTarget(t, catalog.ActionPhases{
+				Plan: catalog.PlanPhase{
+					Command: []string{"./plan"},
+					Artifacts: map[string]catalog.Artifact{
+						"saved":  {Sensitive: true},
+						"report": {Sensitive: true, MediaType: tc.mediaType},
+					},
+				},
+				Apply: catalog.ApplyPhase{
+					Command: []string{"./apply"}, Review: tc.review,
+					Inputs: map[string]catalog.ApplyInput{"approved": {FromPlan: "saved"}},
+				},
+			})
+			transfers := artifact.NewService(artifact.Dependencies{Runs: db, Artifacts: db, Contents: planTestContents{}})
+			createManualTestRun(t, runs, targetID, "sync")
+			plan := claimTestExecution(t, db)
+			next := createManualTestRun(t, runs, targetID, "sync")
+			uploadTestOutput(t, transfers, plan, "saved", "binary plan")
+			uploadTestOutput(t, transfers, plan, "report", tc.report)
+			reportExecutionOutcome(t, runs, plan, run.OutcomeSucceeded)
+
+			done := getTestRun(t, db, plan.ID)
+			if done.Phase != run.PhaseFinished || done.ExecutionID != plan.ExecutionID || done.FinishedAt == nil ||
+				done.Outcome == nil || *done.Outcome != run.OutcomeSucceeded || done.Review.State != run.ReviewStateNotRequired ||
+				done.OutcomeReason == nil || *done.OutcomeReason != run.ReasonPlanNoChanges {
+				t.Fatalf("no-op Run = %+v", done)
+			}
+			assertTargetReconciliation(t, db, targetID, &plan.ID, &plan.ID, catalog.ReconciliationComparisonMatched)
+			var count int
+			err := db.pool.QueryRow(t.Context(), "SELECT count(*) FROM run_executions WHERE run_id=$1", plan.ID).Scan(&count)
+			if err != nil || count != 1 {
+				t.Fatalf("execution count = %d, error = %v", count, err)
+			}
+
+			// An output-only change on the next Run still needs apply.
+			second := claimTestExecution(t, db)
+			if second.ID != next.ID || second.ExecutionKind != run.ExecutionPlan {
+				t.Fatalf("next execution = %+v", second)
+			}
+			uploadTestOutput(t, transfers, second, "saved", "updated plan")
+			const changed = `{"format_version":"1.2","output_changes":{"ip":{"actions":["update"]}}}`
+			uploadTestOutput(t, transfers, second, "report", changed)
+			reportExecutionOutcome(t, runs, second, run.OutcomeSucceeded)
+			queued := getTestRun(t, db, next.ID)
+			if queued.Phase != run.PhaseQueued || queued.ExecutionKind != run.ExecutionApply ||
+				(queued.Review.State == run.ReviewStatePending) != (tc.review == catalog.ReviewRequired) {
+				t.Fatalf("changed plan = %+v", queued)
+			}
+
+			reportExecutionOutcome(t, runs, plan, run.OutcomeSucceeded)
+			replayed := getTestRun(t, db, plan.ID)
+			if replayed.FinishedAt == nil || !replayed.FinishedAt.Equal(*done.FinishedAt) ||
+				replayed.OutcomeReason == nil || *replayed.OutcomeReason != run.ReasonPlanNoChanges {
+				t.Fatalf("replayed no-op Run = %+v", replayed)
+			}
+		})
+	}
+}
+
 func TestPlanCompletionIntegration(t *testing.T) {
+	const unchanged = `{"format_version":"1.2","resource_changes":[]}`
+	const changed = `{"format_version":"1.2","applyable":true}`
+	noChanges := map[string]string{"first": unchanged, "second": unchanged}
 	for _, tc := range []struct {
 		name        string
 		inputs      map[string]catalog.ApplyInput
+		reports     map[string]string
 		cancel      bool
 		wantOutcome run.Outcome
 		wantReason  string
 	}{
-		{name: "apply without review"},
+		{name: "apply without reports"},
+		{name: "missing second report", reports: map[string]string{"first": unchanged}},
+		{name: "one changed plan", reports: map[string]string{"first": unchanged, "second": changed}},
+		{
+			name: "both plans unchanged", reports: noChanges,
+			wantOutcome: run.OutcomeSucceeded, wantReason: run.ReasonPlanNoChanges,
+		},
 		{
 			name:        "missing saved plan",
+			reports:     noChanges,
 			inputs:      map[string]catalog.ApplyInput{"approved": {FromPlan: "saved", MountPath: "/inputs/saved"}},
 			wantOutcome: run.OutcomeFailed, wantReason: run.ReasonPlanArtifactMissing,
 		},
-		{name: "canceled during plan", cancel: true, wantOutcome: run.OutcomeCanceled, wantReason: run.ReasonCancelRequested},
+		{
+			name: "canceled during plan", cancel: true, reports: noChanges,
+			wantOutcome: run.OutcomeCanceled, wantReason: run.ReasonCancelRequested,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db, runs, targetID := newPlanApplyTarget(t, catalog.ActionPhases{
-				Plan:  catalog.PlanPhase{Command: []string{"plan"}, Artifacts: map[string]catalog.Artifact{"saved": {Path: "/saved"}}},
+				Plan: catalog.PlanPhase{
+					Command: []string{"plan"},
+					Artifacts: map[string]catalog.Artifact{
+						"saved":  {Path: "/saved"},
+						"first":  {MediaType: infrastructure.TerraformPlanMediaType, Sensitive: true},
+						"second": {MediaType: infrastructure.OpenTofuPlanMediaType, Sensitive: true},
+					},
+				},
 				Apply: catalog.ApplyPhase{Command: []string{"apply"}, Inputs: tc.inputs},
 			})
 			created := createManualTestRun(t, runs, targetID, "sync")
 			plan := claimTestExecution(t, db)
+			transfers := artifact.NewService(artifact.Dependencies{Runs: db, Artifacts: db, Contents: planTestContents{}})
+			for name, report := range tc.reports {
+				uploadTestOutput(t, transfers, plan, name, report)
+			}
 			if tc.cancel {
 				principal := createRunReviewPrincipal(t, db, "Operator", time.Now().UTC())
 				if _, err := runs.CancelRun(t.Context(), run.CancelRequest{RunID: created.ID, Actor: &principal}); err != nil {

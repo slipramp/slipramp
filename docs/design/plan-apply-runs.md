@@ -62,6 +62,10 @@ spec:
         plan:
           command: [./slipramp.sh, preview]
           artifacts:
+            report:
+              path: /slipramp/artifacts/plan.json
+              mediaType: application/vnd.slipramp.terraform-plan+json
+              sensitive: true
             terraform-plan:
               path: /slipramp/artifacts/plan.tfplan
               mediaType: application/vnd.hashicorp.terraform.plan
@@ -76,7 +80,7 @@ spec:
 ```
 
 The Repository selects the tracked branch. `apply.review` is optional. Omitting
-it makes successful planning release apply to ordinary assignment checks.
+it releases any required apply Job to ordinary assignment checks.
 The example uses the [RustFS stack wrapper](../../examples/infrastructure-ops/terraform/environments/rustfs/slipramp.sh).
 
 ## Run and Job state
@@ -87,7 +91,7 @@ and Placement. It owns the aggregate outcome, source, review, and cancellation.
 Each Job has an internal execution record with its own ID, phase, assignment
 and observation timestamps, Job UID, observed image identities, exit status,
 and diagnostics. A single-command Action has one execution. A phased Action
-has one plan execution and, after plan succeeds, one apply execution. A unique
+has one plan execution and at most one apply execution. A unique
 constraint on the Run and execution kind makes the handoff idempotent.
 
 Reuse the queued, assigned, preparing, running, and finished transitions for
@@ -110,11 +114,12 @@ for scheduling and handoff. [Controller execution](./execution.md)
 1. **Plan.** Create the Run and queue its plan execution in one transaction.
    The plan Job clones the frozen commit, streams logs, and uploads its
    declared outputs through the Harness. When the Controller reports successful
-   completion, lock the Run, verify the required output is sealed and belongs
-   to this plan execution, and record the plan result and apply execution in
-   one transaction. Persist the bound Artifact ID and digest with apply. A
-   failed plan or missing required output fails the Run. Duplicate terminal
-   reports reuse the committed transition.
+   completion, lock the Run, honor cancellation, and verify each required
+   output is sealed and belongs to this plan execution. A failed plan or
+   missing required output fails the Run. A [no-op](#no-op-plans) finishes
+   the Run successfully. Otherwise, record the plan result and queue apply
+   with its bound Artifact IDs and digests in the same transaction.
+   Duplicate terminal reports reuse the committed transition.
 2. **Review.** If required by the Action, mark apply pending review in the
    handoff transaction and surface the Run in the Inbox with its plan evidence.
    Reuse existing Run review permissions, actor attribution, and the review
@@ -147,6 +152,22 @@ an active Job, the queue position is held until the Controller reports a
 terminal result. Serialize cancellation, review, and handoff on the Run row.
 An explicit rerun creates a new Run with a fresh plan and review when required.
 Infrastructure commands receive no automatic retries.
+
+### No-op plans
+
+Declare the JSON representation of each saved Terraform or OpenTofu plan
+as a sensitive [plan report](./catalog.md#action-resolution-and-parameters).
+When every declared plan report is sealed and confirms no changes, the Server
+finishes the Run as `succeeded` with reason `PlanNoChanges`. It keeps the plan
+log and Artifacts, skips review and apply, and releases the Target slot.
+For `sync`, this transition records both the attempt and the success.
+
+Empty plans and plans containing only unchanged resources and outputs qualify.
+Output-only changes, moves, imports, pending actions, and incomplete, errored
+or explicitly applyable plans keep the ordinary apply flow. Without an
+`applyable` flag, reported drift can require a state refresh and prevents
+skipping apply. A missing report or a plan phase without any recognized
+plan report also keeps the ordinary flow.
 
 ## Per-commit delivery and Target FIFO
 

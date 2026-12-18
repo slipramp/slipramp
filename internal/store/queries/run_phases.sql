@@ -1,8 +1,11 @@
--- name: GetSealedPlanOutput :one
-SELECT id, sha256 FROM artifacts
-WHERE run_id = sqlc.arg(run_id) AND execution_kind = 'plan' AND kind = 'output' AND name = sqlc.arg(name)
-  AND state = 'sealed' AND retention_state = 'retained'
-FOR SHARE;
+-- name: ListSealedPlanOutputs :many
+SELECT a.id, a.name, a.sha256, r.kind AS report_kind,
+       coalesce(r.summary->'noOp' = 'true'::jsonb, false)::boolean AS no_op
+FROM artifacts a
+LEFT JOIN artifact_reports r ON r.artifact_id = a.id
+WHERE a.run_id = sqlc.arg(run_id) AND a.execution_kind = 'plan' AND a.kind = 'output'
+  AND a.state = 'sealed' AND a.retention_state = 'retained'
+FOR SHARE OF a;
 
 -- name: CreateApplyExecution :exec
 INSERT INTO run_executions (id, run_id, kind, phase, created_at)

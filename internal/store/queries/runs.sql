@@ -445,7 +445,9 @@ WHERE id = sqlc.arg(target_id);
 
 -- name: RecordTargetSyncSuccess :execrows
 UPDATE targets
-SET last_successful_sync_run_id = sqlc.arg(run_id)
+SET last_successful_sync_run_id = sqlc.arg(run_id),
+    last_attempted_sync_run_id = CASE WHEN sqlc.arg(plan_only)::boolean
+        THEN sqlc.arg(run_id) ELSE last_attempted_sync_run_id END
 WHERE id = sqlc.arg(target_id);
 
 -- name: GetAssignedRunForCluster :one

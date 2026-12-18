@@ -148,6 +148,10 @@ actions:
       plan:
         command: [./slipramp.sh, preview]
         artifacts:
+          report:
+            path: /slipramp/artifacts/plan.json
+            mediaType: application/vnd.slipramp.terraform-plan+json
+            sensitive: true
           saved-plan:
             path: /slipramp/artifacts/plan.tfplan
             sensitive: true
@@ -161,8 +165,14 @@ actions:
 ```
 
 Both Jobs use the frozen Runtime, Placement, parameters, and Git revision.
-The example uses the [RustFS stack wrapper](../../examples/infrastructure-ops/terraform/environments/rustfs/slipramp.sh), which initializes Terraform in each fresh checkout. Omit `review` to release apply after planning. A missing
-required output fails the Run before apply can start. The Server selects
+The [RustFS stack wrapper](../../examples/infrastructure-ops/terraform/environments/rustfs/slipramp.sh)
+initializes Terraform in each fresh checkout and runs `terraform show -json`
+on the saved plan. The JSON report lets Slipramp skip review and apply
+when the plan has no changes. For OpenTofu, use `tofu show -json` and
+`application/vnd.slipramp.opentofu-plan+json`. A binary plan alone follows
+the ordinary apply flow. Omit `review` to release apply automatically.
+
+A missing required output fails the Run before apply can start. The Server selects
 the sealed Artifact from the same Run and the Harness verifies its digest
 before starting the apply command. [Run lifecycle](./plan-apply-runs.md)
 

@@ -83,11 +83,13 @@ Controller can recover an existing Job by its deterministic name. The
 execution owns the Job UID, container image identities, observation timestamps,
 exit code, and diagnostic message.
 
-For plan/apply Runs, successful plan completion atomically
-binds each declared apply input to a sealed plan Artifact ID and digest and
-queues a distinct apply execution. Each Job has its own UUID, observations
-and log Artifact. The Run retains its Target slot through review and apply
-while the Cluster and Placement can serve other Targets between Jobs.
+For plan/apply Runs, a [Terraform or OpenTofu no-op](./plan-apply-runs.md#no-op-plans)
+finishes the Run successfully without review or an apply execution.
+Other successful plans atomically bind each declared apply input to a sealed
+plan Artifact ID and digest and queue a distinct apply execution. Each Job
+has its own UUID, observations and log Artifact. The Run retains its Target
+slot through review and apply while the Cluster and Placement can serve
+other Targets between Jobs.
 [Phased catalog example](./catalog.md#action-resolution-and-parameters)
 
 Assignment, observations, and terminal decisions update the execution and the
@@ -154,8 +156,9 @@ desired relevance commit independently from its checkout commit. Explicitly sele
 Artifact inputs inherit the producing Run's marker and must agree. Published
 Target outputs supply data independently of that marker.
 
-Assignment of a `sync` Run advances the Target's last-attempted checkpoint.
-Successful completion advances its last-successful checkpoint. Failed,
+Assignment of the `sync` command or apply Job advances the Target's last-attempted
+checkpoint. Successful completion advances its last-successful checkpoint.
+A no-op `sync` advances both checkpoints when planning finishes. Failed,
 canceled, and timed-out attempts remain factual attempts without replacing an
 earlier success.
 
@@ -243,7 +246,7 @@ Manual and scheduled requests bind the current publications at creation.
 An unmet explicit ordering requirement fails creation.
 
 A named `dependency` trigger can watch selected `inputs` and ordering
-`targets`. A successful tracked command or apply requests delivery when
+`targets`. A successful tracked Run, including a no-op, requests delivery when
 any selected key or file appears or changes. Files compare SHA-256 digests.
 Keys compare private fingerprints of their JSON values. `always: true`
 requests delivery even for identical values. A selected ordering Target

@@ -1438,17 +1438,20 @@ func (q *Queries) RecordTargetSyncAttempt(ctx context.Context, arg RecordTargetS
 
 const recordTargetSyncSuccess = `-- name: RecordTargetSyncSuccess :execrows
 UPDATE targets
-SET last_successful_sync_run_id = $1
-WHERE id = $2
+SET last_successful_sync_run_id = $1,
+    last_attempted_sync_run_id = CASE WHEN $2::boolean
+        THEN $1 ELSE last_attempted_sync_run_id END
+WHERE id = $3
 `
 
 type RecordTargetSyncSuccessParams struct {
 	RunID    pgtype.UUID
+	PlanOnly bool
 	TargetID pgtype.UUID
 }
 
 func (q *Queries) RecordTargetSyncSuccess(ctx context.Context, arg RecordTargetSyncSuccessParams) (int64, error) {
-	result, err := q.db.Exec(ctx, recordTargetSyncSuccess, arg.RunID, arg.TargetID)
+	result, err := q.db.Exec(ctx, recordTargetSyncSuccess, arg.RunID, arg.PlanOnly, arg.TargetID)
 	if err != nil {
 		return 0, err
 	}

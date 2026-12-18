@@ -52,6 +52,7 @@ const (
 	ReviewDecisionRejected ReviewDecision = "rejected"
 
 	ReasonPlanArtifactMissing     = "PlanArtifactMissing"
+	ReasonPlanNoChanges           = "PlanNoChanges"
 	ReasonCancelRequested         = "CancelRequested"
 	ReasonSupersededByGitChange   = "SupersededByGitChange"
 	ReasonSupersededByPullRequest = "SupersededByPullRequest"

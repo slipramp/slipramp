@@ -28,7 +28,9 @@ terraform output -json > /slipramp/artifacts/outputs.json
 For a plan/apply Action, put `outputs` alongside `phases` and write the file
 from the apply command. The Harness creates the directory and uploads the
 file. A missing or invalid file fails the Run even if the infrastructure
-change already succeeded.
+change already succeeded. If a Terraform or OpenTofu plan report shows no
+changes, Slipramp skips review and apply. The current output set stays in
+place because the apply command never runs.
 
 :::caution[Protect sensitive values]
 Terraform includes sensitive values in its JSON output. Redirect it to the
@@ -46,7 +48,7 @@ link to see which Action and commit supplied the set.
 
 For JSON output in the CLI, run `slipramp target outputs TARGET_ID --format json`.
 
-Any publishing Action on this Target replaces the entire set on success.
+Every successful publication on this Target replaces the entire set.
 Keys omitted from a new set disappear. Publishing `{}` clears all keys.
 Failed Runs and Actions without `outputs` leave the current set in place.
 

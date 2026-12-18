@@ -8,6 +8,7 @@ import (
 	"github.com/slipramp/slipramp/internal/artifact"
 	"github.com/slipramp/slipramp/internal/catalog"
 	"github.com/slipramp/slipramp/internal/run"
+	"github.com/slipramp/slipramp/internal/runreport/infrastructure"
 )
 
 func TestTargetDependencyPresence(t *testing.T) {
@@ -284,7 +285,12 @@ func TestTargetDependencyChain(t *testing.T) {
 			Inputs:  map[string]catalog.Input{"subnets": {TargetOutput: &catalog.TargetOutputReference{Target: "network", Key: "subnets"}}},
 			Outputs: &catalog.ActionOutputs{},
 			Phases: &catalog.ActionPhases{
-				Plan:  catalog.PlanPhase{Command: []string{"./plan"}},
+				Plan: catalog.PlanPhase{
+					Command: []string{"./plan"},
+					Artifacts: map[string]catalog.Artifact{
+						"report": {MediaType: infrastructure.OpenTofuPlanMediaType, Sensitive: true},
+					},
+				},
 				Apply: catalog.ApplyPhase{Command: []string{"./apply"}},
 			},
 			Triggers: []catalog.Trigger{{Name: "on-subnet", Dependency: &catalog.DependencyTrigger{Inputs: []string{"subnets"}}}},
@@ -305,7 +311,8 @@ func TestTargetDependencyChain(t *testing.T) {
 			t.Fatalf("dispatch = %v, %v, want %v", processed, err, want)
 		}
 	}
-	for _, head := range []string{"b", "c"} {
+	var lastApply run.Run
+	for _, head := range []string{"b", "c", "d"} {
 		recordRunReviewHead(t, db, repo, head, time.Now().UTC(), defs, true)
 		if head == "c" {
 			baselineID := activeTargetID(t, db, repo, "baseline")
@@ -328,15 +335,24 @@ func TestTargetDependencyChain(t *testing.T) {
 		if plan.ExecutionKind != run.ExecutionPlan || plan.Snapshot.Inputs["subnets"].ProducerRunID != network.ID {
 			t.Fatal("plan used the wrong upstream Run")
 		}
-		reportExecutionOutcome(t, runs, plan, run.OutcomeSucceeded)
-		dispatch(false)
-		apply := claimTestExecution(t, db)
-		uploadTestOutput(t, objects, apply, catalog.TargetOutputsArtifact, `{"hosts":{"value":["`+head+`"],"sensitive":false}}`)
-		reportExecutionOutcome(t, runs, apply, run.OutcomeSucceeded)
+		if head == "d" {
+			// A no-op releases baseline with the previous apply's output set.
+			uploadTestOutput(t, objects, plan, "report", `{"format_version":"1.2","resource_changes":[]}`)
+			reportExecutionOutcome(t, runs, plan, run.OutcomeSucceeded)
+		} else {
+			const changed = `{"format_version":"1.2","output_changes":{"hosts":{"actions":["update"]}}}`
+			uploadTestOutput(t, objects, plan, "report", changed)
+			reportExecutionOutcome(t, runs, plan, run.OutcomeSucceeded)
+			dispatch(false)
+			lastApply = claimTestExecution(t, db)
+			hosts := `{"hosts":{"value":["` + head + `"],"sensitive":false}}`
+			uploadTestOutput(t, objects, lastApply, catalog.TargetOutputsArtifact, hosts)
+			reportExecutionOutcome(t, runs, lastApply, run.OutcomeSucceeded)
+		}
 		dispatch(true)
 		deploy := claimTestExecution(t, db)
-		if deploy.TargetName != "baseline" || deploy.Snapshot.Inputs["hosts"].ProducerRunID != apply.ID {
-			t.Fatal("baseline did not bind compute's new publication")
+		if deploy.TargetName != "baseline" || deploy.Snapshot.Inputs["hosts"].ProducerRunID != lastApply.ID {
+			t.Fatal("baseline did not bind compute's latest publication")
 		}
 		reportExecutionOutcome(t, runs, deploy, run.OutcomeSucceeded)
 		dispatch(false)

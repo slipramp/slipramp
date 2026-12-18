@@ -92,9 +92,11 @@ func (d *Database) ApplyRunObservation(ctx context.Context, observation run.Obse
 	phaseChanged := state.Phase != observation.Phase
 	isPlan := run.ExecutionKind(current.Kind) == run.ExecutionPlan
 	succeeded := observation.Outcome != nil && *observation.Outcome == run.OutcomeSucceeded
+	completedSuccessfully := !isPlan && succeeded && phaseChanged
 	if isPlan && succeeded {
 		if phaseChanged {
-			if err := handOffPlan(ctx, queries, current, observation.ObservedAt); err != nil {
+			completedSuccessfully, err = handOffPlan(ctx, queries, current, observation.ObservedAt)
+			if err != nil {
 				return fmt.Errorf("hand off plan: %w", err)
 			}
 		}
@@ -102,7 +104,6 @@ func (d *Database) ApplyRunObservation(ctx context.Context, observation run.Obse
 		return fmt.Errorf("update Run result from execution: %w", err)
 	}
 
-	completedSuccessfully := !isPlan && succeeded && phaseChanged
 	if completedSuccessfully {
 		_, err := queries.LockActiveRepository(ctx, current.RepositoryID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -126,6 +127,7 @@ func (d *Database) ApplyRunObservation(ctx context.Context, observation run.Obse
 			storedb.RecordTargetSyncSuccessParams{
 				RunID:    current.RunID,
 				TargetID: current.TargetID,
+				PlanOnly: isPlan,
 			},
 		)
 		if err != nil {
