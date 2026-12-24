@@ -4275,9 +4275,13 @@ type PromotionFreightAlignmentStatus string
 
 // PromotionFreightArtifact defines model for PromotionFreightArtifact.
 type PromotionFreightArtifact struct {
+	// Digest Full image digest reported by Kargo, including the algorithm, when available.
+	Digest     *string                      `json:"digest,omitempty"`
 	Kind       PromotionFreightArtifactKind `json:"kind"`
 	Repository *string                      `json:"repository,omitempty"`
-	Version    string                       `json:"version"`
+
+	// Version Image tag (or digest for an untagged image), Git tag or revision, or chart version.
+	Version string `json:"version"`
 }
 
 // PromotionFreightArtifactKind defines model for PromotionFreightArtifact.Kind.

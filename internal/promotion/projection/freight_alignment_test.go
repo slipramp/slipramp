@@ -13,6 +13,8 @@ func TestFreightAlignmentsEvaluateExactCurrentFreightIdentity(t *testing.T) {
 	t.Parallel()
 
 	now := time.Date(2026, time.November, 10, 12, 0, 0, 0, time.UTC)
+	rebuilt := freightAlignmentTestItem("freight-1")
+	rebuilt.Artifacts[0].Digest = new("sha256:bbbb")
 	tests := []struct {
 		name          string
 		sourceFreight *promotion.FreightItem
@@ -23,14 +25,14 @@ func TestFreightAlignmentsEvaluateExactCurrentFreightIdentity(t *testing.T) {
 		want          FreightAlignmentStatus
 	}{
 		{
-			name:          "matching Freight identity",
-			sourceFreight: freightAlignmentTestItem("freight-1"),
+			name:          "matching Freight identity even with different observed digests",
+			sourceFreight: rebuilt,
 			targetFreight: freightAlignmentTestItem("freight-1"),
 			resolved:      true,
 			want:          FreightAlignmentAligned,
 		},
 		{
-			name:          "different Freight identities",
+			name:          "different Freight identities with identical image details",
 			sourceFreight: freightAlignmentTestItem("freight-2"),
 			targetFreight: freightAlignmentTestItem("freight-1"),
 			resolved:      true,
@@ -151,6 +153,6 @@ func TestFreightAlignmentsKeepMultipleSourcesIndependentAndIgnoreDirectRequests(
 func freightAlignmentTestItem(name string) *promotion.FreightItem {
 	return &promotion.FreightItem{
 		Origin: "Warehouse/app", Name: name,
-		Artifacts: []promotion.FreightArtifact{{Kind: "image", Version: "v1"}},
+		Artifacts: []promotion.FreightArtifact{{Kind: "image", Version: "v1", Digest: new("sha256:aaaa")}},
 	}
 }

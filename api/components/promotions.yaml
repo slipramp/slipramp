@@ -138,6 +138,12 @@ PromotionFreightArtifact:
       maxLength: 2048
     version:
       type: string
+      description: Image tag (or digest for an untagged image), Git tag or revision, or chart version.
+      minLength: 1
+      maxLength: 512
+    digest:
+      type: string
+      description: Full image digest reported by Kargo, including the algorithm, when available.
       minLength: 1
       maxLength: 512
 

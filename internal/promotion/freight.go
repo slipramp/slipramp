@@ -51,6 +51,7 @@ type FreightArtifact struct {
 	Kind       string  `json:"kind"`
 	Repository *string `json:"repository,omitempty"`
 	Version    string  `json:"version"`
+	Digest     *string `json:"digest,omitempty"`
 }
 
 func cloneFreight(freight Freight) Freight {
@@ -69,10 +70,8 @@ func cloneFreightItem(item FreightItem) FreightItem {
 	artifacts := make([]FreightArtifact, len(item.Artifacts))
 	for index, value := range item.Artifacts {
 		artifacts[index] = value
-		if value.Repository != nil {
-			repository := *value.Repository
-			artifacts[index].Repository = &repository
-		}
+		artifacts[index].Repository = cloneOptionalString(value.Repository)
+		artifacts[index].Digest = cloneOptionalString(value.Digest)
 	}
 	item.Artifacts = artifacts
 	item.ApprovedFor = slices.Clone(item.ApprovedFor)

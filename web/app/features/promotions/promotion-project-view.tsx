@@ -4,7 +4,6 @@ import {
   Anchor,
   Badge,
   Button,
-  Code,
   Grid,
   Group,
   Modal,
@@ -37,17 +36,21 @@ import {
   StagePromotionDialog,
 } from "~/features/promotions/promotion-create-dialog";
 import { eligibleStageFreight } from "~/features/promotions/promotion-creation";
-import { FreightContents, FreightIdentifier } from "~/features/promotions/freight-display";
+import {
+  FreightContents,
+  FreightIdentifier,
+  FreightVersionDisplay,
+} from "~/features/promotions/freight-display";
 import {
   buildStageFreightDetailRows,
   buildPipelineFreightSourceRows,
-  freightArtifactReference,
   freightAlignmentPresentation,
   freightDisplayLabel,
   freightNames,
   freightOriginLabel,
   freightSourceKindLabel,
   stageHasNewerFreight,
+  type FreightVersion,
   type StageFreightDetailRow,
 } from "~/features/promotions/promotion-freight";
 import { StagePolicyDialog } from "~/features/promotions/promotion-policy-dialog";
@@ -732,7 +735,7 @@ function PipelineStageColumnTitle({
   );
 }
 
-function PipelineFreightValues({ values }: Readonly<{ values: string[] }>) {
+function PipelineFreightValues({ values }: Readonly<{ values: FreightVersion[] }>) {
   if (values.length === 0) {
     return (
       <Text c="dimmed" size="sm">
@@ -744,9 +747,7 @@ function PipelineFreightValues({ values }: Readonly<{ values: string[] }>) {
   return (
     <Stack gap={4}>
       {values.map((value) => (
-        <Code key={value} style={{ overflowWrap: "anywhere", width: "fit-content" }}>
-          {value}
-        </Code>
+        <FreightVersionDisplay key={JSON.stringify([value.version, value.digest])} value={value} />
       ))}
     </Stack>
   );
@@ -902,16 +903,10 @@ export function StageInventory({
                               <Stack gap={0} key={`${freight.origin}:${freight.name}`}>
                                 {freight.artifacts.length > 0 ? (
                                   <>
-                                    {freight.artifacts.map((artifact) => (
-                                      <Text
-                                        fw={600}
-                                        key={`${artifact.kind}:${artifact.repository ?? ""}:${artifact.version}`}
-                                        size="xs"
-                                        style={{ overflowWrap: "anywhere" }}
-                                      >
-                                        {freightArtifactReference(artifact)}
-                                      </Text>
-                                    ))}
+                                    <FreightContents
+                                      freight={freight}
+                                      alignments={stage.freightAlignments}
+                                    />
                                     <Text c="dimmed" size="xs">
                                       {freightOriginLabel(freight.origin)}
                                     </Text>
@@ -1489,7 +1484,14 @@ function StageFreightDetailTableRow({
         </Table.Td>
         <Table.Td>
           {sourceFreight ? (
-            <FreightContents freight={sourceFreight} />
+            <FreightContents
+              freight={sourceFreight}
+              comparedWith={
+                row.alignment?.status === "different"
+                  ? row.alignment.targetCurrentFreight
+                  : undefined
+              }
+            />
           ) : (
             <Text c="dimmed" size="xs">
               None observed
@@ -1534,7 +1536,10 @@ function StageFreightDetailTableRow({
           </Text>
         </Table.Td>
         <Table.Td>
-          <FreightContents freight={row.candidate.freight} />
+          <FreightContents
+            freight={row.candidate.freight}
+            comparedWith={stage.freight.items.find((item) => item.origin === row.origin)}
+          />
         </Table.Td>
         <Table.Td>
           <FreightReadinessBadge candidate={row.candidate} />

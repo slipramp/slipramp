@@ -9,14 +9,18 @@ import {
   freightAlignmentForSource,
   freightAlignmentPresentation,
   freightDisplayLabel,
+  freightImageChange,
   freightNames,
   freightOriginLabel,
+  freightVersionParts,
   otherFreightCandidates,
   stageHasNewerFreight,
 } from "./promotion-freight.ts";
 
 const stage = (id, name, environment, version) => ({
   enrichment: { environment },
+  freightAlignments: [],
+  requestedFreight: [],
   freight: {
     items: [
       {
@@ -61,13 +65,13 @@ test("pipeline Freight rows group artifact sources by Warehouse across Stage col
         kind: "image",
         origin: "Warehouse/app",
         source: "ghcr.io/example/app",
-        values: { 1: ["1.2.0"], 2: ["1.1.0"] },
+        values: { 1: [{ version: "1.2.0" }], 2: [{ version: "1.1.0" }] },
       },
       {
         kind: "git",
         origin: "Warehouse/config",
         source: "https://example.com/config",
-        values: { 1: ["abc123"] },
+        values: { 1: [{ version: "abc123" }] },
       },
     ],
   );
@@ -91,11 +95,100 @@ test("pipeline Freight rows retain unversioned and not-yet-observed Warehouses",
       {
         origin: "Warehouse/gate",
         source: "Kargo Freight",
-        values: { 1: ["gate-freight"] },
+        values: { 1: [{ version: "gate-freight" }] },
       },
       { origin: "Warehouse/pending", source: "Current Freight", values: {} },
     ],
   );
+});
+
+const digestA = `sha256:${"a".repeat(64)}`;
+const digestB = `sha256:${"b".repeat(64)}`;
+
+test("pipeline comparisons use the requested upstreams and preserve distinct builds of one tag", () => {
+  const source = stage("1", "qa", "test", "stable");
+  const target = stage("2", "prod", "production", "stable");
+  const upstream = source.freight.items[0];
+  const current = target.freight.items[0];
+  upstream.name = "rebuilt";
+  upstream.artifacts[0].digest = digestB;
+  current.artifacts[0].digest = digestA;
+  const alignment = {
+    origin: current.origin,
+    sourceCurrentFreight: upstream,
+    sourceStageName: source.name,
+    status: "different",
+    targetCurrentFreight: current,
+  };
+  target.freightAlignments = [
+    alignment,
+    { ...alignment, status: "unknown", sourceStageName: "stale" },
+    { ...alignment, origin: "Warehouse/other", sourceStageName: "other" },
+    {
+      ...alignment,
+      sourceStageName: "beta",
+      sourceCurrentFreight: stage("3", "beta", "test", "v2").freight.items[0],
+    },
+  ];
+
+  const [row] = buildPipelineFreightSourceRows([source, target]);
+  assert.deepEqual(row.values, {
+    1: [{ version: "stable", digest: digestB }],
+    2: [
+      {
+        version: "stable",
+        digest: digestA,
+        changes: ["Image rebuild vs qa", "Application upgrade vs beta"],
+      },
+    ],
+  });
+  assert.deepEqual(freightVersionParts(row.values[2][0]), {
+    version: "stable",
+    shortDigest: "aaaaaaaaaaaa",
+  });
+  assert.equal(freightDisplayLabel(upstream), "ghcr.io/example/app · stable · bbbbbbbbbbbb");
+
+  upstream.artifacts.push({ ...upstream.artifacts[0], digest: digestA }, upstream.artifacts[0]);
+  assert.deepEqual(buildPipelineFreightSourceRows([source])[0].values[1], [
+    { version: "stable", digest: digestA },
+    { version: "stable", digest: digestB },
+  ]);
+});
+
+test("image changes compare full digests and tags only for matching sources in distinct Freight", () => {
+  const image = {
+    kind: "image",
+    repository: "ghcr.io/example/app",
+    version: "stable",
+    digest: digestA,
+  };
+  const current = { artifacts: [image], origin: "Warehouse/app", name: "current" };
+  const selected = { ...current, name: "candidate" };
+  const change = (overrides, other = current) =>
+    freightImageChange(selected, { ...image, ...overrides }, other);
+
+  assert.equal(change({ digest: digestB }), "Image rebuild");
+  assert.equal(change({ digest: digestA.slice(0, -1) + "b" }), "Image rebuild");
+  assert.equal(change({ version: "v2", digest: digestB }), "Application upgrade");
+  assert.equal(change({}), undefined);
+  assert.equal(change({ digest: undefined }), undefined);
+  assert.equal(
+    change({ digest: digestB }, { ...current, artifacts: [{ ...image, digest: undefined }] }),
+    undefined,
+  );
+  assert.equal(change({ digest: digestB }, { ...current, origin: "Warehouse/other" }), undefined);
+  assert.equal(change({ digest: digestB }, selected), undefined);
+  assert.equal(change({ digest: digestB, repository: "other" }), undefined);
+  assert.equal(change({ kind: "chart", version: "2" }), undefined);
+  assert.equal(change({ version: digestB, digest: digestB }), undefined);
+  assert.deepEqual(freightVersionParts({ version: digestA, digest: digestA }), {
+    version: undefined,
+    shortDigest: "aaaaaaaaaaaa",
+  });
+  assert.deepEqual(freightVersionParts({ version: "stable", digest: "sha256:abc" }), {
+    version: "stable",
+    shortDigest: "abc",
+  });
 });
 
 test("Freight presentation favors artifact sources and versions over opaque names", () => {

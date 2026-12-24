@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -191,6 +192,7 @@ func TestCreateOperatorPromotionIntegration(t *testing.T) {
 		Name:   "freight-42",
 		Artifacts: []promotion.FreightArtifact{{
 			Kind: "image", Repository: new("ghcr.io/example/external-dns"), Version: "1.2.3",
+			Digest: new("sha256:" + strings.Repeat("a", 64)),
 		}},
 	}}}
 	fixture.stage.RequestedFreight = []promotion.FreightRequest{{
@@ -201,7 +203,8 @@ func TestCreateOperatorPromotionIntegration(t *testing.T) {
 		Origin: "Warehouse/external-dns",
 		Name:   "freight-43",
 		Artifacts: []promotion.FreightArtifact{{
-			Kind: "image", Repository: new("ghcr.io/example/external-dns"), Version: "1.2.4",
+			Kind: "image", Repository: new("ghcr.io/example/external-dns"), Version: "1.2.3",
+			Digest: new("sha256:" + strings.Repeat("b", 64)),
 		}},
 	}}}
 	fixture.stage.SuccessfulRenderAcknowledgement = &promotion.SuccessfulRenderAcknowledgement{
@@ -288,6 +291,12 @@ func TestCreateOperatorPromotionIntegration(t *testing.T) {
 	if direct.SourceStageID != nil || direct.SelectedFreightSnapshot == nil ||
 		direct.SelectedFreightSnapshot.Name != "freight-43" {
 		t.Errorf("direct operator Promotion = %#v", direct)
+	}
+	reloaded, err := fixture.database.GetPromotion(fixture.ctx, direct.ID)
+	if err != nil || !reflect.DeepEqual(reloaded.StageSnapshot.Freight, fixture.stage.Freight) ||
+		!reflect.DeepEqual(reloaded.SelectedFreightSnapshot, &fixture.stage.CandidateFreight.Items[0]) {
+		t.Errorf("stored current and selected Freight = %#v, %#v, %v",
+			reloaded.StageSnapshot.Freight, reloaded.SelectedFreightSnapshot, err)
 	}
 
 	staleAcceptance := acceptance

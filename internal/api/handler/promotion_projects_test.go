@@ -376,11 +376,15 @@ func TestGetPromotionProjectReturnsCanonicalStageTopology(t *testing.T) {
 					TargetStageID: stageID, Status: projection.FreightAlignmentDifferent,
 					SourceCurrentFreight: &promotion.FreightItem{
 						Origin: "Warehouse/app", Name: "freight-2",
-						Artifacts: []promotion.FreightArtifact{{Kind: "image", Version: "2.0.0"}},
+						Artifacts: []promotion.FreightArtifact{{
+							Kind: "image", Version: "latest", Digest: new("sha256:bbbb"),
+						}},
 					},
 					TargetCurrentFreight: &promotion.FreightItem{
 						Origin: "Warehouse/app", Name: "freight-1",
-						Artifacts: []promotion.FreightArtifact{{Kind: "image", Version: "1.0.0"}},
+						Artifacts: []promotion.FreightArtifact{{
+							Kind: "image", Version: "latest", Digest: new("sha256:aaaa"),
+						}},
 					},
 					Reason: "The source and target currently use different Freight for this origin.",
 				}},
@@ -443,7 +447,10 @@ func TestGetPromotionProjectReturnsCanonicalStageTopology(t *testing.T) {
 		"\"evidence\":[],\"freight\":{\"artifacts\":[],\"name\":\"freight-2\",\"origin\":\"Warehouse/app\"},\"readiness\":\"unavailable\"",
 		"\"sourceStageName\":\"qa\"",
 		"\"status\":\"different\"",
-		"\"sourceCurrentFreight\":{\"artifacts\":[{\"kind\":\"image\",\"version\":\"2.0.0\"}],\"name\":\"freight-2\",\"origin\":\"Warehouse/app\"}",
+		`"sourceCurrentFreight":{"artifacts":[{"digest":"sha256:bbbb","kind":"image","version":"latest"}],` +
+			`"name":"freight-2","origin":"Warehouse/app"}`,
+		`"targetCurrentFreight":{"artifacts":[{"digest":"sha256:aaaa","kind":"image","version":"latest"}],` +
+			`"name":"freight-1","origin":"Warehouse/app"}`,
 		"\"conditions\":[{\"status\":\"False\",\"type\":\"Ready\"}]",
 		"\"promotion\":{\"reason\":\"Control-flow Stages do not materialize Promotions.\",\"status\":\"not-applicable\"}",
 		"\"kargoUrl\":\"https://kargo.example.com/project/kargo-core/stage/prod\"",

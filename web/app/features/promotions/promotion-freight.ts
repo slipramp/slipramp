@@ -9,12 +9,18 @@ import type {
   PromotionProjectStageSource,
 } from "~/api/generated";
 
+export type FreightVersion = {
+  version: string;
+  digest?: string;
+  changes?: string[];
+};
+
 export type PipelineFreightSourceRow = {
   key: string;
   origin: string;
   kind?: PromotionFreightArtifact["kind"];
   source: string;
-  values: Record<string, string[]>;
+  values: Record<string, FreightVersion[]>;
 };
 
 export type FreightAlignmentPresentation = {
@@ -55,7 +61,74 @@ export function freightOriginLabel(origin: string) {
 }
 
 export function freightArtifactReference(artifact: PromotionFreightArtifact) {
-  return artifact.repository ? `${artifact.repository} · ${artifact.version}` : artifact.version;
+  const { version, shortDigest } = freightVersionParts(artifact);
+  return [artifact.repository, version, shortDigest].filter(Boolean).join(" · ");
+}
+
+export function freightVersionParts({ version, digest }: FreightVersion) {
+  const start = digest ? digest.indexOf(":") + 1 : 0;
+  return {
+    version: version === digest ? undefined : version,
+    shortDigest: digest?.slice(start, start + 12),
+  };
+}
+
+export function freightImageChange(
+  freight: PromotionFreightItem,
+  artifact: PromotionFreightArtifact,
+  other?: PromotionFreightItem,
+) {
+  if (
+    artifact.kind !== "image" ||
+    artifact.version === artifact.digest ||
+    !other ||
+    other.origin !== freight.origin ||
+    other.name === freight.name
+  )
+    return undefined;
+
+  const images = other.artifacts.filter(
+    (image) => image.kind === "image" && image.repository === artifact.repository,
+  );
+  const sameTag = images.filter((image) => image.version === artifact.version);
+  if (sameTag.length > 0) {
+    return artifact.digest &&
+      sameTag.every((image) => image.digest && image.digest !== artifact.digest)
+      ? "Image rebuild"
+      : undefined;
+  }
+
+  const [image] = images;
+  return images.length === 1 && image && image.version !== image.digest
+    ? "Application upgrade"
+    : undefined;
+}
+
+export function freightArtifactVersion(
+  freight: PromotionFreightItem,
+  artifact: PromotionFreightArtifact,
+  {
+    alignments = [],
+    comparedWith,
+  }: {
+    alignments?: PromotionFreightAlignment[];
+    comparedWith?: PromotionFreightItem;
+  },
+): FreightVersion {
+  const value: FreightVersion = { version: artifact.version };
+  if (artifact.kind !== "image") return value;
+  if (artifact.digest) value.digest = artifact.digest;
+
+  const changes: string[] = [];
+  const comparison = freightImageChange(freight, artifact, comparedWith);
+  if (comparison) changes.push(comparison);
+  for (const alignment of alignments) {
+    if (alignment.origin !== freight.origin || alignment.status !== "different") continue;
+    const change = freightImageChange(freight, artifact, alignment.sourceCurrentFreight);
+    if (change) changes.push(`${change} vs ${alignment.sourceStageName}`);
+  }
+  if (changes.length) value.changes = changes;
+  return value;
 }
 
 export function freightArtifactVersionLabel(kind: PromotionFreightArtifact["kind"]) {
@@ -227,7 +300,7 @@ export function buildPipelineFreightSourceRows(
           origin: item.origin,
           source: "Kargo Freight",
           stageId: stage.id,
-          value: item.name,
+          value: { version: item.name },
         });
         continue;
       }
@@ -239,7 +312,7 @@ export function buildPipelineFreightSourceRows(
           kind: artifact.kind,
           source: artifact.repository ?? `${artifact.kind} source`,
           stageId: stage.id,
-          value: artifact.version,
+          value: freightArtifactVersion(item, artifact, { alignments: stage.freightAlignments }),
         });
       }
     }
@@ -267,7 +340,7 @@ function addPipelineFreightSourceValue(
     kind?: PromotionFreightArtifact["kind"];
     source: string;
     stageId: string;
-    value: string;
+    value: FreightVersion;
   }>,
 ) {
   const row = rows.get(value.key) ?? {
@@ -278,9 +351,14 @@ function addPipelineFreightSourceValue(
     values: {},
   };
   const stageValues = row.values[value.stageId] ?? [];
-  row.values[value.stageId] = stageValues.includes(value.value)
-    ? stageValues
-    : [...stageValues, value.value].toSorted((left, right) => left.localeCompare(right));
+  const { version, digest } = value.value;
+  if (!stageValues.some((entry) => entry.version === version && entry.digest === digest)) {
+    row.values[value.stageId] = [...stageValues, value.value].toSorted(
+      (left, right) =>
+        left.version.localeCompare(right.version) ||
+        (left.digest ?? "").localeCompare(right.digest ?? ""),
+    );
+  }
   rows.set(value.key, row);
 }
 

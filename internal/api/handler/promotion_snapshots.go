@@ -71,6 +71,7 @@ func promotionFreightItemResponse(item promotion.FreightItem) api.PromotionFreig
 			Kind:       api.PromotionFreightArtifactKind(artifact.Kind),
 			Repository: artifact.Repository,
 			Version:    artifact.Version,
+			Digest:     artifact.Digest,
 		})
 	}
 	result := api.PromotionFreightItem{

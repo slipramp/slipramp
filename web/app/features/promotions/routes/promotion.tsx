@@ -194,6 +194,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
               id: repeatStage.id,
               name: repeatStage.name,
               capabilities: repeatStage.capabilities,
+              freight: repeatStage.freight,
               policy: repeatStage.policy,
             },
           }
@@ -407,7 +408,13 @@ export default function PromotionDetail({ actionData, loaderData }: Route.Compon
   );
 }
 
-function SelectedFreight({ freight }: Readonly<{ freight: PromotionFreightItem }>) {
+function SelectedFreight({
+  freight,
+  current,
+}: Readonly<{
+  freight: PromotionFreightItem;
+  current: PromotionFreightItem[];
+}>) {
   return (
     <DetailSection defaultExpanded title="Selected Freight">
       <DetailGrid>
@@ -417,7 +424,10 @@ function SelectedFreight({ freight }: Readonly<{ freight: PromotionFreightItem }
         <DetailFact label="Warehouse">{freightOriginLabel(freight.origin)}</DetailFact>
         <Box style={{ gridColumn: "1 / -1" }}>
           <DetailFact label="Contents">
-            <FreightContents freight={freight} />
+            <FreightContents
+              freight={freight}
+              comparedWith={current.find((item) => item.origin === freight.origin)}
+            />
           </DetailFact>
         </Box>
       </DetailGrid>
@@ -818,7 +828,12 @@ function PromotionDetails({ promotion }: Readonly<{ promotion: Promotion }>) {
         </DetailSection>
       )}
       <ReleaseGateSection gates={promotion.gates} title="Promotion gates" />
-      {promotion.selectedFreight && <SelectedFreight freight={promotion.selectedFreight} />}
+      {promotion.selectedFreight && (
+        <SelectedFreight
+          current={promotion.stageSnapshot.freight.items}
+          freight={promotion.selectedFreight}
+        />
+      )}
       <DetailSection title="Promotion context">
         <Stack gap="lg">
           <DetailGrid>

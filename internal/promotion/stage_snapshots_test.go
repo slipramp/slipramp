@@ -147,7 +147,10 @@ func TestStageServiceReplacesSnapshotWithMatchedRepository(t *testing.T) {
 	}
 	stage.RequestedFreight = []FreightRequest{{Origin: "Warehouse/app", SourceStages: []string{"app-qa"}}}
 	stage.Freight = Freight{Items: []FreightItem{{
-		Name: "freight-42", Artifacts: []FreightArtifact{{Repository: new("ghcr.io/example/app"), Version: "1.0"}},
+		Name: "freight-42",
+		Artifacts: []FreightArtifact{{
+			Kind: "image", Repository: new("ghcr.io/example/app"), Version: "1.0", Digest: new("sha256:abcd"),
+		}},
 	}}}
 	stage.SuccessfulRenderAcknowledgement = &SuccessfulRenderAcknowledgement{SourceRevision: "observed"}
 	frozen := stage.PromotionSnapshot()
@@ -155,11 +158,13 @@ func TestStageServiceReplacesSnapshotWithMatchedRepository(t *testing.T) {
 	stage.Gates[0] = "changed"
 	stage.RequestedFreight[0].SourceStages[0] = "changed"
 	*stage.Freight.Items[0].Artifacts[0].Repository = "changed"
+	*stage.Freight.Items[0].Artifacts[0].Digest = "changed"
 	*stage.ArgoApplicationNamespace = "changed"
 	stage.SuccessfulRenderAcknowledgement.SourceRevision = "changed"
 	if frozen.Enrichment.SourcePaths[0] != "k8s/external-dns/base" || frozen.Gates[0] != "network-idle" ||
 		frozen.RequestedFreight[0].SourceStages[0] != "app-qa" ||
 		*frozen.Freight.Items[0].Artifacts[0].Repository != "ghcr.io/example/app" ||
+		*frozen.Freight.Items[0].Artifacts[0].Digest != "sha256:abcd" ||
 		*frozen.ArgoApplicationNamespace != "argocd" ||
 		frozen.SuccessfulRenderAcknowledgement.SourceRevision != "observed" {
 		t.Errorf("Promotion snapshot changed with observed Stage = %#v", frozen)

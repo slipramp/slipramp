@@ -359,15 +359,25 @@ struct PromotionDetailView: View {
                 LabeledContent("Name", value: freight.name)
                 LabeledContent("Origin", value: freight.origin)
                 ForEach(Array(freight.artifacts.enumerated()), id: \.offset) { _, artifact in
+                    let digest = artifact.digest
+                    let version: String? = artifact.version == digest ? nil : artifact.version
+                    let reference = [artifact.repository, version].compactMap { $0 }.joined(separator: " · ")
                     VStack(alignment: .leading, spacing: 3) {
                         Text(artifact.kind.rawValue.capitalized)
-                        Text(
-                            [artifact.repository, artifact.version]
-                                .compactMap { $0 }
-                                .joined(separator: " · ")
-                        )
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        if !reference.isEmpty {
+                            Text(reference)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        if let digest {
+                            let hash = digest.split(separator: ":", maxSplits: 1).last ?? digest[...]
+                            DisclosureGroup {
+                                Text(digest).textSelection(.enabled)
+                            } label: {
+                                Text(String(hash.prefix(12)))
+                            }
+                            .font(.system(.caption, design: .monospaced))
+                        }
                     }
                 }
             }

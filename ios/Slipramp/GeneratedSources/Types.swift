@@ -6506,27 +6506,37 @@ internal enum Components {
             internal var kind: Components.Schemas.PromotionFreightArtifact.KindPayload
             /// - Remark: Generated from `#/components/schemas/PromotionFreightArtifact/repository`.
             internal var repository: Swift.String?
+            /// Image tag (or digest for an untagged image), Git tag or revision, or chart version.
+            ///
             /// - Remark: Generated from `#/components/schemas/PromotionFreightArtifact/version`.
             internal var version: Swift.String
+            /// Full image digest reported by Kargo, including the algorithm, when available.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PromotionFreightArtifact/digest`.
+            internal var digest: Swift.String?
             /// Creates a new `PromotionFreightArtifact`.
             ///
             /// - Parameters:
             ///   - kind:
             ///   - repository:
-            ///   - version:
+            ///   - version: Image tag (or digest for an untagged image), Git tag or revision, or chart version.
+            ///   - digest: Full image digest reported by Kargo, including the algorithm, when available.
             internal init(
                 kind: Components.Schemas.PromotionFreightArtifact.KindPayload,
                 repository: Swift.String? = nil,
-                version: Swift.String
+                version: Swift.String,
+                digest: Swift.String? = nil
             ) {
                 self.kind = kind
                 self.repository = repository
                 self.version = version
+                self.digest = digest
             }
             internal enum CodingKeys: String, CodingKey {
                 case kind
                 case repository
                 case version
+                case digest
             }
             internal init(from decoder: any Swift.Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -6542,10 +6552,15 @@ internal enum Components {
                     Swift.String.self,
                     forKey: .version
                 )
+                self.digest = try container.decodeIfPresent(
+                    Swift.String.self,
+                    forKey: .digest
+                )
                 try decoder.ensureNoAdditionalProperties(knownKeys: [
                     "kind",
                     "repository",
-                    "version"
+                    "version",
+                    "digest"
                 ])
             }
         }

@@ -45,7 +45,8 @@ func TestReplaceKargoStageSnapshot(t *testing.T) {
 			    "requestedFreight":[{"origin":"Warehouse/app","direct":false,"sourceStages":["test"],
 			       "availabilityStrategy":"OneOf","requiredSoakTime":%q}],
 			    "candidateFreight":{"items":[{"origin":"Warehouse/app","name":"candidate",
-			       "discoveredAt":"2026-10-21T11:00:00Z","artifacts":[],
+			       "discoveredAt":"2026-10-21T11:00:00Z",
+			       "artifacts":[{"kind":"image","version":"latest","digest":"sha256:abcd"}],
 			       "verifiedIn":[{"stage":"test","longestCompletedSoak":%q}]}]}
 			  }]
 			}`, test.required, test.completed)
@@ -73,6 +74,11 @@ func TestReplaceKargoStageSnapshot(t *testing.T) {
 			}
 			if len(stage.Gates) != 2 || stage.Gates[0] != "network-idle" || stage.Gates[1] != "change-window" {
 				t.Errorf("Stage Gates = %v", stage.Gates)
+			}
+			artifacts := stage.CandidateFreight.Items[0].Artifacts
+			if len(artifacts) != 1 || artifacts[0].Version != "latest" ||
+				artifacts[0].Digest == nil || *artifacts[0].Digest != "sha256:abcd" {
+				t.Errorf("candidate artifacts = %#v", artifacts)
 			}
 			if evidence := stage.CandidateFreight.Items[0].VerifiedIn; len(evidence) != 1 || evidence[0].LongestCompletedSoak != 45*time.Minute {
 				t.Errorf("Freight verification = %#v", evidence)

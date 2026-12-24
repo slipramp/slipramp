@@ -159,7 +159,10 @@ func promotionFreightFromRequest(value api.PromotionFreight) (promotion.Freight,
 		artifacts := make([]promotion.FreightArtifact, 0, len(item.Artifacts))
 		for _, artifact := range item.Artifacts {
 			artifacts = append(artifacts, promotion.FreightArtifact{
-				Kind: string(artifact.Kind), Repository: artifact.Repository, Version: artifact.Version,
+				Kind:       string(artifact.Kind),
+				Repository: artifact.Repository,
+				Version:    artifact.Version,
+				Digest:     artifact.Digest,
 			})
 		}
 		approvedFor := []string{}

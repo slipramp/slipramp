@@ -6,7 +6,6 @@ import {
   Group,
   Menu,
   Modal,
-  Paper,
   Radio,
   ScrollArea,
   Stack,
@@ -30,17 +29,16 @@ import {
   visiblePromotionFreight,
 } from "~/features/promotions/promotion-creation";
 import { FreightContents, FreightIdentifier } from "~/features/promotions/freight-display";
-import { freightOriginLabel } from "~/features/promotions/promotion-freight";
+import { freightDisplayLabel, freightOriginLabel } from "~/features/promotions/promotion-freight";
 import { StagePolicyBadge } from "~/features/promotions/promotion-policy-badge";
 import type { PromotionFreightItem, PromotionProjectStage } from "~/api/generated";
 
 type PromotionCreateProps = Readonly<{
-  stage: Pick<PromotionProjectStage, "id" | "name" | "policy" | "capabilities">;
+  stage: Pick<PromotionProjectStage, "id" | "name" | "policy" | "capabilities" | "freight">;
   freight: PromotionFreightItem[];
   repeatLabel?: "Retry" | "Re-promote";
   formAction?: string;
   notice?: string;
-  currentFreight?: PromotionFreightItem[];
   inPlace?: boolean;
   initialFreightName?: string;
   sourceStageId?: string;
@@ -50,7 +48,6 @@ type PromotionCreateProps = Readonly<{
 function PromotionCreateDialog({
   stage,
   freight,
-  currentFreight,
   inPlace,
   repeatLabel,
   formAction,
@@ -69,7 +66,7 @@ function PromotionCreateDialog({
   const [searchParams, setSearchParams] = useSearchParams();
   const handledPromotionID = useRef<string | undefined>(undefined);
   const selected = freight.find((item) => item.name === selectedName);
-  const current = currentFreightForPromotion(currentFreight ?? [], selected);
+  const current = currentFreightForPromotion(stage.freight.items, selected);
   const actionLabel = repeatLabel ?? (inPlace ? "Re-promote" : "Promote");
   const submittingMode = fetcher.formData?.get("mode");
 
@@ -125,14 +122,25 @@ function PromotionCreateDialog({
             </Alert>
           ) : null}
 
-          {currentFreight ? (
-            <FreightComparison current={current} selected={selected} />
-          ) : (
-            <SelectedFreight freight={selected} />
-          )}
+          {!inPlace && selected ? (
+            <FreightComparisonItem
+              emptyMessage="No current Freight is observed for this Warehouse."
+              freight={current}
+            >
+              Current Freight
+            </FreightComparisonItem>
+          ) : null}
+          <FreightComparisonItem
+            comparedWith={current}
+            emptyMessage="Choose one of the available Freight entries below."
+            freight={selected}
+          >
+            Selected Freight
+          </FreightComparisonItem>
 
-          {freight.length > 1 || (!currentFreight && !selected) ? (
+          {freight.length > 1 || !selected ? (
             <AvailableFreight
+              currentFreight={stage.freight.items}
               freight={freight}
               onChange={onSelectedNameChange}
               selectedName={selected?.name ?? ""}
@@ -303,7 +311,6 @@ export function InPlacePromotionLink({
 }
 
 function stagePromotionOptions(stage: PromotionProjectStage) {
-  const currentFreight = stage.freight.items;
   const eligibleFreight = eligibleStageFreight(stage);
   const upstreamOptions = upstreamPromotionOptions(stage);
   return [
@@ -317,7 +324,6 @@ function stagePromotionOptions(stage: PromotionProjectStage) {
       icon: <IconArrowUp aria-hidden size={15} />,
       label: `Promote from ${option.sourceStageName}`,
       props: {
-        currentFreight,
         freight: option.freight,
         sourceStageId: option.sourceStageId,
         sourceStageName: option.sourceStageName,
@@ -349,7 +355,6 @@ export function StagePromotionDialog({ stage }: Readonly<{ stage: PromotionProje
         options={[
           {
             stage,
-            currentFreight: stage.freight.items,
             freight: [candidate.freight],
             initialFreightName: candidate.freight.name,
           },
@@ -442,51 +447,14 @@ function PromotionDialogFor({ options }: Readonly<{ options: PromotionCreateProp
   );
 }
 
-function SelectedFreight({ freight }: Readonly<{ freight?: PromotionFreightItem }>) {
-  return (
-    <Paper p="md" withBorder>
-      <Stack gap="sm">
-        <Text fw={600}>Selected Freight</Text>
-        {freight ? (
-          <FreightSummary freight={freight} />
-        ) : (
-          <Text c="dimmed" size="sm">
-            Choose one of the available Freight entries below.
-          </Text>
-        )}
-      </Stack>
-    </Paper>
-  );
-}
-
-function FreightComparison({
-  current,
-  selected,
-}: Readonly<{
-  current?: PromotionFreightItem;
-  selected?: PromotionFreightItem;
-}>) {
-  return (
-    <Stack gap="lg">
-      <FreightComparisonItem
-        emptyMessage="No current Freight is observed for this Warehouse."
-        freight={current}
-      >
-        Current Freight
-      </FreightComparisonItem>
-      <FreightComparisonItem emptyMessage="Choose the Freight to promote." freight={selected}>
-        Selected Freight
-      </FreightComparisonItem>
-    </Stack>
-  );
-}
-
 function FreightComparisonItem({
   children,
+  comparedWith,
   emptyMessage,
   freight,
 }: Readonly<{
   children: ReactNode;
+  comparedWith?: PromotionFreightItem;
   emptyMessage: string;
   freight?: PromotionFreightItem;
 }>) {
@@ -494,7 +462,7 @@ function FreightComparisonItem({
     <Stack gap="sm">
       <Text fw={600}>{children}</Text>
       {freight ? (
-        <FreightSummary freight={freight} />
+        <FreightSummary freight={freight} comparedWith={comparedWith} />
       ) : (
         <Text c="dimmed" size="sm">
           {emptyMessage}
@@ -505,10 +473,12 @@ function FreightComparisonItem({
 }
 
 function AvailableFreight({
+  currentFreight,
   freight,
   onChange,
   selectedName,
 }: Readonly<{
+  currentFreight: PromotionFreightItem[];
   freight: PromotionFreightItem[];
   onChange: (name: string) => void;
   selectedName: string;
@@ -528,7 +498,7 @@ function AvailableFreight({
           <Stack gap="xs">
             {visibleFreight.map((item) => (
               <Radio.Card
-                aria-label={`Select Freight ${item.name}`}
+                aria-label={`Select Freight ${item.name}, ${freightDisplayLabel(item)}`}
                 key={`${item.origin}:${item.name}`}
                 p="md"
                 radius="md"
@@ -536,7 +506,10 @@ function AvailableFreight({
               >
                 <Group align="center" gap="md" wrap="nowrap">
                   <Radio.Indicator />
-                  <FreightSummary freight={item} />
+                  <FreightSummary
+                    freight={item}
+                    comparedWith={currentFreightForPromotion(currentFreight, item)}
+                  />
                 </Group>
               </Radio.Card>
             ))}
@@ -547,7 +520,13 @@ function AvailableFreight({
   );
 }
 
-function FreightSummary({ freight }: Readonly<{ freight: PromotionFreightItem }>) {
+function FreightSummary({
+  freight,
+  comparedWith,
+}: Readonly<{
+  freight: PromotionFreightItem;
+  comparedWith?: PromotionFreightItem;
+}>) {
   return (
     <Grid gap="md" style={{ flex: 1, minWidth: 0 }}>
       <Grid.Col span={{ base: 12, sm: 2 }}>
@@ -562,7 +541,7 @@ function FreightSummary({ freight }: Readonly<{ freight: PromotionFreightItem }>
       </Grid.Col>
       <Grid.Col span={{ base: 12, sm: 8 }}>
         <FreightField label="Contents">
-          <FreightContents freight={freight} />
+          <FreightContents freight={freight} comparedWith={comparedWith} />
         </FreightField>
       </Grid.Col>
     </Grid>

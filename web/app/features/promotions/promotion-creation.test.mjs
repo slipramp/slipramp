@@ -12,6 +12,7 @@ import {
   updatePromotionCreationSearchParams,
   visiblePromotionFreight,
 } from "./promotion-creation.ts";
+import { freightArtifactVersion } from "./promotion-freight.ts";
 
 const freight = (origin, name, version) => ({
   artifacts: [{ kind: "image", repository: "ghcr.io/example/app", version }],
@@ -118,6 +119,27 @@ test("promotion comparison selects current Freight from the same Warehouse", () 
   assert.equal(currentFreightForPromotion([currentApp, currentConfig], selected), currentConfig);
   assert.equal(currentFreightForPromotion([currentApp], selected), undefined);
   assert.equal(currentFreightForPromotion([currentApp], undefined), undefined);
+});
+
+test("promotion choices keep same-tag rebuilds distinct and compare with the current image", () => {
+  const current = freight("Warehouse/app", "current", "stable");
+  const first = freight("Warehouse/app", "first", "stable");
+  const second = freight("Warehouse/app", "second", "stable");
+  current.artifacts[0].digest = "sha256:aaaa";
+  first.artifacts[0].digest = "sha256:bbbb";
+  second.artifacts[0].digest = "sha256:cccc";
+  const choices = visiblePromotionFreight([first, second], second.name);
+  assert.deepEqual(
+    choices.map((item) => item.name),
+    ["first", "second"],
+  );
+  assert.equal(initialPromotionFreightName(choices, second.name), second.name);
+  assert.deepEqual(
+    freightArtifactVersion(second, second.artifacts[0], {
+      comparedWith: currentFreightForPromotion([current], second),
+    }),
+    { version: "stable", digest: "sha256:cccc", changes: ["Image rebuild"] },
+  );
 });
 
 test("promotion Freight choices are capped while retaining the selection", () => {

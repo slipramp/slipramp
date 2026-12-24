@@ -353,6 +353,12 @@ difference is an ordinary possible intermediate promotion state, independent
 of candidate readiness, promotion eligibility, Stage health, and Git branch
 drift.
 
+Current, candidate, and selected Freight retain the full image digest when
+Kargo reports one. The image version is the tag when present and the digest
+otherwise. The UI compares images from the same origin and repository using
+full digests, abbreviating them only for display. These comparisons leave
+Freight identity, alignment, eligibility, and discovery order unchanged.
+
 Freight eligibility is conservative. Directly requested Warehouse Freight is
 eligible. Upstream Freight requires observed verification and required soak-time
 evidence unless Kargo records explicit approval for the target Stage. `OneOf`

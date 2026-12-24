@@ -51,7 +51,7 @@ func TestNormalizeKargoStage(t *testing.T) {
           "Warehouse/external-dns":{
             "name":"99d3a4",
             "commits":[{"repoURL":"https://example.com/ops.git","id":"source-sha"}],
-            "images":[{"repoURL":"ghcr.io/example/external-dns","tag":"0.19.0"}],
+            "images":[{"repoURL":"ghcr.io/example/external-dns","tag":"0.19.0","digest":"sha256:aaaa"}],
             "charts":[{"repoURL":"https://charts.example.com","name":"external-dns","version":"1.16.1"}]
           }
         }}],
@@ -65,7 +65,18 @@ func TestNormalizeKargoStage(t *testing.T) {
       }
     }`)
 
-	observed, err := normalizeKargoStage(stage, nil)
+	candidate, err := normalizeKargoFreight(unstructuredResource(t, `{
+      "metadata":{"name":"rebuild"},
+      "origin":{"kind":"Warehouse","name":"external-dns"},
+      "discoveredAt":"2026-10-21T12:00:00Z",
+      "images":[{"repoURL":"ghcr.io/example/external-dns","tag":"0.19.0","digest":"sha256:bbbb"}]
+    }`))
+	if err != nil {
+		t.Fatalf("normalizeKargoFreight() error = %v", err)
+	}
+	observed, err := normalizeKargoStage(stage, map[string][]api.PromotionFreightItem{
+		candidate.item.Origin: {candidate.item},
+	})
 	if err != nil {
 		t.Fatalf("normalizeKargoStage() error = %v", err)
 	}
@@ -104,6 +115,18 @@ func TestNormalizeKargoStage(t *testing.T) {
 		observed.Freight.Items[0].Artifacts[0].Kind != api.PromotionFreightArtifactKindChart {
 		t.Fatalf("Freight = %#v", observed.Freight)
 	}
+	current := observed.Freight.Items[0].Artifacts
+	if current[0].Digest != nil || current[1].Digest != nil ||
+		current[2].Version != "0.19.0" || valueOrEmpty(current[2].Digest) != "sha256:aaaa" {
+		t.Errorf("current artifacts = %#v", current)
+	}
+	if len(observed.CandidateFreight.Items) != 1 || len(observed.CandidateFreight.Items[0].Artifacts) != 1 {
+		t.Fatalf("candidate Freight = %#v", observed.CandidateFreight)
+	}
+	rebuild := observed.CandidateFreight.Items[0].Artifacts[0]
+	if rebuild.Version != current[2].Version || valueOrEmpty(rebuild.Digest) != "sha256:bbbb" {
+		t.Errorf("rebuilt image = %#v", rebuild)
+	}
 	if observed.SuccessfulRenderAcknowledgement == nil ||
 		valueOrEmpty(observed.SuccessfulRenderAcknowledgement.SourceRevision) != "source-sha" ||
 		valueOrEmpty(observed.SuccessfulRenderAcknowledgement.ResultRevision) != "target-sha" {
@@ -140,6 +163,25 @@ func TestNormalizeKargoStage(t *testing.T) {
 				t.Fatalf("normalizeKargoStage() accepted invalid Gates %s", gates)
 			}
 		})
+	}
+}
+
+func TestNormalizeKargoFreightImageVersionFallback(t *testing.T) {
+	t.Parallel()
+
+	observed, err := normalizeKargoFreight(unstructuredResource(t, `{
+      "metadata":{"name":"images"},
+      "origin":{"kind":"Warehouse","name":"app"},
+      "discoveredAt":"2026-10-21T12:00:00Z",
+      "images":[{"tag":"latest","digest":" "},{"digest":" sha256:abcd "}]
+    }`))
+	if err != nil {
+		t.Fatalf("normalizeKargoFreight() error = %v", err)
+	}
+	images := observed.item.Artifacts
+	if len(images) != 2 || images[0].Version != "latest" || images[0].Digest != nil ||
+		images[1].Version != "sha256:abcd" || valueOrEmpty(images[1].Digest) != "sha256:abcd" {
+		t.Errorf("images = %#v", images)
 	}
 }
 

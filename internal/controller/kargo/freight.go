@@ -197,6 +197,7 @@ func (f kargoFreightArtifacts) item(origin, name string) api.PromotionFreightIte
 			Kind:       api.PromotionFreightArtifactKindImage,
 			Repository: optionalFreightRepository(image.RepositoryURL),
 			Version:    firstNonempty(image.Tag, image.Digest),
+			Digest:     optionalNonemptyString(strings.TrimSpace(image.Digest)),
 		})
 	}
 	for _, chart := range f.Charts {

@@ -14,6 +14,16 @@ responsible Controller to create a Kargo Promotion using only Stage and Freight
 identity. Kargo remains responsible for admission, its promotion template,
 verification, promotion windows, rendering, and downstream reconciliation.
 
+## Compare image versions
+
+In Pipelines, Stage details, and the Promotion dialog, hover over or focus
+the 12-character digest to see the full value. For images from the same
+Warehouse and repository, **Image rebuild** means the tag matches and Kargo
+reported two different digests. **Application upgrade** means the tags differ.
+A tag can also move to an existing image, and a tag change can be a rollback.
+Check the digests to identify the exact builds. Freight alignment still uses
+the Kargo origin and Freight name.
+
 ## Optional enrichment
 
 Stage annotations and Server review configuration can add a resolved

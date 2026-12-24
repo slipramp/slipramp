@@ -3058,7 +3058,14 @@ export type PromotionFreightRequest = {
 export type PromotionFreightArtifact = {
   kind: "git" | "image" | "chart";
   repository?: string;
+  /**
+   * Image tag (or digest for an untagged image), Git tag or revision, or chart version.
+   */
   version: string;
+  /**
+   * Full image digest reported by Kargo, including the algorithm, when available.
+   */
+  digest?: string;
 };
 
 export type PromotionFreightVerification = {
