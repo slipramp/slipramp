@@ -127,6 +127,30 @@ func TestPublishedSchemaRejectsStructuralErrors(t *testing.T) {
 
 	resolved := loadPublishedSchema(t)
 	tests := map[string]string{
+		"invalid Health reference": `
+apiVersion: slipramp.com/v1alpha1
+kind: Target
+metadata: {name: operations}
+spec:
+  health: Invalid
+  actions:
+    inspect: {intent: preview, command: [inspect]}
+`,
+		"ambiguous threshold": `
+apiVersion: slipramp.com/v1alpha1
+kind: Health
+metadata: {name: api}
+spec:
+  source: demo
+  metrics:
+    - {name: requests, query: requests, unit: number, warning: {above: 3, below: 1}}
+`,
+		"missing metrics": `
+apiVersion: slipramp.com/v1alpha1
+kind: Health
+metadata: {name: api}
+spec: {source: demo, metrics: []}
+`,
 		"unknown field": `
 apiVersion: slipramp.com/v1alpha1
 kind: Runtime

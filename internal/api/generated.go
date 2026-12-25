@@ -21,6 +21,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	catalog "github.com/slipramp/slipramp/internal/catalog"
 	gate "github.com/slipramp/slipramp/internal/gate"
+	health "github.com/slipramp/slipramp/internal/health"
 )
 
 // Defines values for ActionIntent.
@@ -2300,6 +2301,93 @@ func (e WindowObservationState) Valid() bool {
 	}
 }
 
+// Defines values for WorkloadHealthMarkerType.
+const (
+	PromotionOutcomeObserved WorkloadHealthMarkerType = "promotion-outcome-observed"
+	RunFinished              WorkloadHealthMarkerType = "run-finished"
+)
+
+// Valid indicates whether the value is a known member of the WorkloadHealthMarkerType enum.
+func (e WorkloadHealthMarkerType) Valid() bool {
+	switch e {
+	case PromotionOutcomeObserved:
+		return true
+	case RunFinished:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkloadHealthMetricSeverity.
+const (
+	WorkloadHealthMetricSeverityCritical WorkloadHealthMetricSeverity = "critical"
+	WorkloadHealthMetricSeverityWarning  WorkloadHealthMetricSeverity = "warning"
+)
+
+// Valid indicates whether the value is a known member of the WorkloadHealthMetricSeverity enum.
+func (e WorkloadHealthMetricSeverity) Valid() bool {
+	switch e {
+	case WorkloadHealthMetricSeverityCritical:
+		return true
+	case WorkloadHealthMetricSeverityWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkloadHealthMetricState.
+const (
+	WorkloadHealthMetricStateFailed      WorkloadHealthMetricState = "failed"
+	WorkloadHealthMetricStateFresh       WorkloadHealthMetricState = "fresh"
+	WorkloadHealthMetricStatePending     WorkloadHealthMetricState = "pending"
+	WorkloadHealthMetricStateStale       WorkloadHealthMetricState = "stale"
+	WorkloadHealthMetricStateUnavailable WorkloadHealthMetricState = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the WorkloadHealthMetricState enum.
+func (e WorkloadHealthMetricState) Valid() bool {
+	switch e {
+	case WorkloadHealthMetricStateFailed:
+		return true
+	case WorkloadHealthMetricStateFresh:
+		return true
+	case WorkloadHealthMetricStatePending:
+		return true
+	case WorkloadHealthMetricStateStale:
+		return true
+	case WorkloadHealthMetricStateUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkloadHealthMetricUnit.
+const (
+	Bytes   WorkloadHealthMetricUnit = "bytes"
+	Number  WorkloadHealthMetricUnit = "number"
+	Ratio   WorkloadHealthMetricUnit = "ratio"
+	Seconds WorkloadHealthMetricUnit = "seconds"
+)
+
+// Valid indicates whether the value is a known member of the WorkloadHealthMetricUnit enum.
+func (e WorkloadHealthMetricUnit) Valid() bool {
+	switch e {
+	case Bytes:
+		return true
+	case Number:
+		return true
+	case Ratio:
+		return true
+	case Seconds:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LogoutParamsXSliprampCSRF.
 const (
 	N1 LogoutParamsXSliprampCSRF = "1"
@@ -2327,6 +2415,30 @@ func (e ListClustersParamsConnection) Valid() bool {
 	case ListClustersParamsConnectionConnected:
 		return true
 	case ListClustersParamsConnectionUnreachable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetPromotionStageHealthHistoryParamsRange.
+const (
+	GetPromotionStageHealthHistoryParamsRangeN1H  GetPromotionStageHealthHistoryParamsRange = "1h"
+	GetPromotionStageHealthHistoryParamsRangeN24H GetPromotionStageHealthHistoryParamsRange = "24h"
+	GetPromotionStageHealthHistoryParamsRangeN6H  GetPromotionStageHealthHistoryParamsRange = "6h"
+	GetPromotionStageHealthHistoryParamsRangeN7D  GetPromotionStageHealthHistoryParamsRange = "7d"
+)
+
+// Valid indicates whether the value is a known member of the GetPromotionStageHealthHistoryParamsRange enum.
+func (e GetPromotionStageHealthHistoryParamsRange) Valid() bool {
+	switch e {
+	case GetPromotionStageHealthHistoryParamsRangeN1H:
+		return true
+	case GetPromotionStageHealthHistoryParamsRangeN24H:
+		return true
+	case GetPromotionStageHealthHistoryParamsRangeN6H:
+		return true
+	case GetPromotionStageHealthHistoryParamsRangeN7D:
 		return true
 	default:
 		return false
@@ -2375,6 +2487,30 @@ func (e ListRunsParamsPhase) Valid() bool {
 	case ListRunsParamsPhaseQueued:
 		return true
 	case ListRunsParamsPhaseRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetTargetHealthHistoryParamsRange.
+const (
+	GetTargetHealthHistoryParamsRangeN1H  GetTargetHealthHistoryParamsRange = "1h"
+	GetTargetHealthHistoryParamsRangeN24H GetTargetHealthHistoryParamsRange = "24h"
+	GetTargetHealthHistoryParamsRangeN6H  GetTargetHealthHistoryParamsRange = "6h"
+	GetTargetHealthHistoryParamsRangeN7D  GetTargetHealthHistoryParamsRange = "7d"
+)
+
+// Valid indicates whether the value is a known member of the GetTargetHealthHistoryParamsRange enum.
+func (e GetTargetHealthHistoryParamsRange) Valid() bool {
+	switch e {
+	case GetTargetHealthHistoryParamsRangeN1H:
+		return true
+	case GetTargetHealthHistoryParamsRangeN24H:
+		return true
+	case GetTargetHealthHistoryParamsRangeN6H:
+		return true
+	case GetTargetHealthHistoryParamsRangeN7D:
 		return true
 	default:
 		return false
@@ -4588,6 +4724,9 @@ type PromotionStageObservation struct {
 	// Gates Ordered repository-local Gate names attached by Kargo Stage metadata.
 	Gates []CatalogName `json:"gates"`
 
+	// HealthName Repository-local Health name from slipramp.com/health. Omit for an unattached Stage. An empty string reports an invalid annotation without forwarding its contents.
+	HealthName *string `json:"healthName,omitempty"`
+
 	// HealthStatus Aggregate health status reported by Kargo for this Stage.
 	HealthStatus                    *string                           `json:"healthStatus,omitempty"`
 	KubernetesUID                   string                            `json:"kubernetesUid"`
@@ -5868,6 +6007,66 @@ type WindowObservation struct {
 // WindowObservationState defines model for WindowObservation.State.
 type WindowObservationState string
 
+// WorkloadHealth defines model for WorkloadHealth.
+type WorkloadHealth = health.Summary
+
+// WorkloadHealthHistory defines model for WorkloadHealthHistory.
+type WorkloadHealthHistory = health.History
+
+// WorkloadHealthMarker defines model for WorkloadHealthMarker.
+type WorkloadHealthMarker struct {
+	Action  *string                  `json:"action,omitempty"`
+	Link    string                   `json:"link"`
+	Outcome string                   `json:"outcome"`
+	Time    time.Time                `json:"time"`
+	Type    WorkloadHealthMarkerType `json:"type"`
+}
+
+// WorkloadHealthMarkerType defines model for WorkloadHealthMarker.Type.
+type WorkloadHealthMarkerType string
+
+// WorkloadHealthMetric defines model for WorkloadHealthMetric.
+type WorkloadHealthMetric struct {
+	Critical    *WorkloadHealthThreshold      `json:"critical,omitempty"`
+	Diagnostic  *string                       `json:"diagnostic,omitempty"`
+	EvaluatedAt *time.Time                    `json:"evaluatedAt,omitempty"`
+	Name        CatalogName                   `json:"name"`
+	Severity    *WorkloadHealthMetricSeverity `json:"severity,omitempty"`
+	State       WorkloadHealthMetricState     `json:"state"`
+	Title       *string                       `json:"title,omitempty"`
+	Unit        WorkloadHealthMetricUnit      `json:"unit"`
+	ValidUntil  *time.Time                    `json:"validUntil,omitempty"`
+
+	// Value Raw sample, present only while fresh.
+	Value   *float64                 `json:"value,omitempty"`
+	Warning *WorkloadHealthThreshold `json:"warning,omitempty"`
+}
+
+// WorkloadHealthMetricSeverity defines model for WorkloadHealthMetric.Severity.
+type WorkloadHealthMetricSeverity string
+
+// WorkloadHealthMetricState defines model for WorkloadHealthMetric.State.
+type WorkloadHealthMetricState string
+
+// WorkloadHealthMetricUnit defines model for WorkloadHealthMetric.Unit.
+type WorkloadHealthMetricUnit string
+
+// WorkloadHealthSeries defines model for WorkloadHealthSeries.
+type WorkloadHealthSeries struct {
+	Diagnostic    *string     `json:"diagnostic,omitempty"`
+	Name          CatalogName `json:"name"`
+	PrometheusURL *string     `json:"prometheusUrl,omitempty"`
+
+	// Values Raw samples starting at start, spaced by stepSeconds. Null marks a gap. Empty on query failure.
+	Values []*float64 `json:"values"`
+}
+
+// WorkloadHealthThreshold defines model for WorkloadHealthThreshold.
+type WorkloadHealthThreshold struct {
+	Above *float64 `json:"above,omitempty"`
+	Below *float64 `json:"below,omitempty"`
+}
+
 // Limit defines model for Limit.
 type Limit = int
 
@@ -6107,6 +6306,14 @@ type ListPromotionStagesParams struct {
 	Offset        *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// GetPromotionStageHealthHistoryParams defines parameters for GetPromotionStageHealthHistory.
+type GetPromotionStageHealthHistoryParams struct {
+	Range GetPromotionStageHealthHistoryParamsRange `form:"range" json:"range"`
+}
+
+// GetPromotionStageHealthHistoryParamsRange defines parameters for GetPromotionStageHealthHistory.
+type GetPromotionStageHealthHistoryParamsRange string
+
 // ListPromotionsParams defines parameters for ListPromotions.
 type ListPromotionsParams struct {
 	// RepositoryID Limit results to one repository.
@@ -6254,6 +6461,14 @@ type ListTargetsParams struct {
 	// Offset Zero-based offset into the matching target summaries.
 	Offset *int32 `form:"offset,omitempty" json:"offset,omitempty"`
 }
+
+// GetTargetHealthHistoryParams defines parameters for GetTargetHealthHistory.
+type GetTargetHealthHistoryParams struct {
+	Range GetTargetHealthHistoryParamsRange `form:"range" json:"range"`
+}
+
+// GetTargetHealthHistoryParamsRange defines parameters for GetTargetHealthHistory.
+type GetTargetHealthHistoryParamsRange string
 
 // ListTargetRunCommitsParams defines parameters for ListTargetRunCommits.
 type ListTargetRunCommitsParams struct {
@@ -7486,6 +7701,20 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/promotion-stages/{stageId} (the `GetPromotionStage` operationId).
 	GetPromotionStage(ctx context.Context, stageID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetPromotionStageHealth Get the current Kargo Stage workload health summary
+	//
+	// Returns stored observations for the active attachment without querying Prometheus.
+	//
+	// Corresponds with GET /api/v1/promotion-stages/{stageId}/health (the `GetPromotionStageHealth` operationId).
+	GetPromotionStageHealth(ctx context.Context, stageID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPromotionStageHealthHistory Get the Stage workload history and observed Promotion outcomes
+	//
+	// Queries the currently attached metrics for a bounded window. Series failures are isolated.
+	//
+	// Corresponds with GET /api/v1/promotion-stages/{stageId}/health/history (the `GetPromotionStageHealthHistory` operationId).
+	GetPromotionStageHealthHistory(ctx context.Context, stageID openapi_types.UUID, params *GetPromotionStageHealthHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// UpdatePromotionStagePolicyWithBody Update review policy for an observed Kargo Stage
 	//
 	// Takes any type of body and a specified content type.
@@ -7812,6 +8041,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/targets/{targetId}/dependencies (the `GetTargetDependencies` operationId).
 	GetTargetDependencies(ctx context.Context, targetID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTargetHealth Get the current Target workload health summary
+	//
+	// Returns stored observations for the active attachment without querying Prometheus.
+	//
+	// Corresponds with GET /api/v1/targets/{targetId}/health (the `GetTargetHealth` operationId).
+	GetTargetHealth(ctx context.Context, targetID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTargetHealthHistory Get the Target workload history and Run completions
+	//
+	// Queries the currently attached metrics for a bounded window. Series failures are isolated.
+	//
+	// Corresponds with GET /api/v1/targets/{targetId}/health/history (the `GetTargetHealthHistory` operationId).
+	GetTargetHealthHistory(ctx context.Context, targetID openapi_types.UUID, params *GetTargetHealthHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetTargetOutputs Inspect current Target outputs
 	//
@@ -9239,6 +9482,40 @@ func (c *Client) GetPromotionStage(ctx context.Context, stageID openapi_types.UU
 	return c.Client.Do(req)
 }
 
+// GetPromotionStageHealth Get the current Kargo Stage workload health summary
+//
+// Returns stored observations for the active attachment without querying Prometheus.
+//
+// Corresponds with GET /api/v1/promotion-stages/{stageId}/health (the `GetPromotionStageHealth` operationId).
+func (c *Client) GetPromotionStageHealth(ctx context.Context, stageID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPromotionStageHealthRequest(c.Server, stageID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPromotionStageHealthHistory Get the Stage workload history and observed Promotion outcomes
+//
+// Queries the currently attached metrics for a bounded window. Series failures are isolated.
+//
+// Corresponds with GET /api/v1/promotion-stages/{stageId}/health/history (the `GetPromotionStageHealthHistory` operationId).
+func (c *Client) GetPromotionStageHealthHistory(ctx context.Context, stageID openapi_types.UUID, params *GetPromotionStageHealthHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPromotionStageHealthHistoryRequest(c.Server, stageID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // UpdatePromotionStagePolicyWithBody Update review policy for an observed Kargo Stage
 //
 // Takes any type of body and a specified content type.
@@ -10006,6 +10283,40 @@ func (c *Client) ExplainTargetAction(ctx context.Context, targetID openapi_types
 // Corresponds with GET /api/v1/targets/{targetId}/dependencies (the `GetTargetDependencies` operationId).
 func (c *Client) GetTargetDependencies(ctx context.Context, targetID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetTargetDependenciesRequest(c.Server, targetID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTargetHealth Get the current Target workload health summary
+//
+// Returns stored observations for the active attachment without querying Prometheus.
+//
+// Corresponds with GET /api/v1/targets/{targetId}/health (the `GetTargetHealth` operationId).
+func (c *Client) GetTargetHealth(ctx context.Context, targetID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTargetHealthRequest(c.Server, targetID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTargetHealthHistory Get the Target workload history and Run completions
+//
+// Queries the currently attached metrics for a bounded window. Series failures are isolated.
+//
+// Corresponds with GET /api/v1/targets/{targetId}/health/history (the `GetTargetHealthHistory` operationId).
+func (c *Client) GetTargetHealthHistory(ctx context.Context, targetID openapi_types.UUID, params *GetTargetHealthHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTargetHealthHistoryRequest(c.Server, targetID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -13471,6 +13782,97 @@ func NewGetPromotionStageRequest(server string, stageID openapi_types.UUID) (*ht
 	return req, nil
 }
 
+// NewGetPromotionStageHealthRequest constructs an http.Request for the GetPromotionStageHealth method
+func NewGetPromotionStageHealthRequest(server string, stageID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "stageId", stageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/promotion-stages/%s/health", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPromotionStageHealthHistoryRequest constructs an http.Request for the GetPromotionStageHealthHistory method
+func NewGetPromotionStageHealthHistoryRequest(server string, stageID openapi_types.UUID, params *GetPromotionStageHealthHistoryParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "stageId", stageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/promotion-stages/%s/health/history", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewUpdatePromotionStagePolicyRequest calls the generic UpdatePromotionStagePolicy builder with application/json body
 func NewUpdatePromotionStagePolicyRequest(server string, stageID openapi_types.UUID, body UpdatePromotionStagePolicyJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -15389,6 +15791,97 @@ func NewGetTargetDependenciesRequest(server string, targetID openapi_types.UUID)
 	return req, nil
 }
 
+// NewGetTargetHealthRequest constructs an http.Request for the GetTargetHealth method
+func NewGetTargetHealthRequest(server string, targetID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "targetId", targetID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/targets/%s/health", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetTargetHealthHistoryRequest constructs an http.Request for the GetTargetHealthHistory method
+func NewGetTargetHealthHistoryRequest(server string, targetID openapi_types.UUID, params *GetTargetHealthHistoryParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "targetId", targetID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/targets/%s/health/history", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetTargetOutputsRequest constructs an http.Request for the GetTargetOutputs method
 func NewGetTargetOutputsRequest(server string, targetID openapi_types.UUID) (*http.Request, error) {
 	var err error
@@ -16809,6 +17302,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/promotion-stages/{stageId} (the `GetPromotionStage` operationId).
 	GetPromotionStageWithResponse(ctx context.Context, stageID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetPromotionStageResponse, error)
 
+	// GetPromotionStageHealthWithResponse Get the current Kargo Stage workload health summary
+	//
+	// Returns stored observations for the active attachment without querying Prometheus.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/promotion-stages/{stageId}/health (the `GetPromotionStageHealth` operationId).
+	GetPromotionStageHealthWithResponse(ctx context.Context, stageID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetPromotionStageHealthResponse, error)
+
+	// GetPromotionStageHealthHistoryWithResponse Get the Stage workload history and observed Promotion outcomes
+	//
+	// Queries the currently attached metrics for a bounded window. Series failures are isolated.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/promotion-stages/{stageId}/health/history (the `GetPromotionStageHealthHistory` operationId).
+	GetPromotionStageHealthHistoryWithResponse(ctx context.Context, stageID openapi_types.UUID, params *GetPromotionStageHealthHistoryParams, reqEditors ...RequestEditorFn) (*GetPromotionStageHealthHistoryResponse, error)
+
 	// UpdatePromotionStagePolicyWithBodyWithResponse Update review policy for an observed Kargo Stage
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -17177,6 +17688,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/targets/{targetId}/dependencies (the `GetTargetDependencies` operationId).
 	GetTargetDependenciesWithResponse(ctx context.Context, targetID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetTargetDependenciesResponse, error)
+
+	// GetTargetHealthWithResponse Get the current Target workload health summary
+	//
+	// Returns stored observations for the active attachment without querying Prometheus.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/targets/{targetId}/health (the `GetTargetHealth` operationId).
+	GetTargetHealthWithResponse(ctx context.Context, targetID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetTargetHealthResponse, error)
+
+	// GetTargetHealthHistoryWithResponse Get the Target workload history and Run completions
+	//
+	// Queries the currently attached metrics for a bounded window. Series failures are isolated.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/targets/{targetId}/health/history (the `GetTargetHealthHistory` operationId).
+	GetTargetHealthHistoryWithResponse(ctx context.Context, targetID openapi_types.UUID, params *GetTargetHealthHistoryParams, reqEditors ...RequestEditorFn) (*GetTargetHealthHistoryResponse, error)
 
 	// GetTargetOutputsWithResponse Inspect current Target outputs
 	//
@@ -21770,6 +22299,158 @@ func (r GetPromotionStageResponse) ContentType() string {
 	return ""
 }
 
+type GetPromotionStageHealthResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkloadHealth
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Unauthorized
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *Forbidden
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *NotFound
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *InternalError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPromotionStageHealthResponse) GetJSON200() *WorkloadHealth {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetPromotionStageHealthResponse) GetApplicationProblemJSON401() *Unauthorized {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetPromotionStageHealthResponse) GetApplicationProblemJSON403() *Forbidden {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetPromotionStageHealthResponse) GetApplicationProblemJSON404() *NotFound {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetPromotionStageHealthResponse) GetApplicationProblemJSON500() *InternalError {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPromotionStageHealthResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPromotionStageHealthResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPromotionStageHealthResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPromotionStageHealthResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPromotionStageHealthHistoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkloadHealthHistory
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *Problem
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Unauthorized
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *Forbidden
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *NotFound
+	// ApplicationProblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationProblemJSON409 *Problem
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *InternalError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPromotionStageHealthHistoryResponse) GetJSON200() *WorkloadHealthHistory {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetPromotionStageHealthHistoryResponse) GetApplicationProblemJSON400() *Problem {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetPromotionStageHealthHistoryResponse) GetApplicationProblemJSON401() *Unauthorized {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetPromotionStageHealthHistoryResponse) GetApplicationProblemJSON403() *Forbidden {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetPromotionStageHealthHistoryResponse) GetApplicationProblemJSON404() *NotFound {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r GetPromotionStageHealthHistoryResponse) GetApplicationProblemJSON409() *Problem {
+	return r.ApplicationProblemJSON409
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetPromotionStageHealthHistoryResponse) GetApplicationProblemJSON500() *InternalError {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPromotionStageHealthHistoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPromotionStageHealthHistoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPromotionStageHealthHistoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPromotionStageHealthHistoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type UpdatePromotionStagePolicyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -24516,6 +25197,158 @@ func (r GetTargetDependenciesResponse) ContentType() string {
 	return ""
 }
 
+type GetTargetHealthResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkloadHealth
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Problem
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *Problem
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *Problem
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTargetHealthResponse) GetJSON200() *WorkloadHealth {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetTargetHealthResponse) GetApplicationProblemJSON401() *Problem {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetTargetHealthResponse) GetApplicationProblemJSON403() *Problem {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetTargetHealthResponse) GetApplicationProblemJSON404() *Problem {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetTargetHealthResponse) GetApplicationProblemJSON500() *Problem {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTargetHealthResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTargetHealthResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTargetHealthResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTargetHealthResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetTargetHealthHistoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkloadHealthHistory
+	// ApplicationProblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationProblemJSON400 *Problem
+	// ApplicationProblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationProblemJSON401 *Problem
+	// ApplicationProblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationProblemJSON403 *Problem
+	// ApplicationProblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationProblemJSON404 *Problem
+	// ApplicationProblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationProblemJSON409 *Problem
+	// ApplicationProblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationProblemJSON500 *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTargetHealthHistoryResponse) GetJSON200() *WorkloadHealthHistory {
+	return r.JSON200
+}
+
+// GetApplicationProblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetTargetHealthHistoryResponse) GetApplicationProblemJSON400() *Problem {
+	return r.ApplicationProblemJSON400
+}
+
+// GetApplicationProblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetTargetHealthHistoryResponse) GetApplicationProblemJSON401() *Problem {
+	return r.ApplicationProblemJSON401
+}
+
+// GetApplicationProblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetTargetHealthHistoryResponse) GetApplicationProblemJSON403() *Problem {
+	return r.ApplicationProblemJSON403
+}
+
+// GetApplicationProblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetTargetHealthHistoryResponse) GetApplicationProblemJSON404() *Problem {
+	return r.ApplicationProblemJSON404
+}
+
+// GetApplicationProblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r GetTargetHealthHistoryResponse) GetApplicationProblemJSON409() *Problem {
+	return r.ApplicationProblemJSON409
+}
+
+// GetApplicationProblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetTargetHealthHistoryResponse) GetApplicationProblemJSON500() *Problem {
+	return r.ApplicationProblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTargetHealthHistoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTargetHealthHistoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTargetHealthHistoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTargetHealthHistoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetTargetOutputsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -26828,6 +27661,36 @@ func (c *ClientWithResponses) GetPromotionStageWithResponse(ctx context.Context,
 	return ParseGetPromotionStageResponse(rsp)
 }
 
+// GetPromotionStageHealthWithResponse Get the current Kargo Stage workload health summary
+//
+// Returns stored observations for the active attachment without querying Prometheus.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/promotion-stages/{stageId}/health (the `GetPromotionStageHealth` operationId).
+func (c *ClientWithResponses) GetPromotionStageHealthWithResponse(ctx context.Context, stageID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetPromotionStageHealthResponse, error) {
+	rsp, err := c.GetPromotionStageHealth(ctx, stageID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPromotionStageHealthResponse(rsp)
+}
+
+// GetPromotionStageHealthHistoryWithResponse Get the Stage workload history and observed Promotion outcomes
+//
+// Queries the currently attached metrics for a bounded window. Series failures are isolated.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/promotion-stages/{stageId}/health/history (the `GetPromotionStageHealthHistory` operationId).
+func (c *ClientWithResponses) GetPromotionStageHealthHistoryWithResponse(ctx context.Context, stageID openapi_types.UUID, params *GetPromotionStageHealthHistoryParams, reqEditors ...RequestEditorFn) (*GetPromotionStageHealthHistoryResponse, error) {
+	rsp, err := c.GetPromotionStageHealthHistory(ctx, stageID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPromotionStageHealthHistoryResponse(rsp)
+}
+
 // UpdatePromotionStagePolicyWithBodyWithResponse Update review policy for an observed Kargo Stage
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -27465,6 +28328,36 @@ func (c *ClientWithResponses) GetTargetDependenciesWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseGetTargetDependenciesResponse(rsp)
+}
+
+// GetTargetHealthWithResponse Get the current Target workload health summary
+//
+// Returns stored observations for the active attachment without querying Prometheus.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/targets/{targetId}/health (the `GetTargetHealth` operationId).
+func (c *ClientWithResponses) GetTargetHealthWithResponse(ctx context.Context, targetID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetTargetHealthResponse, error) {
+	rsp, err := c.GetTargetHealth(ctx, targetID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTargetHealthResponse(rsp)
+}
+
+// GetTargetHealthHistoryWithResponse Get the Target workload history and Run completions
+//
+// Queries the currently attached metrics for a bounded window. Series failures are isolated.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/targets/{targetId}/health/history (the `GetTargetHealthHistory` operationId).
+func (c *ClientWithResponses) GetTargetHealthHistoryWithResponse(ctx context.Context, targetID openapi_types.UUID, params *GetTargetHealthHistoryParams, reqEditors ...RequestEditorFn) (*GetTargetHealthHistoryResponse, error) {
+	rsp, err := c.GetTargetHealthHistory(ctx, targetID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTargetHealthHistoryResponse(rsp)
 }
 
 // GetTargetOutputsWithResponse Inspect current Target outputs
@@ -31485,6 +32378,128 @@ func ParseGetPromotionStageResponse(rsp *http.Response) (*GetPromotionStageRespo
 	return response, nil
 }
 
+// ParseGetPromotionStageHealthResponse parses an HTTP response from a GetPromotionStageHealthWithResponse call
+func ParseGetPromotionStageHealthResponse(rsp *http.Response) (*GetPromotionStageHealthResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPromotionStageHealthResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkloadHealth
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPromotionStageHealthHistoryResponse parses an HTTP response from a GetPromotionStageHealthHistoryWithResponse call
+func ParseGetPromotionStageHealthHistoryResponse(rsp *http.Response) (*GetPromotionStageHealthHistoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPromotionStageHealthHistoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkloadHealthHistory
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseUpdatePromotionStagePolicyResponse parses an HTTP response from a UpdatePromotionStagePolicyWithResponse call
 func ParseUpdatePromotionStagePolicyResponse(rsp *http.Response) (*UpdatePromotionStagePolicyResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -33751,6 +34766,128 @@ func ParseGetTargetDependenciesResponse(rsp *http.Response) (*GetTargetDependenc
 	return response, nil
 }
 
+// ParseGetTargetHealthResponse parses an HTTP response from a GetTargetHealthWithResponse call
+func ParseGetTargetHealthResponse(rsp *http.Response) (*GetTargetHealthResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTargetHealthResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkloadHealth
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetTargetHealthHistoryResponse parses an HTTP response from a GetTargetHealthHistoryWithResponse call
+func ParseGetTargetHealthHistoryResponse(rsp *http.Response) (*GetTargetHealthHistoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTargetHealthHistoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkloadHealthHistory
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationProblemJSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetTargetOutputsResponse parses an HTTP response from a GetTargetOutputsWithResponse call
 func ParseGetTargetOutputsResponse(rsp *http.Response) (*GetTargetOutputsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -34979,6 +36116,12 @@ type ServerInterface interface {
 	// GetPromotionStage Get one observed Kargo Stage with its Project topology context
 	// (GET /api/v1/promotion-stages/{stageId})
 	GetPromotionStage(w http.ResponseWriter, r *http.Request, stageID openapi_types.UUID)
+	// GetPromotionStageHealth Get the current Kargo Stage workload health summary
+	// (GET /api/v1/promotion-stages/{stageId}/health)
+	GetPromotionStageHealth(w http.ResponseWriter, r *http.Request, stageID openapi_types.UUID)
+	// GetPromotionStageHealthHistory Get the Stage workload history and observed Promotion outcomes
+	// (GET /api/v1/promotion-stages/{stageId}/health/history)
+	GetPromotionStageHealthHistory(w http.ResponseWriter, r *http.Request, stageID openapi_types.UUID, params GetPromotionStageHealthHistoryParams)
 	// UpdatePromotionStagePolicy Update review policy for an observed Kargo Stage
 	// (PUT /api/v1/promotion-stages/{stageId}/policy)
 	UpdatePromotionStagePolicy(w http.ResponseWriter, r *http.Request, stageID openapi_types.UUID)
@@ -35078,6 +36221,12 @@ type ServerInterface interface {
 	// GetTargetDependencies Inspect current Target dependencies
 	// (GET /api/v1/targets/{targetId}/dependencies)
 	GetTargetDependencies(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID)
+	// GetTargetHealth Get the current Target workload health summary
+	// (GET /api/v1/targets/{targetId}/health)
+	GetTargetHealth(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID)
+	// GetTargetHealthHistory Get the Target workload history and Run completions
+	// (GET /api/v1/targets/{targetId}/health/history)
+	GetTargetHealthHistory(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID, params GetTargetHealthHistoryParams)
 	// GetTargetOutputs Inspect current Target outputs
 	// (GET /api/v1/targets/{targetId}/outputs)
 	GetTargetOutputs(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID)
@@ -37343,6 +38492,74 @@ func (siw *ServerInterfaceWrapper) GetPromotionStage(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetPromotionStageHealth operation middleware
+func (siw *ServerInterfaceWrapper) GetPromotionStageHealth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "stageId" -------------
+	var stageID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "stageId", r.PathValue("stageId"), &stageID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPromotionStageHealth(w, r, stageID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPromotionStageHealthHistory operation middleware
+func (siw *ServerInterfaceWrapper) GetPromotionStageHealthHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "stageId" -------------
+	var stageID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "stageId", r.PathValue("stageId"), &stageID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stageId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPromotionStageHealthHistoryParams
+
+	// ------------- Required query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPromotionStageHealthHistory(w, r, stageID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UpdatePromotionStagePolicy operation middleware
 func (siw *ServerInterfaceWrapper) UpdatePromotionStagePolicy(w http.ResponseWriter, r *http.Request) {
 
@@ -38794,6 +40011,74 @@ func (siw *ServerInterfaceWrapper) GetTargetDependencies(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// GetTargetHealth operation middleware
+func (siw *ServerInterfaceWrapper) GetTargetHealth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "targetId" -------------
+	var targetID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "targetId", r.PathValue("targetId"), &targetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "targetId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTargetHealth(w, r, targetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTargetHealthHistory operation middleware
+func (siw *ServerInterfaceWrapper) GetTargetHealthHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "targetId" -------------
+	var targetID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "targetId", r.PathValue("targetId"), &targetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "targetId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTargetHealthHistoryParams
+
+	// ------------- Required query parameter "range" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "range", r.URL.Query(), &params.Range, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "range"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "range", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTargetHealthHistory(w, r, targetID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTargetOutputs operation middleware
 func (siw *ServerInterfaceWrapper) GetTargetOutputs(w http.ResponseWriter, r *http.Request) {
 
@@ -39454,6 +40739,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/gate-scopes/stages/{stageId}/window", wrapper.SetStageGateWindow)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets", wrapper.ListTargets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets/{targetId}", wrapper.GetTarget)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets/{targetId}/health", wrapper.GetTargetHealth)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets/{targetId}/health/history", wrapper.GetTargetHealthHistory)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets/{targetId}/dependencies", wrapper.GetTargetDependencies)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets/{targetId}/outputs", wrapper.GetTargetOutputs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/targets/{targetId}/run-commits", wrapper.ListTargetRunCommits)
@@ -39521,6 +40808,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/promotion-projects/{integration}/{cluster}/{project}", wrapper.GetPromotionProject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/promotion-stages", wrapper.ListPromotionStages)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/promotion-stages/{stageId}", wrapper.GetPromotionStage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/promotion-stages/{stageId}/health", wrapper.GetPromotionStageHealth)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/promotion-stages/{stageId}/health/history", wrapper.GetPromotionStageHealthHistory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/promotion-stages/{stageId}/promotions", wrapper.CreatePromotion)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/promotion-stages/{stageId}/policy", wrapper.UpdatePromotionStagePolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/promotion-branch-drift", wrapper.ListPromotionBranchDrift)
@@ -45063,6 +46352,207 @@ func (response GetPromotionStage500ApplicationProblemPlusJSONResponse) VisitGetP
 	return err
 }
 
+type GetPromotionStageHealthRequestObject struct {
+	StageID openapi_types.UUID `json:"stageId"`
+}
+
+type GetPromotionStageHealthResponseObject interface {
+	VisitGetPromotionStageHealthResponse(w http.ResponseWriter) error
+}
+
+type GetPromotionStageHealth200JSONResponse WorkloadHealth
+
+func (response GetPromotionStageHealth200JSONResponse) VisitGetPromotionStageHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPromotionStageHealth401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPromotionStageHealth401ApplicationProblemPlusJSONResponse) VisitGetPromotionStageHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPromotionStageHealth403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetPromotionStageHealth403ApplicationProblemPlusJSONResponse) VisitGetPromotionStageHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPromotionStageHealth404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetPromotionStageHealth404ApplicationProblemPlusJSONResponse) VisitGetPromotionStageHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPromotionStageHealth500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetPromotionStageHealth500ApplicationProblemPlusJSONResponse) VisitGetPromotionStageHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPromotionStageHealthHistoryRequestObject struct {
+	StageID openapi_types.UUID `json:"stageId"`
+	Params  GetPromotionStageHealthHistoryParams
+}
+
+type GetPromotionStageHealthHistoryResponseObject interface {
+	VisitGetPromotionStageHealthHistoryResponse(w http.ResponseWriter) error
+}
+
+type GetPromotionStageHealthHistory200JSONResponse WorkloadHealthHistory
+
+func (response GetPromotionStageHealthHistory200JSONResponse) VisitGetPromotionStageHealthHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPromotionStageHealthHistory400ApplicationProblemPlusJSONResponse Problem
+
+func (response GetPromotionStageHealthHistory400ApplicationProblemPlusJSONResponse) VisitGetPromotionStageHealthHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPromotionStageHealthHistory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPromotionStageHealthHistory401ApplicationProblemPlusJSONResponse) VisitGetPromotionStageHealthHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPromotionStageHealthHistory403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetPromotionStageHealthHistory403ApplicationProblemPlusJSONResponse) VisitGetPromotionStageHealthHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPromotionStageHealthHistory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetPromotionStageHealthHistory404ApplicationProblemPlusJSONResponse) VisitGetPromotionStageHealthHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPromotionStageHealthHistory409ApplicationProblemPlusJSONResponse Problem
+
+func (response GetPromotionStageHealthHistory409ApplicationProblemPlusJSONResponse) VisitGetPromotionStageHealthHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPromotionStageHealthHistory500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetPromotionStageHealthHistory500ApplicationProblemPlusJSONResponse) VisitGetPromotionStageHealthHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UpdatePromotionStagePolicyRequestObject struct {
 	StageID openapi_types.UUID `json:"stageId"`
 	Body    *UpdatePromotionStagePolicyJSONRequestBody
@@ -48719,6 +50209,191 @@ func (response GetTargetDependencies500ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type GetTargetHealthRequestObject struct {
+	TargetID openapi_types.UUID `json:"targetId"`
+}
+
+type GetTargetHealthResponseObject interface {
+	VisitGetTargetHealthResponse(w http.ResponseWriter) error
+}
+
+type GetTargetHealth200JSONResponse WorkloadHealth
+
+func (response GetTargetHealth200JSONResponse) VisitGetTargetHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetHealth401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetHealth401ApplicationProblemPlusJSONResponse) VisitGetTargetHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetHealth403ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetHealth403ApplicationProblemPlusJSONResponse) VisitGetTargetHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetHealth404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetHealth404ApplicationProblemPlusJSONResponse) VisitGetTargetHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetHealth500ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetHealth500ApplicationProblemPlusJSONResponse) VisitGetTargetHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetHealthHistoryRequestObject struct {
+	TargetID openapi_types.UUID `json:"targetId"`
+	Params   GetTargetHealthHistoryParams
+}
+
+type GetTargetHealthHistoryResponseObject interface {
+	VisitGetTargetHealthHistoryResponse(w http.ResponseWriter) error
+}
+
+type GetTargetHealthHistory200JSONResponse WorkloadHealthHistory
+
+func (response GetTargetHealthHistory200JSONResponse) VisitGetTargetHealthHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetHealthHistory400ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetHealthHistory400ApplicationProblemPlusJSONResponse) VisitGetTargetHealthHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetHealthHistory401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetHealthHistory401ApplicationProblemPlusJSONResponse) VisitGetTargetHealthHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetHealthHistory403ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetHealthHistory403ApplicationProblemPlusJSONResponse) VisitGetTargetHealthHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetHealthHistory404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetHealthHistory404ApplicationProblemPlusJSONResponse) VisitGetTargetHealthHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetHealthHistory409ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetHealthHistory409ApplicationProblemPlusJSONResponse) VisitGetTargetHealthHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTargetHealthHistory500ApplicationProblemPlusJSONResponse Problem
+
+func (response GetTargetHealthHistory500ApplicationProblemPlusJSONResponse) VisitGetTargetHealthHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTargetOutputsRequestObject struct {
 	TargetID openapi_types.UUID `json:"targetId"`
 }
@@ -50553,6 +52228,12 @@ type StrictServerInterface interface {
 	// GetPromotionStage Get one observed Kargo Stage with its Project topology context
 	// (GET /api/v1/promotion-stages/{stageId})
 	GetPromotionStage(ctx context.Context, request GetPromotionStageRequestObject) (GetPromotionStageResponseObject, error)
+	// GetPromotionStageHealth Get the current Kargo Stage workload health summary
+	// (GET /api/v1/promotion-stages/{stageId}/health)
+	GetPromotionStageHealth(ctx context.Context, request GetPromotionStageHealthRequestObject) (GetPromotionStageHealthResponseObject, error)
+	// GetPromotionStageHealthHistory Get the Stage workload history and observed Promotion outcomes
+	// (GET /api/v1/promotion-stages/{stageId}/health/history)
+	GetPromotionStageHealthHistory(ctx context.Context, request GetPromotionStageHealthHistoryRequestObject) (GetPromotionStageHealthHistoryResponseObject, error)
 	// UpdatePromotionStagePolicy Update review policy for an observed Kargo Stage
 	// (PUT /api/v1/promotion-stages/{stageId}/policy)
 	UpdatePromotionStagePolicy(ctx context.Context, request UpdatePromotionStagePolicyRequestObject) (UpdatePromotionStagePolicyResponseObject, error)
@@ -50652,6 +52333,12 @@ type StrictServerInterface interface {
 	// GetTargetDependencies Inspect current Target dependencies
 	// (GET /api/v1/targets/{targetId}/dependencies)
 	GetTargetDependencies(ctx context.Context, request GetTargetDependenciesRequestObject) (GetTargetDependenciesResponseObject, error)
+	// GetTargetHealth Get the current Target workload health summary
+	// (GET /api/v1/targets/{targetId}/health)
+	GetTargetHealth(ctx context.Context, request GetTargetHealthRequestObject) (GetTargetHealthResponseObject, error)
+	// GetTargetHealthHistory Get the Target workload history and Run completions
+	// (GET /api/v1/targets/{targetId}/health/history)
+	GetTargetHealthHistory(ctx context.Context, request GetTargetHealthHistoryRequestObject) (GetTargetHealthHistoryResponseObject, error)
 	// GetTargetOutputs Inspect current Target outputs
 	// (GET /api/v1/targets/{targetId}/outputs)
 	GetTargetOutputs(ctx context.Context, request GetTargetOutputsRequestObject) (GetTargetOutputsResponseObject, error)
@@ -52305,6 +53992,59 @@ func (sh *strictHandler) GetPromotionStage(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// GetPromotionStageHealth operation middleware
+func (sh *strictHandler) GetPromotionStageHealth(w http.ResponseWriter, r *http.Request, stageID openapi_types.UUID) {
+	var request GetPromotionStageHealthRequestObject
+
+	request.StageID = stageID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPromotionStageHealth(ctx, request.(GetPromotionStageHealthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPromotionStageHealth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPromotionStageHealthResponseObject); ok {
+		if err := validResponse.VisitGetPromotionStageHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPromotionStageHealthHistory operation middleware
+func (sh *strictHandler) GetPromotionStageHealthHistory(w http.ResponseWriter, r *http.Request, stageID openapi_types.UUID, params GetPromotionStageHealthHistoryParams) {
+	var request GetPromotionStageHealthHistoryRequestObject
+
+	request.StageID = stageID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPromotionStageHealthHistory(ctx, request.(GetPromotionStageHealthHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPromotionStageHealthHistory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPromotionStageHealthHistoryResponseObject); ok {
+		if err := validResponse.VisitGetPromotionStageHealthHistoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // UpdatePromotionStagePolicy operation middleware
 func (sh *strictHandler) UpdatePromotionStagePolicy(w http.ResponseWriter, r *http.Request, stageID openapi_types.UUID) {
 	var request UpdatePromotionStagePolicyRequestObject
@@ -53240,6 +54980,59 @@ func (sh *strictHandler) GetTargetDependencies(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTargetDependenciesResponseObject); ok {
 		if err := validResponse.VisitGetTargetDependenciesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTargetHealth operation middleware
+func (sh *strictHandler) GetTargetHealth(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID) {
+	var request GetTargetHealthRequestObject
+
+	request.TargetID = targetID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetTargetHealth(ctx, request.(GetTargetHealthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTargetHealth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTargetHealthResponseObject); ok {
+		if err := validResponse.VisitGetTargetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTargetHealthHistory operation middleware
+func (sh *strictHandler) GetTargetHealthHistory(w http.ResponseWriter, r *http.Request, targetID openapi_types.UUID, params GetTargetHealthHistoryParams) {
+	var request GetTargetHealthHistoryRequestObject
+
+	request.TargetID = targetID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetTargetHealthHistory(ctx, request.(GetTargetHealthHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTargetHealthHistory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTargetHealthHistoryResponseObject); ok {
+		if err := validResponse.VisitGetTargetHealthHistoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,0 +1,18 @@
+apiVersion: slipramp.com/v1alpha1
+kind: Health
+metadata:
+  name: exporter-fleet
+  title: Node exporter fleet
+spec:
+  source: homelab
+  metrics:
+    - name: reachable
+      title: Reachable exporters
+      query: 'avg(up{job="node-exporter"})'
+      unit: ratio
+      warning: { below: 1 }
+      critical: { below: 0.8 }
+    - name: available-memory
+      title: Lowest available memory
+      query: 'min(node_memory_MemAvailable_bytes{job="node-exporter"})'
+      unit: bytes

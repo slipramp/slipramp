@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/slipramp/slipramp/internal/gate"
+	"github.com/slipramp/slipramp/internal/prometheus"
 	"github.com/slipramp/slipramp/internal/testcheck"
 )
 
@@ -64,7 +65,7 @@ func TestDefinitionValidate(t *testing.T) {
 		{
 			name: "query length",
 			configure: func(definition *gate.Definition) {
-				definition.Evaluator.(*gate.PrometheusDefinition).Query = strings.Repeat("x", gate.MaximumQueryLength+1)
+				definition.Evaluator.(*gate.PrometheusDefinition).Query = strings.Repeat("x", prometheus.MaximumQueryLength+1)
 			},
 			wantError: "must not exceed",
 		},

@@ -109,6 +109,7 @@ type Stage struct {
 	Conditions                      []StageCondition
 	CurrentPromotion                *StagePromotionReference
 	LastPromotion                   *StagePromotionReference
+	HealthName                      *string
 	HealthStatus                    *string
 	ArgoApplicationNamespace        *string
 	SuccessfulRenderAcknowledgement *SuccessfulRenderAcknowledgement

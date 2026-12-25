@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/slipramp/slipramp/internal/kubevalidate"
 	"github.com/slipramp/slipramp/internal/repository"
 )
 
@@ -30,6 +31,7 @@ type StageObservation struct {
 	Conditions                      []StageCondition
 	CurrentPromotion                *StagePromotionReference
 	LastPromotion                   *StagePromotionReference
+	HealthName                      *string
 	HealthStatus                    *string
 	ArgoApplicationNamespace        *string
 	SuccessfulRenderAcknowledgement *SuccessfulRenderAcknowledgement
@@ -68,24 +70,27 @@ type RepositoryLister interface {
 }
 
 type StageService struct {
-	integrations IntegrationSet
-	repositories RepositoryLister
-	snapshots    StageSnapshotStore
-	newID        func() uuid.UUID
-	now          func() time.Time
+	integrations  IntegrationSet
+	repositories  RepositoryLister
+	snapshots     StageSnapshotStore
+	onReplacement func()
+	newID         func() uuid.UUID
+	now           func() time.Time
 }
 
 func NewStageService(
 	integrations IntegrationSet,
 	repositories RepositoryLister,
 	snapshots StageSnapshotStore,
+	onReplacement func(),
 ) *StageService {
 	return &StageService{
-		integrations: integrations,
-		repositories: repositories,
-		snapshots:    snapshots,
-		newID:        uuid.New,
-		now:          time.Now,
+		integrations:  integrations,
+		repositories:  repositories,
+		snapshots:     snapshots,
+		onReplacement: onReplacement,
+		newID:         uuid.New,
+		now:           time.Now,
 	}
 }
 
@@ -148,6 +153,11 @@ func (s *StageService) ReplaceStageSnapshot(
 			repositoryName = matches[0].Name
 		}
 
+		healthName := cloneOptionalString(observed.HealthName)
+		if healthName != nil && kubevalidate.DNSLabel("Health name", *healthName) != nil {
+			*healthName = ""
+		}
+
 		stage := Stage{
 			ID:                              s.newID(),
 			Integration:                     integrationName,
@@ -171,6 +181,7 @@ func (s *StageService) ReplaceStageSnapshot(
 			Conditions:                      cloneStageConditions(observed.Conditions),
 			CurrentPromotion:                cloneStagePromotionReference(observed.CurrentPromotion),
 			LastPromotion:                   cloneStagePromotionReference(observed.LastPromotion),
+			HealthName:                      healthName,
 			HealthStatus:                    cloneOptionalString(observed.HealthStatus),
 			ArgoApplicationNamespace:        cloneOptionalString(observed.ArgoApplicationNamespace),
 			SuccessfulRenderAcknowledgement: cloneRenderAcknowledgement(observed.SuccessfulRenderAcknowledgement),
@@ -183,7 +194,13 @@ func (s *StageService) ReplaceStageSnapshot(
 		stages = append(stages, stage)
 	}
 
-	return s.snapshots.ReplacePromotionStageSnapshot(ctx, snapshot, stages)
+	if err := s.snapshots.ReplacePromotionStageSnapshot(ctx, snapshot, stages); err != nil {
+		return err
+	}
+	if s.onReplacement != nil {
+		s.onReplacement()
+	}
+	return nil
 }
 
 func (s *StageService) ListIntegrationHealth(ctx context.Context) ([]IntegrationHealth, error) {

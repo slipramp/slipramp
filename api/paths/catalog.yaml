@@ -254,6 +254,120 @@ targets:
             schema:
               $ref: ../components/common.yaml#/Problem
 
+targetHealth:
+  get:
+    operationId: getTargetHealth
+    summary: Get the current Target workload health summary
+    description: Returns stored observations for the active attachment without querying Prometheus.
+    security:
+      - ProductSession: []
+      - ProductBearer: []
+    tags: [Catalog]
+    parameters:
+      - name: targetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Current metrics or the reason they are unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/catalog.yaml#/WorkloadHealth
+      "401":
+        description: A product credential is required.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "403":
+        description: The principal cannot read product state.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "404":
+        description: The Target does not exist.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "500":
+        description: Health could not be loaded.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+
+targetHealthHistory:
+  get:
+    operationId: getTargetHealthHistory
+    summary: Get the Target workload history and Run completions
+    description: Queries the currently attached metrics for a bounded window. Series failures are isolated.
+    security:
+      - ProductSession: []
+      - ProductBearer: []
+    tags: [Catalog]
+    parameters:
+      - name: targetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: range
+        in: query
+        required: true
+        schema:
+          type: string
+          enum: ["1h", "6h", "24h", "7d"]
+    responses:
+      "200":
+        description: Aligned samples and recent changes for this subject.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/catalog.yaml#/WorkloadHealthHistory
+      "400":
+        description: The history range is invalid.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "409":
+        description: The attachment or its Prometheus source is unavailable.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "401":
+        description: A product credential is required.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "403":
+        description: The principal cannot read product state.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "404":
+        description: The Target does not exist.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+      "500":
+        description: Health could not be loaded.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/common.yaml#/Problem
+
 target:
   get:
     operationId: getTarget

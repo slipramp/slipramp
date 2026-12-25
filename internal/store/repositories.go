@@ -236,6 +236,9 @@ func (d *Database) RemoveRepository(ctx context.Context, repositoryID uuid.UUID,
 	}); err != nil {
 		return fmt.Errorf("retire removed dependency triggers: %w", err)
 	}
+	if err := queries.DeleteHealthObservations(ctx, databaseUUID(repositoryID)); err != nil {
+		return fmt.Errorf("remove Health observations: %w", err)
+	}
 	if err := queries.RemoveRepositoryTargetOutputs(ctx, databaseUUID(repositoryID)); err != nil {
 		return fmt.Errorf("remove published Target outputs: %w", err)
 	}

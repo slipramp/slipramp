@@ -14,6 +14,7 @@ const (
 	RuntimeKind = "Runtime"
 	TargetKind  = "Target"
 	GateKind    = "Gate"
+	HealthKind  = "Health"
 
 	ParameterTypeString  = "string"
 	ParameterTypeBoolean = "boolean"
@@ -28,6 +29,7 @@ type Catalog struct {
 	Runtimes []Runtime `json:"runtimes"`
 	Targets  []Target  `json:"targets"`
 	Gates    []Gate    `json:"gates"`
+	Health   []Health  `json:"health,omitempty"`
 
 	locations sourceLocations
 }
@@ -100,6 +102,7 @@ type Target struct {
 }
 
 type TargetSpec struct {
+	Health            string               `json:"health,omitempty" yaml:"health,omitempty"`
 	Queue             string               `json:"queue,omitempty" yaml:"queue,omitempty"`
 	Path              string               `json:"path,omitempty"              yaml:"path,omitempty"`
 	Watch             []string             `json:"watch,omitempty"             yaml:"watch,omitempty"`

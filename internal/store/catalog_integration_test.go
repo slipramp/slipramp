@@ -59,6 +59,7 @@ func TestCatalogSnapshotMigrationBackfillsDeduplicatedContentsIntegration(t *tes
 
 	contents := persistedCatalog("1")
 	contents.Gates = []catalog.Gate{}
+	contents.Health = []catalog.Health{}
 	preview := contents.Targets[0].Spec.Actions["preview"]
 	preview.Gates = nil
 	contents.Targets[0].Spec.Actions["preview"] = preview
@@ -785,7 +786,7 @@ func assertCatalogSnapshotIdentity(t *testing.T, database *Database, revisionID 
             encode(
                 sha256(
                     convert_to(
-                        jsonb_build_object(
+                        (jsonb_build_object(
                             'version', 2,
                             'runtimes', coalesce(
                                 (
@@ -838,7 +839,17 @@ func assertCatalogSnapshotIdentity(t *testing.T, database *Database, revisionID 
                                 ),
                                 '[]'::jsonb
                             )
-                        )::text,
+                        ) || coalesce((
+                            SELECT jsonb_build_object('health', jsonb_agg(jsonb_build_object(
+                                'name', h.name,
+                                'sourcePath', h.source_path,
+                                'sourceDocument', h.source_document,
+                                'definition', h.definition
+                            ) ORDER BY h.name))
+                            FROM catalog_health h
+                            WHERE h.catalog_snapshot_id = catalog_revisions.catalog_snapshot_id
+                            HAVING count(*) > 0
+                        ), '{}'::jsonb))::text,
                         'UTF8'
                     )
                 ),

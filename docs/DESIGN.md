@@ -16,6 +16,7 @@ feature. Focused design documents hold current domain contracts:
 - [Identity and authorization](./design/identity.md)
 - [Kargo Promotions](./design/kargo.md)
 - [Release Gates](./design/gates.md)
+- [Workload health](./design/catalog.md#workload-health-observations)
 - [Notifications and Inbox](./design/notifications.md)
 
 [ROADMAP.md](./ROADMAP.md) contains unfinished work. [OpenAPI](../api/openapi.yaml)
@@ -61,6 +62,11 @@ explicitly requested.
   using current observations from operator-configured sources. Each
   supported evaluator type has a policy, source, and evidence format.
   Release freezes the definition and typed evidence for each attached Gate.
+- The Server polls attached Health metrics independently of viewers and
+  releases. PostgreSQL holds the latest observation for each metric.
+  The Server reads chart history on demand from Prometheus and overlays
+  PostgreSQL events for the selected Target or Stage. Health thresholds
+  never authorize or block a Run or Promotion.
 - Repository maintainers execute with the authority granted by a Placement.
   Containers are not treated as a complete security boundary.
 - The Harness is an internal execution component. Tools and Runtime images do
@@ -96,7 +102,7 @@ process. Kubernetes is an execution backend, not the product database.
 | --- | --- |
 | Repository | A Git clone URL and tracked branch supplying versioned definitions |
 | Catalog revision | An immutable validated catalog from one exact Git commit |
-| Catalog snapshot | Content-addressed normalized Runtime, Target, and Gate definitions shared by identical catalog revisions |
+| Catalog snapshot | Content-addressed normalized Runtime, Target, Gate, and Health definitions shared by identical catalog revisions |
 | Target | A durable operational unit containing user-defined Actions |
 | Action | One command with parameters, execution policy, triggers, and Artifacts |
 | Runtime | A repository-defined container environment and process or credential conventions |
@@ -104,6 +110,7 @@ process. Kubernetes is an execution backend, not the product database.
 | Cluster | A Kubernetes execution destination represented by its Controller |
 | Run | An immutable Action execution snapshot plus independently recorded observations |
 | Artifact | Durable Run output, including logs, plans, reports, and diff files |
+| Health | A named list of Prometheus metrics and optional thresholds attached to a Target or Kargo Stage |
 | Gate | Opt-in policy checked when Slipramp releases a Run or Promotion, with immutable evidence of the decision |
 | Principal | A durable user or service-account actor authenticated by a session or API key |
 | Promotion | A durable Kargo request with Stage, Freight, actor, policy, creation delivery, Kargo execution, and optional review context |

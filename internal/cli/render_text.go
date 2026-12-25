@@ -101,6 +101,11 @@ func renderText(output io.Writer, result catalog.Result, summary validationSumma
 				}
 			}
 		}
+		if summary.Health > 0 {
+			if _, err := fmt.Fprintf(output, "Health definitions: %d\n", summary.Health); err != nil {
+				return err
+			}
+		}
 	}
 
 	_, err := fmt.Fprintf(output, "\n%d errors, %d warnings\n", summary.Errors, summary.Warnings)

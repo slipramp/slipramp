@@ -201,13 +201,34 @@ Credential values and file contents never enter PostgreSQL, product APIs,
 diagnostics, or structured logs. Plaintext HTTP is valid only when a trusted
 encrypted network already protects the transport.
 
+## Prometheus queries
+
+The Server opens an `internal/prometheus` client from a validated source.
+Instant and range queries share the configured base path, credentials, TLS
+settings, request timeout, and a 1 MiB response body limit. The client returns
+numeric data or a bounded diagnostic. It discards series labels and upstream
+error text.
+
+Release checks, [Health polling](./catalog.md#workload-health-observations)
+and range requests share one client and concurrency limit per source. With
+multiple slots, one remains reserved for release checks. At a limit of one,
+an in-flight request can finish and a waiting Gate takes the next slot.
+Waiting requests within each priority class run in arrival order.
+
+Gates use only instant queries. The separate range operation accepts a window
+of up to seven days and at most 2,048 evaluation steps including the start.
+The source timeout applies with a ceiling of 15 seconds. The client requires
+one matrix series with finite samples in strictly increasing order on the
+requested steps. Omitted steps have no value, including at either end of the
+series. Range results cannot supply release evidence.
+
 ## Evaluation
 
-The focused `internal/gate` package owns normalized definitions, source and
-condition validation, definition digests, comparison semantics, Prometheus
-and webhook response normalization, evaluation coordination, bounded
-diagnostics, and the shared Run and Promotion Gate summary. The Run and Promotion packages own
-their respective release decisions.
+The `internal/gate` package owns normalized definitions, source and
+condition validation, definition digests, comparison semantics, webhook
+response normalization, evaluation coordination, evidence, and the shared
+Run and Promotion Gate summary. The Run and Promotion packages own their
+respective release decisions.
 
 An observation has one of three states:
 
@@ -427,8 +448,9 @@ diagnostic. Released requirements use the title and condition from the release
 revision. While waiting, a Run whose Gate definition has disappeared uses the
 title from its attached revision.
 
-The product API never exposes Prometheus endpoints, credentials, response
-labels, queries, or raw responses. Run scheduling details use
+The product API omits private endpoints, credentials, series labels and
+raw responses. Configuring a Prometheus [public viewer](../CONFIGURATION.md#gate-sources)
+includes the expression in the viewer link. Run scheduling details use
 `awaiting-gates`; Run and Promotion details show a compact waiting state and a
 focused Gate panel. Detail views refresh while waiting and retain override decisions after release.
 

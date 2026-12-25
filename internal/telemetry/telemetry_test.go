@@ -141,7 +141,12 @@ func TestTelemetryExportsPrivateSemanticMetrics(t *testing.T) {
 	metrics.ObserveGateEvaluation(t.Context(), gate.PrometheusType, gate.ObservationPassing, "", 30*time.Millisecond)
 	metrics.ObserveGateEvaluation(t.Context(), gate.WebhookType, gate.ObservationUnavailable, "timeout", time.Second)
 
+	metrics.ObserveHealthQuery(t.Context(), true, false, time.Second)
+	metrics.ObserveHealthQuery(t.Context(), false, true, time.Millisecond)
 	firstScrape := scrape(t, handler)
+	assertMetricLine(t, firstScrape, "slipramp_health_queries_total", `kind="instant"`, `result="success"`, " 1")
+	assertMetricLine(t, firstScrape, "slipramp_health_query_duration_seconds_count",
+		`kind="range"`, `result="failure"`, " 1")
 	secondScrape := scrape(t, handler)
 	if snapshotSource.snapshotCalls != 1 {
 		t.Fatalf("snapshot calls after scrapes = %d, want 1", snapshotSource.snapshotCalls)

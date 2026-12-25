@@ -7,6 +7,7 @@ import (
 
 	"github.com/slipramp/slipramp/internal/catalog"
 	"github.com/slipramp/slipramp/internal/gate"
+	"github.com/slipramp/slipramp/internal/prometheus"
 	"github.com/slipramp/slipramp/internal/testcheck"
 )
 
@@ -38,7 +39,7 @@ func TestValidateGate(t *testing.T) {
 		{
 			name: "oversized query",
 			configure: func(input *catalog.Catalog) {
-				input.Gates[0].Spec.Evaluator.(*gate.PrometheusDefinition).Query = strings.Repeat("x", gate.MaximumQueryLength+1)
+				input.Gates[0].Spec.Evaluator.(*gate.PrometheusDefinition).Query = strings.Repeat("x", prometheus.MaximumQueryLength+1)
 			},
 			wantError: "Gate Prometheus query must not exceed",
 		},

@@ -1,7 +1,7 @@
 # Target and Stage health implementation plan
 
-**Status** — Proposed. Start with [1A](#1a-share-prometheus-access). Each
-section in the implementation sequence is a separate unit of work. Check off
+**Status** — Phase 1 complete. Next is [Phase 2](#phase-2--change-analysis).
+Each section in the implementation sequence is a separate unit of work. Check off
 completed items, record unresolved decisions beside the relevant step, and
 update the [roadmap](../ROADMAP.md) as each phase lands. Move implemented
 contracts into the [design documents](../DESIGN.md).
@@ -35,66 +35,13 @@ eligibility, review, Kargo health counts, or a completed outcome. Leave
 time-series retention, arbitrary dashboard construction, trace exploration,
 log search, and alert routing to dedicated tools.
 
-## Proposed catalog contract
+## Catalog contract
 
-Define a named `Health` resource in the Repository's `.slipramp` catalog.
-One definition describes one workload or environment. A Target and a Stage
-that observe the same workload can share it. Use separate definitions for
-staging and production so the queries select the intended environment
-explicitly. The example assumes two Prometheus recording rules.
-
-```yaml
-apiVersion: slipramp.com/v1alpha1
-kind: Health
-metadata:
-  name: api-production
-spec:
-  source: homelab
-  metrics:
-    - name: error-rate
-      title: Error rate
-      query: 'api:http_error_ratio:5m{environment="prod"}'
-      unit: ratio
-      warning: { above: 0.01 }
-      critical: { above: 0.05 }
-    - name: latency
-      title: P95 latency
-      query: 'api:http_latency_p95:5m{environment="prod"}'
-      unit: seconds
-      warning: { above: 0.3 }
-      critical: { above: 1 }
-```
-
-Reference one optional name in a Target's spec.
-
-```yaml
-spec:
-  health: api-production
-```
-
-Attach it to a Kargo Stage using the existing Repository mapping.
-
-```yaml
-metadata:
-  annotations:
-    slipramp.com/promotion-repository-url: https://github.com/example/ops.git
-    slipramp.com/health: api-production
-```
-
-- Resolve references against the active catalog of the owning Repository.
-  A Target may omit `spec.health`. If present, it must name a Health resource
-  in the same catalog. A Stage is external to the catalog. To resolve its
-  Health annotation, its Repository URL must match exactly one active
-  Repository allowed by its integration. An unresolved attachment makes
-  metrics unavailable and leaves native Stage operations intact.
-- Use stable metric names and preserve declaration order. Require one finite
-  value per instant query. Start with `number`, `ratio`, `seconds`, and `bytes`.
-  Compare raw values before display conversion. A ratio of `0.01` displays
-  as 1%. Allow metrics without thresholds for context such as traffic volume.
-- Each optional threshold uses exactly one strict `above` or `below` bound.
-  When both are set, require the same direction and a more extreme critical
-  bound. Evaluate critical first. A metric without thresholds contributes
-  no severity.
+[Health definitions and attachments](./catalog.md#health-definitions-and-attachments)
+describe the repository format and how Targets and Stages resolve references.
+Compare raw metric values before display conversion. A ratio of `0.01`
+displays as 1%. Evaluate critical first. A metric without thresholds
+contributes no severity.
 
 ## Observation and trust boundaries
 
@@ -130,20 +77,9 @@ request cost and response size. Exclude credentials, private URLs, raw
 responses, and series labels from product results and diagnostics. Only
 construct external links from operator-configured public destinations.
 
-### Current state
-
-Record the definition digest, Repository and catalog provenance, metric
-name, evaluation time, validity deadline, and either a finite value or a
-bounded diagnostic. Distinguish an absent attachment, a first observation
-pending, a failed query, and an expired observation. Start with the Gate
-freshness convention of three source intervals. This measures query freshness.
-Workloads that need scrape freshness should express it in their queries.
-
-Show the worst fresh threshold breach and flag missing or stale metrics
-alongside it. With no known breach, show healthy if every metric with a
-threshold is fresh and unknown if any of those metrics lack a fresh value.
-A definition with no thresholds shows values without an overall verdict.
-Never turn a gap into a zero or infer recovery from it.
+[Workload health observations](./catalog.md#workload-health-observations)
+defines polling, persistence, freshness, summary reads and chart history.
+Keep the same verdict and incomplete-data rules in the web application.
 
 ## Implementation sequence
 
@@ -151,31 +87,29 @@ Never turn a gap into a zero or infer recovery from it.
 
 #### 1A. Share Prometheus access
 
-- [ ] Start in [the Prometheus evaluator](../../internal/gate/prometheus.go)
-      and [source configuration](../../internal/gate/sources.go). Extract the
-      request and single-value parsing code needed by both consumers. Leave
-      comparison, policy digests, overrides, and evidence in `internal/gate`.
-- [ ] Add a bounded range query returning a single ordered series. Cap the
+- [x] Share [Prometheus requests and parsing](../../internal/prometheus)
+      through the existing [source configuration](../../internal/gate/sources.go).
+      Keep comparison, policy digests, overrides, and evidence in `internal/gate`.
+- [x] Add a bounded range query returning a single ordered series. Cap the
       window, points, response bytes, and duration. Preserve gaps and reject
       unexpected cardinality. Keep range parsing separate from instant checks.
-- [ ] Test authentication, timeout, malformed and oversized responses,
+- [x] Test authentication, timeout, malformed and oversized responses,
       empty and multiple series, non-finite samples, gaps, and cancellation
-      with a local HTTP fixture. Run `go test -race ./internal/gate` and tests
-      for the extracted client.
+      with a local HTTP fixture. Run `go test -race ./internal/gate ./internal/prometheus`.
 
 **Done when** existing Gate inputs still produce identical outcomes and
 evidence, and a range query can be tested independently of a release.
 
 #### 1B. Catalog and attachments
 
-- [ ] Extend `internal/catalog`, `internal/catalogschema`, CLI validation and
+- [x] Extend `internal/catalog`, `internal/catalogschema`, CLI validation and
       explanation, and catalog snapshot persistence. Include Health in
       canonical snapshot identity. Add a forward migration and regenerate
       queries and schema. Test identical snapshots and Health-only edits.
-- [ ] Validate names, references, metric count, query length, units, finite
+- [x] Validate names, references, metric count, query length, units, finite
       thresholds, and ordering. Deployment validation checks the configured
       source type without contacting Prometheus. Include example catalogs.
-- [ ] Extend the OpenAPI Stage observation and
+- [x] Extend the OpenAPI Stage observation and
       [Controller normalization](../../internal/controller/kargo/stages.go).
       Carry the optional reference separately from native `healthStatus`.
       Test invalid annotations, missing or ambiguous mappings, catalog changes,
@@ -187,18 +121,18 @@ installations without Health retain their current behavior.
 
 #### 1C. Background observations and summaries
 
-- [ ] Derive demand from active attachments. Reconcile on startup and after
+- [x] Derive demand from active attachments. Reconcile on startup and after
       catalog or Stage changes. Deduplicate identical source and query work
       per interval while retaining each definition's own thresholds and
       provenance. Stop after the last attachment disappears.
-- [ ] Enforce the shared source budget with priority for waiting Gate checks.
+- [x] Enforce the shared source budget with priority for waiting Gate checks.
       Bound retries with jitter and backoff. Isolate failing sources. Test
       concurrent charts, polling, and Gate evaluation at low concurrency.
-- [ ] Persist current observations with a forward migration and generated
+- [x] Persist current observations with a forward migration and generated
       SQL. Prevent late responses from replacing newer results or appearing
       under a changed definition. Re-evaluate after Server restart and
       surface removed sources, stale Stage mappings, and recovery explicitly.
-- [ ] Add authenticated summary reads for Targets and Stages through OpenAPI.
+- [x] Add authenticated summary reads for Targets and Stages through OpenAPI.
       Serve summaries from PostgreSQL. Test freshness with a controlled clock,
       authorization, restart, and attachment changes against PostgreSQL.
 
@@ -208,23 +142,23 @@ metrics remain visible alongside unavailable ones.
 
 #### 1D. Charts and change markers
 
-- [ ] Add bounded history reads for the attached metrics. Resolve marker
+- [x] Add bounded history reads for the attached metrics. Resolve marker
       history by durable Target or Stage ID even when metrics are shared.
       Return timestamp, event type, outcome, and a link to the Run or
       Promotion. Label completion times accurately. A successful Promotion
       alone cannot establish when a workload began serving traffic.
-- [ ] Show a compact summary on Target Overview and Stage detail. Add a
+- [x] Show a compact summary on Target Overview and Stage detail. Add a
       shared Health view at `/targets/:targetId/health` and
       `/promotion-stages/:stageId?view=health`. Include values, units,
       thresholds, observation age, sparklines, charts, and accessible text
       equivalents. Hide unconfigured sections. Keep native Kargo status
       visibly separate from measured health.
-- [ ] Fetch series only for the visible Health view. Validate the range and
+- [x] Fetch series only for the visible Health view. Validate the range and
       selected metric in the URL, omit defaults, preserve unrelated state,
       and test Back, refresh, and invalid URLs. Keep the summary usable when
       history fails. Support the configured Prometheus viewer first. Add a
       Grafana link when a dashboard mapping is configured.
-- [ ] Add local fixtures, bounded operational metrics, troubleshooting,
+- [x] Add local fixtures, bounded operational metrics, troubleshooting,
       configuration examples, and catalog documentation. Test a Target
       without `sync`, a Stage with conflicting native and measured health,
       missing history, and recovery after an outage.
@@ -286,3 +220,5 @@ generated Go, TypeScript, and Swift outputs with their sources. Run
 `task check` and `task integration` for each completed phase. Exercise a
 shared Target and Stage against a real Prometheus fixture as part of Phase 1
 acceptance, including a source outage while a Gate is waiting.
+
+See [local Health acceptance](../DEVELOPMENT.md#local-health-acceptance) for the fixture and test command.

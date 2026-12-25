@@ -120,6 +120,12 @@ import type {
   GetPromotionResponses,
   GetPromotionStageData,
   GetPromotionStageErrors,
+  GetPromotionStageHealthData,
+  GetPromotionStageHealthErrors,
+  GetPromotionStageHealthHistoryData,
+  GetPromotionStageHealthHistoryErrors,
+  GetPromotionStageHealthHistoryResponses,
+  GetPromotionStageHealthResponses,
   GetPromotionStageResponses,
   GetReadinessData,
   GetReadinessErrors,
@@ -141,6 +147,12 @@ import type {
   GetTargetGateScopeData,
   GetTargetGateScopeErrors,
   GetTargetGateScopeResponses,
+  GetTargetHealthData,
+  GetTargetHealthErrors,
+  GetTargetHealthHistoryData,
+  GetTargetHealthHistoryErrors,
+  GetTargetHealthHistoryResponses,
+  GetTargetHealthResponses,
   GetTargetOutputsData,
   GetTargetOutputsErrors,
   GetTargetOutputsResponses,
@@ -1359,6 +1371,60 @@ export const getTarget = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/api/v1/targets/{targetId}",
+    ...options,
+  });
+
+/**
+ * Get the current Target workload health summary
+ *
+ * Returns stored observations for the active attachment without querying Prometheus.
+ */
+export const getTargetHealth = <ThrowOnError extends boolean = false>(
+  options: Options<GetTargetHealthData, ThrowOnError>,
+): RequestResult<GetTargetHealthResponses, GetTargetHealthErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetTargetHealthResponses, GetTargetHealthErrors, ThrowOnError>({
+    security: [
+      {
+        in: "cookie",
+        name: "slipramp_session",
+        type: "apiKey",
+      },
+      {
+        key: "ProductBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/api/v1/targets/{targetId}/health",
+    ...options,
+  });
+
+/**
+ * Get the Target workload history and Run completions
+ *
+ * Queries the currently attached metrics for a bounded window. Series failures are isolated.
+ */
+export const getTargetHealthHistory = <ThrowOnError extends boolean = false>(
+  options: Options<GetTargetHealthHistoryData, ThrowOnError>,
+): RequestResult<GetTargetHealthHistoryResponses, GetTargetHealthHistoryErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetTargetHealthHistoryResponses,
+    GetTargetHealthHistoryErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: "cookie",
+        name: "slipramp_session",
+        type: "apiKey",
+      },
+      {
+        key: "ProductBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/api/v1/targets/{targetId}/health/history",
     ...options,
   });
 
@@ -3085,6 +3151,68 @@ export const getPromotionStage = <ThrowOnError extends boolean = false>(
       ...options,
     },
   );
+
+/**
+ * Get the current Kargo Stage workload health summary
+ *
+ * Returns stored observations for the active attachment without querying Prometheus.
+ */
+export const getPromotionStageHealth = <ThrowOnError extends boolean = false>(
+  options: Options<GetPromotionStageHealthData, ThrowOnError>,
+): RequestResult<GetPromotionStageHealthResponses, GetPromotionStageHealthErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetPromotionStageHealthResponses,
+    GetPromotionStageHealthErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: "cookie",
+        name: "slipramp_session",
+        type: "apiKey",
+      },
+      {
+        key: "ProductBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/api/v1/promotion-stages/{stageId}/health",
+    ...options,
+  });
+
+/**
+ * Get the Stage workload history and observed Promotion outcomes
+ *
+ * Queries the currently attached metrics for a bounded window. Series failures are isolated.
+ */
+export const getPromotionStageHealthHistory = <ThrowOnError extends boolean = false>(
+  options: Options<GetPromotionStageHealthHistoryData, ThrowOnError>,
+): RequestResult<
+  GetPromotionStageHealthHistoryResponses,
+  GetPromotionStageHealthHistoryErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetPromotionStageHealthHistoryResponses,
+    GetPromotionStageHealthHistoryErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: "cookie",
+        name: "slipramp_session",
+        type: "apiKey",
+      },
+      {
+        key: "ProductBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/api/v1/promotion-stages/{stageId}/health/history",
+    ...options,
+  });
 
 /**
  * Create a Kargo Promotion for exact observed Freight

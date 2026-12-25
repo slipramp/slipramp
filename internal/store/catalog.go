@@ -442,6 +442,15 @@ func loadCatalogRevision(
 		return catalog.Revision{}, fmt.Errorf("list catalog Gates: %w", err)
 	}
 
+	health, err := queries.ListCatalogHealth(ctx, revisionID)
+	if err != nil {
+		return catalog.Revision{}, fmt.Errorf("list catalog Health definitions: %w", err)
+	}
+	decodedHealth, err := decodeCatalogDefinitions[catalog.Health]("Health", health)
+	if err != nil {
+		return catalog.Revision{}, err
+	}
+
 	decodedRuntimes, err := decodeCatalogDefinitions[catalog.Runtime]("runtime", runtimes)
 	if err != nil {
 		return catalog.Revision{}, err
@@ -465,6 +474,7 @@ func loadCatalogRevision(
 			Runtimes: decodedRuntimes,
 			Targets:  decodedTargets,
 			Gates:    decodedGates,
+			Health:   decodedHealth,
 		},
 	}, nil
 }

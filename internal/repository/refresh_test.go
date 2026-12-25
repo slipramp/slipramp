@@ -67,7 +67,7 @@ func TestRefresherRecordsSuccessesAndFailures(t *testing.T) {
 		time.Minute,
 		10*time.Second,
 		logger,
-		WithGateEvaluationNotifier(gateEvaluations),
+		WithCatalogActivationNotifier(gateEvaluations.Notify),
 	)
 	observer := &recordingRefreshObserver{}
 	refresher.observer = observer

@@ -124,6 +124,7 @@ func stageObservationFromRequest(observed api.PromotionStageObservation) (promot
 		Conditions:                      promotionStageConditionsFromRequest(observed.Conditions),
 		CurrentPromotion:                promotionStagePromotionFromRequest(observed.CurrentPromotion),
 		LastPromotion:                   promotionStagePromotionFromRequest(observed.LastPromotion),
+		HealthName:                      observed.HealthName,
 		HealthStatus:                    observed.HealthStatus,
 		ArgoApplicationNamespace:        observed.ArgoApplicationNamespace,
 		SuccessfulRenderAcknowledgement: promotionAcknowledgementFromRequest(observed.SuccessfulRenderAcknowledgement),

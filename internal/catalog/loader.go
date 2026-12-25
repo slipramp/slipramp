@@ -20,10 +20,6 @@ type documentHeader struct {
 	Metadata   Metadata `yaml:"metadata"`
 }
 
-type knownResource struct {
-	location SourceRange
-}
-
 var (
 	yamlLinePattern         = regexp.MustCompile(`line ([0-9]+)`) // yaml.v3 does not expose a structured parse error.
 	yamlUnknownFieldPattern = regexp.MustCompile(`field ([^ ]+) not found in type`)
@@ -36,9 +32,6 @@ var (
 func Decode(files fs.FS) (Catalog, Diagnostics, error) {
 	result := Catalog{locations: sourceLocations{}}
 	diagnostics := Diagnostics{}
-	runtimeSources := map[string]knownResource{}
-	targetSources := map[string]knownResource{}
-	gateSources := map[string]knownResource{}
 
 	err := fs.WalkDir(files, Directory, func(filePath string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -54,10 +47,7 @@ func Decode(files fs.FS) (Catalog, Diagnostics, error) {
 			return fmt.Errorf("read %s: %w", filePath, err)
 		}
 
-		diagnostics = append(
-			diagnostics,
-			decodeFile(contents, filePath, &result, runtimeSources, targetSources, gateSources)...,
-		)
+		diagnostics = append(diagnostics, decodeFile(contents, filePath, &result)...)
 
 		return nil
 	})
@@ -76,14 +66,7 @@ func isYAMLFile(filePath string) bool {
 	return extension == ".yaml" || extension == ".yml"
 }
 
-func decodeFile(
-	contents []byte,
-	filePath string,
-	result *Catalog,
-	runtimeSources map[string]knownResource,
-	targetSources map[string]knownResource,
-	gateSources map[string]knownResource,
-) Diagnostics {
+func decodeFile(contents []byte, filePath string, result *Catalog) Diagnostics {
 	decoder := yaml.NewDecoder(bytes.NewReader(contents))
 	diagnostics := Diagnostics{}
 
@@ -107,25 +90,12 @@ func decodeFile(
 			continue
 		}
 
-		diagnostics = append(diagnostics, decodeDocument(
-			document,
-			Source{Path: filePath, Document: documentNumber},
-			result,
-			runtimeSources,
-			targetSources,
-			gateSources,
-		)...)
+		source := Source{Path: filePath, Document: documentNumber}
+		diagnostics = append(diagnostics, decodeDocument(document, source, result)...)
 	}
 }
 
-func decodeDocument(
-	document yaml.Node,
-	source Source,
-	result *Catalog,
-	runtimeSources map[string]knownResource,
-	targetSources map[string]knownResource,
-	gateSources map[string]knownResource,
-) Diagnostics {
+func decodeDocument(document yaml.Node, source Source, result *Catalog) Diagnostics {
 	root := document.Content[0]
 	rootLocation := nodeRange(source, root, "")
 	if root.Kind != yaml.MappingNode {
@@ -161,30 +131,9 @@ func decodeDocument(
 		}}
 	}
 
-	var known map[string]knownResource
-	switch header.Kind {
-	case RuntimeKind:
-		known = runtimeSources
-	case TargetKind:
-		known = targetSources
-	case GateKind:
-		known = gateSources
-	default:
-		return Diagnostics{{
-			Code:     "catalog.resource.kind-unsupported",
-			Severity: SeverityError,
-			Message: fmt.Sprintf(
-				"kind must be %q, %q, or %q.",
-				RuntimeKind,
-				TargetKind,
-				GateKind,
-			),
-			Location: locationFromIndex(locations, "kind", rootLocation),
-		}}
-	}
-
+	resourceKey := resourceLocationKey(header.Kind, header.Metadata.Name)
 	nameLocation := locationFromIndex(locations, "metadata.name", rootLocation)
-	if previous, found := known[header.Metadata.Name]; found {
+	if previous, found := result.locations[resourceKey]; found {
 		return Diagnostics{{
 			Code:     "catalog.resource.duplicate",
 			Severity: SeverityError,
@@ -192,47 +141,53 @@ func decodeDocument(
 			Location: nameLocation,
 			Related: []RelatedLocation{{
 				Message:  "First definition is here.",
-				Location: previous.location,
+				Location: locationFromIndex(previous, "metadata.name", previous[""]),
 			}},
 		}}
 	}
 
-	resourceKey := resourceLocationKey(header.Kind, header.Metadata.Name)
-	result.locations[resourceKey] = locations
-	known[header.Metadata.Name] = knownResource{location: nameLocation}
-
+	var err error
 	switch header.Kind {
 	case RuntimeKind:
 		var runtime Runtime
-		if err := decodeStrict(document, &runtime); err != nil {
-			delete(result.locations, resourceKey)
-			delete(known, header.Metadata.Name)
-
-			return Diagnostics{indexedYAMLDiagnostic(source, locations, err, root.Line-1)}
+		err = decodeStrict(document, &runtime)
+		if err == nil {
+			runtime.Source = source
+			result.Runtimes = append(result.Runtimes, runtime)
 		}
-		runtime.Source = source
-		result.Runtimes = append(result.Runtimes, runtime)
 	case TargetKind:
 		var target Target
-		if err := decodeStrict(document, &target); err != nil {
-			delete(result.locations, resourceKey)
-			delete(known, header.Metadata.Name)
-
-			return Diagnostics{indexedYAMLDiagnostic(source, locations, err, root.Line-1)}
+		err = decodeStrict(document, &target)
+		if err == nil {
+			target.Source = source
+			result.Targets = append(result.Targets, target)
 		}
-		target.Source = source
-		result.Targets = append(result.Targets, target)
 	case GateKind:
 		var gate Gate
-		if err := decodeStrict(document, &gate); err != nil {
-			delete(result.locations, resourceKey)
-			delete(known, header.Metadata.Name)
-
-			return Diagnostics{indexedYAMLDiagnostic(source, locations, err, root.Line-1)}
+		err = decodeStrict(document, &gate)
+		if err == nil {
+			gate.Source = source
+			result.Gates = append(result.Gates, gate)
 		}
-		gate.Source = source
-		result.Gates = append(result.Gates, gate)
+	case HealthKind:
+		var health Health
+		err = decodeStrict(document, &health)
+		if err == nil {
+			health.Source = source
+			result.Health = append(result.Health, health)
+		}
+	default:
+		return Diagnostics{{
+			Code:     "catalog.resource.kind-unsupported",
+			Severity: SeverityError,
+			Message:  fmt.Sprintf("kind must be %q, %q, %q, or %q.", RuntimeKind, TargetKind, GateKind, HealthKind),
+			Location: locationFromIndex(locations, "kind", rootLocation),
+		}}
 	}
+	if err != nil {
+		return Diagnostics{indexedYAMLDiagnostic(source, locations, err, root.Line-1)}
+	}
+	result.locations[resourceKey] = locations
 
 	return nil
 }

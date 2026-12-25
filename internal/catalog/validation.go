@@ -19,7 +19,7 @@ type Options struct {
 	// Placements selects deployment validation. Nil explicitly selects portable
 	// validation; an empty, non-nil Set rejects every Placement reference.
 	Placements *placement.Set
-	// GateSources selects deployment validation for repository-defined Gate
+	// GateSources selects deployment validation for Gate and Health
 	// source references. Nil explicitly skips installation-specific source
 	// validation; an empty, non-nil Set rejects every source reference.
 	GateSources *gate.SourceSet
@@ -67,6 +67,7 @@ func Process(files fs.FS, options Options) (Result, error) {
 	}
 	if options.GateSources != nil {
 		diagnostics = append(diagnostics, ValidateGateDeployment(loaded, *options.GateSources)...)
+		diagnostics = append(diagnostics, validateHealthDeployment(loaded, *options.GateSources)...)
 	}
 	sortDiagnostics(diagnostics)
 
@@ -96,6 +97,7 @@ func ValidatePortable(input Catalog) Diagnostics {
 		diagnostics = append(diagnostics, validateTargetPortable(input, target, runtimes, gates)...)
 	}
 
+	diagnostics = append(diagnostics, validateHealthPortable(input)...)
 	diagnostics = append(diagnostics, validateTargetDependencies(input)...)
 	sortDiagnostics(diagnostics)
 

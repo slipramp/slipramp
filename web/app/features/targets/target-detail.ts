@@ -1,4 +1,5 @@
 export function targetDetailTab(pathname: string, targetPath: string) {
+  if (pathname === `${targetPath}/health`) return "health";
   if (pathname === `${targetPath}/runs`) return "runs";
   if (pathname === `${targetPath}/dependencies`) return "dependencies";
   if (pathname === `${targetPath}/outputs`) return "outputs";

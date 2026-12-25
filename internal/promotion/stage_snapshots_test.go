@@ -49,7 +49,7 @@ func TestStageServiceListsIntegrationHealth(t *testing.T) {
 	}
 	service := NewStageService(IntegrationSet{"prod": {
 		ClusterName: "colo", UIURL: "https://kargo.example", MaximumStageObservationAge: 5 * time.Minute,
-	}}, staticRepositoryLister{}, store)
+	}}, staticRepositoryLister{}, store, nil)
 	service.now = func() time.Time { return now }
 
 	health, err := service.ListIntegrationHealth(t.Context())
@@ -80,6 +80,7 @@ func TestStageServiceReplacesSnapshotWithMatchedRepository(t *testing.T) {
 
 	now := time.Date(2026, time.October, 21, 12, 0, 1, 0, time.UTC)
 	store := &recordingStageSnapshotStore{}
+	notifications := 0
 	service := NewStageService(
 		IntegrationSet{
 			"prod": {
@@ -96,10 +97,12 @@ func TestStageServiceReplacesSnapshotWithMatchedRepository(t *testing.T) {
 			},
 		},
 		store,
+		func() { notifications++ },
 	)
 	service.now = func() time.Time { return now }
 	stageID := uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1901")
 	healthStatus := "Healthy"
+	healthName := "dns"
 	argoNamespace := "argocd"
 	service.newID = func() uuid.UUID { return stageID }
 
@@ -122,6 +125,7 @@ func TestStageServiceReplacesSnapshotWithMatchedRepository(t *testing.T) {
 				CandidateFreight:         Freight{Items: []FreightItem{{Origin: "Warehouse/app", Name: "freight-new"}}},
 				AutoPromotionEnabled:     true,
 				HealthStatus:             &healthStatus,
+				HealthName:               &healthName,
 				ArgoApplicationNamespace: &argoNamespace,
 			},
 		},
@@ -129,14 +133,19 @@ func TestStageServiceReplacesSnapshotWithMatchedRepository(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReplaceStageSnapshot() error = %v", err)
 	}
+	if notifications != 1 {
+		t.Errorf("Stage replacement notifications = %d, want 1", notifications)
+	}
 	if store.snapshot.ClusterName != "colo" || len(store.stages) != 1 {
 		t.Fatalf("stored snapshot = %#v, stages = %#v", store.snapshot, store.stages)
 	}
 	healthStatus = "Changed"
+	healthName = "changed"
 	argoNamespace = "changed"
 	stage := store.stages[0]
 	if stage.ID != stageID || stage.RepositoryName != "ops" || stage.Integration != "prod" ||
 		stage.ClusterName != "colo" || !stage.AutoPromotionEnabled ||
+		stage.HealthName == nil || *stage.HealthName != "dns" ||
 		stage.HealthStatus == nil || *stage.HealthStatus != "Healthy" ||
 		stage.ArgoApplicationNamespace == nil || *stage.ArgoApplicationNamespace != "argocd" ||
 		len(stage.CandidateFreight.Items) != 1 || stage.CandidateFreight.Items[0].Name != "freight-new" {
@@ -184,6 +193,7 @@ func TestStageServiceRejectsWrongClusterAndRetainsUnmatchedRepositoryAsEnrichmen
 		},
 		staticRepositoryLister{},
 		store,
+		nil,
 	)
 
 	err := service.ReplaceStageSnapshot(t.Context(), "prod", "edge", StageSnapshotReplacement{})
@@ -233,6 +243,7 @@ func TestStageServiceCapsFutureObservationTimeAtAcceptance(t *testing.T) {
 		},
 		staticRepositoryLister{},
 		store,
+		nil,
 	)
 	service.now = func() time.Time { return now }
 
@@ -245,5 +256,30 @@ func TestStageServiceCapsFutureObservationTimeAtAcceptance(t *testing.T) {
 	}
 	if !store.snapshot.ObservedAt.Equal(now) || !store.snapshot.AcceptedAt.Equal(now) {
 		t.Fatalf("stored snapshot = %#v, want observation and acceptance at %v", store.snapshot, now)
+	}
+}
+
+func TestInvalidHealthIsLocalToStageAttachment(t *testing.T) {
+	t.Parallel()
+	store := &recordingStageSnapshotStore{}
+	service := NewStageService(IntegrationSet{"prod": {ClusterName: "colo"}}, nil, store, nil)
+	observed := StageObservation{
+		Project: "core", Name: "api", KubernetesUID: "api-uid", ResourceVersion: "1",
+		HealthName: new("bad/name"), HealthStatus: new("Healthy"),
+	}
+	other := observed
+	other.Name = "other"
+	other.KubernetesUID = "other-uid"
+	other.HealthName = nil
+	err := service.ReplaceStageSnapshot(t.Context(), "prod", "colo", StageSnapshotReplacement{
+		SnapshotID: uuid.New(), ObservedAt: time.Now(), Stages: []StageObservation{observed, other},
+	})
+	if err != nil || len(store.stages) != 2 {
+		t.Fatalf("Stage snapshot = %#v, %v", store.stages, err)
+	}
+	got := store.stages[0]
+	if got.HealthName == nil || *got.HealthName != "" || got.HealthStatus == nil || *got.HealthStatus != "Healthy" ||
+		store.stages[1].HealthName != nil {
+		t.Errorf("Stage health metadata = %#v", store.stages)
 	}
 }

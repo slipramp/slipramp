@@ -2,6 +2,7 @@ package gate_test
 
 import (
 	"context"
+	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/slipramp/slipramp/internal/gate"
+	"github.com/slipramp/slipramp/internal/prometheus"
 )
 
 func TestPrometheusEvaluator(t *testing.T) {
@@ -63,7 +65,7 @@ func TestPrometheusEvaluator(t *testing.T) {
 		},
 		{
 			name:           "oversized response",
-			response:       strings.Repeat("x", gate.MaximumPrometheusResponseSize+1),
+			response:       strings.Repeat("x", prometheus.MaximumResponseSize+1),
 			wantState:      gate.ObservationUnavailable,
 			wantDiagnostic: "size limit",
 		},
@@ -119,6 +121,7 @@ func TestPrometheusEvaluator(t *testing.T) {
 			defer server.Close()
 
 			evaluator := newTestPrometheusEvaluator(t, server.URL)
+			defer evaluator.Close()
 			observation := evaluator.Evaluate(context.Background(), gate.EvaluationDemand{Definition: validDefinition()}, evaluationTime)
 			if observation.State != test.wantState {
 				t.Errorf("State = %q, want %q", observation.State, test.wantState)
@@ -141,7 +144,7 @@ func TestPrometheusEvaluator(t *testing.T) {
 	}
 }
 
-func TestPrometheusEvaluatorUsesConfiguredPathAndBearerToken(t *testing.T) {
+func TestPrometheusEvaluatorUsesConfiguredPathTLSAndBearerToken(t *testing.T) {
 	t.Parallel()
 
 	tokenPath := filepath.Join(t.TempDir(), "token")
@@ -149,7 +152,7 @@ func TestPrometheusEvaluatorUsesConfiguredPathAndBearerToken(t *testing.T) {
 		t.Fatalf("write token: %v", err)
 	}
 
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.URL.Path != "/prometheus/api/v1/query" {
 			t.Errorf("path = %q", request.URL.Path)
 		}
@@ -162,12 +165,19 @@ func TestPrometheusEvaluatorUsesConfiguredPathAndBearerToken(t *testing.T) {
 	}))
 	defer server.Close()
 
+	caPath := filepath.Join(t.TempDir(), "ca.pem")
+	certificate := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
+	if err := os.WriteFile(caPath, certificate, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	source := validPrometheusSource(server.URL + "/prometheus")
 	source.BearerTokenFile = tokenPath
+	source.TLS.CAFile = caPath
 	evaluator, err := gate.NewPrometheusEvaluator(source)
 	if err != nil {
 		t.Fatalf("NewPrometheusEvaluator() error = %v", err)
 	}
+	defer evaluator.Close()
 	observation := evaluator.Evaluate(context.Background(), gate.EvaluationDemand{Definition: validDefinition()}, time.Now())
 	if observation.State != gate.ObservationPassing {
 		t.Errorf("observation = %#v", observation)

@@ -328,6 +328,14 @@ PromotionStageObservation:
       $ref: "#/PromotionStagePromotionReference"
     lastPromotion:
       $ref: "#/PromotionStagePromotionReference"
+    healthName:
+      type: string
+      maxLength: 63
+      pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)?$
+      description: >-
+        Repository-local Health name from slipramp.com/health. Omit for an
+        unattached Stage. An empty string reports an invalid annotation
+        without forwarding its contents.
     healthStatus:
       type: string
       minLength: 1

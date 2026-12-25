@@ -1345,7 +1345,7 @@ func (q *Queries) GetPromotionDecision(ctx context.Context, promotionID pgtype.U
 }
 
 const getPromotionStage = `-- name: GetPromotionStage :one
-SELECT id, integration, cluster_name, project, name, kubernetes_uid, resource_version, application, environment, repository_name, repository_url, target_branch, source_paths, freight_json, successful_render_acknowledgement, first_observed_at, last_observed_at, archived_at, requested_freight_json, auto_promotion_enabled, candidate_freight_json, health_status, argo_application_namespace, stage_status_json, gate_names
+SELECT id, integration, cluster_name, project, name, kubernetes_uid, resource_version, application, environment, repository_name, repository_url, target_branch, source_paths, freight_json, successful_render_acknowledgement, first_observed_at, last_observed_at, archived_at, requested_freight_json, auto_promotion_enabled, candidate_freight_json, health_status, argo_application_namespace, stage_status_json, gate_names, health_name
 FROM promotion_stages
 WHERE id = $1
 `
@@ -1379,12 +1379,13 @@ func (q *Queries) GetPromotionStage(ctx context.Context, id pgtype.UUID) (Promot
 		&i.ArgoApplicationNamespace,
 		&i.StageStatusJson,
 		&i.GateNames,
+		&i.HealthName,
 	)
 	return i, err
 }
 
 const getPromotionStageByIdentity = `-- name: GetPromotionStageByIdentity :one
-SELECT id, integration, cluster_name, project, name, kubernetes_uid, resource_version, application, environment, repository_name, repository_url, target_branch, source_paths, freight_json, successful_render_acknowledgement, first_observed_at, last_observed_at, archived_at, requested_freight_json, auto_promotion_enabled, candidate_freight_json, health_status, argo_application_namespace, stage_status_json, gate_names
+SELECT id, integration, cluster_name, project, name, kubernetes_uid, resource_version, application, environment, repository_name, repository_url, target_branch, source_paths, freight_json, successful_render_acknowledgement, first_observed_at, last_observed_at, archived_at, requested_freight_json, auto_promotion_enabled, candidate_freight_json, health_status, argo_application_namespace, stage_status_json, gate_names, health_name
 FROM promotion_stages
 WHERE integration = $1
   AND project = $2
@@ -1426,6 +1427,7 @@ func (q *Queries) GetPromotionStageByIdentity(ctx context.Context, arg GetPromot
 		&i.ArgoApplicationNamespace,
 		&i.StageStatusJson,
 		&i.GateNames,
+		&i.HealthName,
 	)
 	return i, err
 }
@@ -1955,7 +1957,7 @@ func (q *Queries) ListPromotionStagePolicies(ctx context.Context, stageIds []pgt
 }
 
 const listPromotionStages = `-- name: ListPromotionStages :many
-SELECT id, integration, cluster_name, project, name, kubernetes_uid, resource_version, application, environment, repository_name, repository_url, target_branch, source_paths, freight_json, successful_render_acknowledgement, first_observed_at, last_observed_at, archived_at, requested_freight_json, auto_promotion_enabled, candidate_freight_json, health_status, argo_application_namespace, stage_status_json, gate_names
+SELECT id, integration, cluster_name, project, name, kubernetes_uid, resource_version, application, environment, repository_name, repository_url, target_branch, source_paths, freight_json, successful_render_acknowledgement, first_observed_at, last_observed_at, archived_at, requested_freight_json, auto_promotion_enabled, candidate_freight_json, health_status, argo_application_namespace, stage_status_json, gate_names, health_name
 FROM promotion_stages
 ORDER BY integration, project, name
 `
@@ -1995,6 +1997,7 @@ func (q *Queries) ListPromotionStages(ctx context.Context) ([]PromotionStage, er
 			&i.ArgoApplicationNamespace,
 			&i.StageStatusJson,
 			&i.GateNames,
+			&i.HealthName,
 		); err != nil {
 			return nil, err
 		}
@@ -3042,6 +3045,7 @@ INSERT INTO promotion_stages (
     candidate_freight_json,
     stage_status_json,
     auto_promotion_enabled,
+    health_name,
     health_status,
     argo_application_namespace,
     successful_render_acknowledgement,
@@ -3073,7 +3077,8 @@ INSERT INTO promotion_stages (
     $22,
     $23,
     $24,
-    $25
+    $25,
+    $26
 )
 ON CONFLICT (integration, project, name) DO UPDATE
 SET cluster_name = EXCLUDED.cluster_name,
@@ -3091,6 +3096,7 @@ SET cluster_name = EXCLUDED.cluster_name,
     candidate_freight_json = EXCLUDED.candidate_freight_json,
     stage_status_json = EXCLUDED.stage_status_json,
     auto_promotion_enabled = EXCLUDED.auto_promotion_enabled,
+    health_name = EXCLUDED.health_name,
     health_status = EXCLUDED.health_status,
     argo_application_namespace = EXCLUDED.argo_application_namespace,
     successful_render_acknowledgement = COALESCE(
@@ -3123,6 +3129,7 @@ type UpsertPromotionStageParams struct {
 	CandidateFreightJson            []byte
 	StageStatusJson                 []byte
 	AutoPromotionEnabled            bool
+	HealthName                      *string
 	HealthStatus                    *string
 	ArgoApplicationNamespace        *string
 	SuccessfulRenderAcknowledgement []byte
@@ -3152,6 +3159,7 @@ func (q *Queries) UpsertPromotionStage(ctx context.Context, arg UpsertPromotionS
 		arg.CandidateFreightJson,
 		arg.StageStatusJson,
 		arg.AutoPromotionEnabled,
+		arg.HealthName,
 		arg.HealthStatus,
 		arg.ArgoApplicationNamespace,
 		arg.SuccessfulRenderAcknowledgement,

@@ -103,6 +103,9 @@ CatalogExplanation:
       type: array
       items:
         $ref: "#/InputExplanation"
+    health:
+      $ref: "#/ExplainedString"
+      description: Optional Health name declared by the Target.
     watch:
       $ref: "#/ExplainedStringList"
     dependsOn:
@@ -1553,3 +1556,172 @@ TargetDependency:
       enum: [current, outdated, missing, waiting, blocked]
     producerRunId: {type: string, format: uuid}
     consumerRunId: {type: string, format: uuid}
+
+WorkloadHealth:
+  type: object
+  additionalProperties: false
+  x-go-type: health.Summary
+  x-go-type-import:
+    name: health
+    path: github.com/slipramp/slipramp/internal/health
+  required: [state, incomplete, metrics]
+  properties:
+    state:
+      type: string
+      enum: [unconfigured, unresolved, unavailable, configured]
+      description: Whether the attachment resolves and its Prometheus source is configured.
+    name:
+      $ref: ./runs.yaml#/CatalogName
+    repositoryId:
+      type: string
+      format: uuid
+    catalogRevisionId:
+      type: string
+      format: uuid
+    definitionDigest:
+      type: string
+      pattern: "^[a-f0-9]{64}$"
+    verdict:
+      type: string
+      enum: [unknown, healthy, warning, critical]
+      description: Worst fresh breach. Omitted when no thresholds apply.
+    incomplete:
+      type: boolean
+      description: The attachment is unresolved or at least one metric lacks a fresh value.
+    diagnostic:
+      type: string
+      maxLength: 256
+    metrics:
+      type: array
+      maxItems: 16
+      items:
+        $ref: "#/WorkloadHealthMetric"
+
+WorkloadHealthMetric:
+  type: object
+  additionalProperties: false
+  required: [name, unit, state]
+  properties:
+    name:
+      $ref: ./runs.yaml#/CatalogName
+    title:
+      type: string
+    unit:
+      type: string
+      enum: [number, ratio, seconds, bytes]
+    warning:
+      $ref: "#/WorkloadHealthThreshold"
+    critical:
+      $ref: "#/WorkloadHealthThreshold"
+    state:
+      type: string
+      enum: [pending, fresh, failed, stale, unavailable]
+    severity:
+      type: string
+      enum: [warning, critical]
+    value:
+      type: number
+      format: double
+      description: Raw sample, present only while fresh.
+    evaluatedAt:
+      type: string
+      format: date-time
+    validUntil:
+      type: string
+      format: date-time
+    diagnostic:
+      type: string
+      maxLength: 256
+
+WorkloadHealthThreshold:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  maxProperties: 1
+  properties:
+    above:
+      type: number
+      format: double
+    below:
+      type: number
+      format: double
+
+WorkloadHealthHistory:
+  type: object
+  additionalProperties: false
+  x-go-type: health.History
+  x-go-type-import:
+    name: health
+    path: github.com/slipramp/slipramp/internal/health
+  required: [catalogRevisionId, definitionDigest, start, end, stepSeconds, series, markers, markersTruncated]
+  properties:
+    catalogRevisionId:
+      type: string
+      format: uuid
+    definitionDigest:
+      type: string
+      pattern: "^[a-f0-9]{64}$"
+    start:
+      type: string
+      format: date-time
+    end:
+      type: string
+      format: date-time
+    stepSeconds:
+      type: integer
+      minimum: 1
+    grafanaUrl:
+      type: string
+      format: uri
+    series:
+      type: array
+      maxItems: 16
+      items:
+        $ref: "#/WorkloadHealthSeries"
+    markers:
+      type: array
+      maxItems: 100
+      items:
+        $ref: "#/WorkloadHealthMarker"
+    markersTruncated:
+      type: boolean
+
+WorkloadHealthSeries:
+  type: object
+  additionalProperties: false
+  required: [name, values]
+  properties:
+    name:
+      $ref: ./runs.yaml#/CatalogName
+    values:
+      type: array
+      description: Raw samples starting at start, spaced by stepSeconds. Null marks a gap. Empty on query failure.
+      maxItems: 361
+      items:
+        type: [number, "null"]
+        format: double
+    diagnostic:
+      type: string
+      maxLength: 256
+    prometheusUrl:
+      type: string
+      format: uri
+
+WorkloadHealthMarker:
+  type: object
+  additionalProperties: false
+  required: [time, type, outcome, link]
+  properties:
+    time:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum: [run-finished, promotion-outcome-observed]
+    outcome:
+      type: string
+    action:
+      type: string
+    link:
+      type: string
+      pattern: "^/(runs|promotions)/[0-9a-f-]{36}$"

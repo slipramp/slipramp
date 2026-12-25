@@ -210,7 +210,7 @@ kind: Placement
 metadata:
   name: infrastructure
 `,
-			wantError: `kind must be "Runtime", "Target", or "Gate"`,
+			wantError: `kind must be "Runtime", "Target", "Gate", or "Health"`,
 		},
 		{
 			name: "missing name",

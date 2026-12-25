@@ -10,6 +10,7 @@ import (
 
 	"github.com/slipramp/slipramp/internal/catalog"
 	"github.com/slipramp/slipramp/internal/gate"
+	"github.com/slipramp/slipramp/internal/prometheus"
 )
 
 const (
@@ -17,7 +18,7 @@ const (
 	Draft = "https://json-schema.org/draft/2020-12/schema"
 )
 
-// Generate returns the deterministic, structural schema for one Runtime, Target, or Gate document.
+// Generate returns the deterministic, structural schema for one Runtime, Target, Gate, or Health document.
 func Generate() ([]byte, error) {
 	runtimeSchema, err := resourceSchema[catalog.Runtime](catalog.RuntimeKind)
 	if err != nil {
@@ -34,12 +35,17 @@ func Generate() ([]byte, error) {
 		return nil, fmt.Errorf("infer Gate schema: %w", err)
 	}
 
+	healthSchema, err := resourceSchema[catalog.Health](catalog.HealthKind)
+	if err != nil {
+		return nil, fmt.Errorf("infer Health schema: %w", err)
+	}
+
 	document := jsonschema.Schema{
 		ID:          ID,
 		Schema:      Draft,
 		Title:       "Slipramp catalog document",
-		Description: "A slipramp.com/v1alpha1 Runtime, Target, or Gate document.",
-		OneOf:       []*jsonschema.Schema{runtimeSchema, targetSchema, gateSchema},
+		Description: "A slipramp.com/v1alpha1 Runtime, Target, Gate, or Health document.",
+		OneOf:       []*jsonschema.Schema{runtimeSchema, targetSchema, gateSchema, healthSchema},
 	}
 	contents, err := json.MarshalIndent(document, "", "  ")
 	if err != nil {
@@ -66,6 +72,10 @@ func resourceSchema[T any](kind string) (*jsonschema.Schema, error) {
 	resource.Properties["kind"].Const = constant(kind)
 	if kind == catalog.TargetKind {
 		configurePresentationMetadata(resource)
+		catalogName(resource.Properties["spec"].Properties["health"])
+	}
+	if kind == catalog.HealthKind {
+		configureHealth(resource)
 	}
 	if kind == catalog.GateKind {
 		configureGate(resource)
@@ -196,9 +206,41 @@ func configurePresentationMetadata(resource *jsonschema.Schema) {
 	schedule.Properties["cron"].Description = "Five-field UTC cron expression: minute hour day-of-month month day-of-week."
 	schedule.Properties["cron"].Pattern = `^\S+(?:\s+\S+){4}$`
 
-	gates := action.Properties["gates"]
-	gates.Items.MaxLength = new(63)
-	gates.Items.Pattern = `^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`
+	catalogName(action.Properties["gates"].Items)
+}
+
+func catalogName(field *jsonschema.Schema) {
+	field.MaxLength = new(63)
+	field.Pattern = `^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`
+}
+
+func configureHealth(resource *jsonschema.Schema) {
+	metadata := resource.Properties["metadata"]
+	catalogName(metadata.Properties["name"])
+	boundedString(metadata.Properties["title"], catalog.PresentationTitleMaxLength)
+
+	spec := resource.Properties["spec"]
+	catalogName(spec.Properties["source"])
+	metrics := spec.Properties["metrics"]
+	metrics.Type = "array"
+	metrics.Types = nil
+	metrics.MinItems = new(1)
+	metrics.MaxItems = new(catalog.MaximumHealthMetrics)
+	metric := metrics.Items.Properties
+	catalogName(metric["name"])
+	boundedString(metric["title"], catalog.PresentationTitleMaxLength)
+	boundedString(metric["query"], prometheus.MaximumQueryLength)
+	metric["unit"].Enum = []any{"number", "ratio", "seconds", "bytes"}
+	for _, field := range []string{"warning", "critical"} {
+		bound := metric[field]
+		bound.Types = nil
+		bound.Type = "object"
+		bound.OneOf = []*jsonschema.Schema{{Required: []string{"above"}}, {Required: []string{"below"}}}
+		for _, value := range bound.Properties {
+			value.Types = nil
+			value.Type = "number"
+		}
+	}
 }
 
 func configureGate(resource *jsonschema.Schema) {

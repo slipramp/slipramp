@@ -183,3 +183,63 @@ Rapid file changes are coalesced, and a failed rebuild leaves the last good
 Server binary available. While the repository and database contracts are still
 pre-stable, schema baselines may be rewritten instead of migrated compatibly;
 recreate the local PostgreSQL volume after such a change.
+
+## Local Health acceptance
+
+The [demo catalog](../deploy/local/health/.slipramp/catalog.yaml) uses the
+`local-prom` entry from [local sources](../deploy/local/gate-sources.yaml).
+It defines a Target with an `inspect` Action and no `sync`. Validate the
+fixture with both local configuration files.
+
+```console
+go run ./cmd/slipramp catalog validate --strict --placements deploy/local/placements.yaml --gate-sources deploy/local/gate-sources.yaml deploy/local/health
+```
+
+To exercise the UI, put the fixture's `.slipramp` directory at the root of
+a test Git repository, register it as `health-demo` in the local stack and
+refresh it. Open **Targets → server → Health**. Prometheus supplies the
+Server scrape result and resident memory. A synthetic 8% error rate exceeds
+the critical threshold even when the Server is up. The Prometheus link opens
+the selected expression. The Grafana link opens the local Server dashboard
+for the same time window. Monitoring works without dispatching any Runs.
+
+To share the definition with an observed test Stage, include `health-demo` in
+the test integration's Repository allowlist. Use the exact registered clone
+URL in the [Stage metadata](./CONFIGURATION.md#kargo-stage-metadata).
+
+```yaml
+metadata:
+  annotations:
+    slipramp.com/promotion-repository-url: https://example.com/health-demo.git
+    slipramp.com/health: server-health
+```
+
+A Stage with native status `Healthy` should still show a critical workload
+verdict. Completed Runs appear only on the Target. Terminal Kargo outcomes
+appear only on the Stage.
+
+For an automated check with no Git host, Controller or Kargo installation,
+start the local dependencies and run the live Prometheus test. The test uses
+constant PromQL vectors, a temporary PostgreSQL database and an in-process
+proxy to simulate an outage for one waiting Gate. It leaves the Prometheus
+service running normally.
+
+```sh
+task local:up
+TEST_DATABASE_URL='postgres://slipramp:slipramp-development@127.0.0.1:5432/slipramp?sslmode=disable' \
+TEST_PROMETHEUS_URL=http://127.0.0.1:9090 \
+go test -race -count=1 ./internal/store -run '^TestHealthPrometheusIntegration$'
+```
+
+### Troubleshooting Health
+
+| Symptom | What to check |
+| --- | --- |
+| Health is absent | Check the active Target's `spec.health` or Stage's `slipramp.com/health` annotation. |
+| Unresolved Stage | Check the latest Controller snapshot, observation age, integration allowlist and exact clone URL. A single active Repository must match. |
+| Unavailable source | Check the source name and type in the Server's Gate source file. After restoring the source, restart the Server. |
+| Pending, failed or stale reading | Check the last evaluation time, source connectivity, TLS and the query's result count. A query must return one finite sample. Polling retries automatically with backoff. |
+| Current reading but missing history | Use the Prometheus viewer to check retention and series cardinality across the whole range. Try the one-hour window. Missing evaluation steps leave gaps. Refresh retries the history request. |
+| Missing viewer link | Check `publicUrl` and the exact Repository and Health names in `grafanaDashboards`. Both links are optional. |
+
+Compare instant and range failures with the [Health operation metrics](./METRICS.md#slipramp-operation-metrics).

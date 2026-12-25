@@ -482,11 +482,48 @@ export type CatalogExplanation = {
   credentials: Array<CredentialExplanation>;
   outputs: Array<OutputExplanation>;
   inputs: Array<InputExplanation>;
+  /**
+   * Optional Health name declared by the Target.
+   */
+  health?: ExplainedString;
   watch: ExplainedStringList;
   dependsOn?: Array<ActionDependency>;
   triggers: Array<ExplainedActionTrigger>;
   gates: ExplainedStringList;
   diagnostics: Array<CatalogDiagnostic>;
+};
+
+export type WorkloadHealthHistory = {
+  catalogRevisionId: string;
+  definitionDigest: string;
+  start: string;
+  end: string;
+  stepSeconds: number;
+  grafanaUrl?: string;
+  series: Array<WorkloadHealthSeries>;
+  markers: Array<WorkloadHealthMarker>;
+  markersTruncated: boolean;
+};
+
+export type WorkloadHealth = {
+  /**
+   * Whether the attachment resolves and its Prometheus source is configured.
+   */
+  state: "unconfigured" | "unresolved" | "unavailable" | "configured";
+  name?: CatalogName;
+  repositoryId?: string;
+  catalogRevisionId?: string;
+  definitionDigest?: string;
+  /**
+   * Worst fresh breach. Omitted when no thresholds apply.
+   */
+  verdict?: "unknown" | "healthy" | "warning" | "critical";
+  /**
+   * The attachment is unresolved or at least one metric lacks a fresh value.
+   */
+  incomplete: boolean;
+  diagnostic?: string;
+  metrics: Array<WorkloadHealthMetric>;
 };
 
 export type TargetSummary = {
@@ -2322,6 +2359,46 @@ export type ServerGateLockRequest = {
  */
 export type TargetSyncStatusFilter = "matched" | "different" | "unknown" | "different-or-unknown";
 
+export type WorkloadHealthThreshold = {
+  above?: number;
+  below?: number;
+};
+
+export type WorkloadHealthMetric = {
+  name: CatalogName;
+  title?: string;
+  unit: "number" | "ratio" | "seconds" | "bytes";
+  warning?: WorkloadHealthThreshold;
+  critical?: WorkloadHealthThreshold;
+  state: "pending" | "fresh" | "failed" | "stale" | "unavailable";
+  severity?: "warning" | "critical";
+  /**
+   * Raw sample, present only while fresh.
+   */
+  value?: number;
+  evaluatedAt?: string;
+  validUntil?: string;
+  diagnostic?: string;
+};
+
+export type WorkloadHealthSeries = {
+  name: CatalogName;
+  /**
+   * Raw samples starting at start, spaced by stepSeconds. Null marks a gap. Empty on query failure.
+   */
+  values: Array<number | null>;
+  diagnostic?: string;
+  prometheusUrl?: string;
+};
+
+export type WorkloadHealthMarker = {
+  time: string;
+  type: "run-finished" | "promotion-outcome-observed";
+  outcome: string;
+  action?: string;
+  link: string;
+};
+
 export type TargetDependency = {
   producerId: string;
   producer: string;
@@ -3390,6 +3467,10 @@ export type PromotionStageObservation = {
   gates: Array<CatalogName>;
   currentPromotion?: PromotionStagePromotionReference;
   lastPromotion?: PromotionStagePromotionReference;
+  /**
+   * Repository-local Health name from slipramp.com/health. Omit for an unattached Stage. An empty string reports an invalid annotation without forwarding its contents.
+   */
+  healthName?: string;
   /**
    * Aggregate health status reported by Kargo for this Stage.
    */
@@ -5081,6 +5162,96 @@ export type GetTargetResponses = {
 };
 
 export type GetTargetResponse = GetTargetResponses[keyof GetTargetResponses];
+
+export type GetTargetHealthData = {
+  body?: never;
+  path: {
+    targetId: string;
+  };
+  query?: never;
+  url: "/api/v1/targets/{targetId}/health";
+};
+
+export type GetTargetHealthErrors = {
+  /**
+   * A product credential is required.
+   */
+  401: Problem;
+  /**
+   * The principal cannot read product state.
+   */
+  403: Problem;
+  /**
+   * The Target does not exist.
+   */
+  404: Problem;
+  /**
+   * Health could not be loaded.
+   */
+  500: Problem;
+};
+
+export type GetTargetHealthError = GetTargetHealthErrors[keyof GetTargetHealthErrors];
+
+export type GetTargetHealthResponses = {
+  /**
+   * Current metrics or the reason they are unavailable.
+   */
+  200: WorkloadHealth;
+};
+
+export type GetTargetHealthResponse = GetTargetHealthResponses[keyof GetTargetHealthResponses];
+
+export type GetTargetHealthHistoryData = {
+  body?: never;
+  path: {
+    targetId: string;
+  };
+  query: {
+    range: "1h" | "6h" | "24h" | "7d";
+  };
+  url: "/api/v1/targets/{targetId}/health/history";
+};
+
+export type GetTargetHealthHistoryErrors = {
+  /**
+   * The history range is invalid.
+   */
+  400: Problem;
+  /**
+   * A product credential is required.
+   */
+  401: Problem;
+  /**
+   * The principal cannot read product state.
+   */
+  403: Problem;
+  /**
+   * The Target does not exist.
+   */
+  404: Problem;
+  /**
+   * The attachment or its Prometheus source is unavailable.
+   */
+  409: Problem;
+  /**
+   * Health could not be loaded.
+   */
+  500: Problem;
+};
+
+export type GetTargetHealthHistoryError =
+  GetTargetHealthHistoryErrors[keyof GetTargetHealthHistoryErrors];
+
+export type GetTargetHealthHistoryResponses = {
+  /**
+   * Aligned samples and recent changes for this subject.
+   */
+  200: WorkloadHealthHistory;
+};
+
+export type GetTargetHealthHistoryResponse =
+  GetTargetHealthHistoryResponses[keyof GetTargetHealthHistoryResponses];
 
 export type GetTargetDependenciesData = {
   body?: never;
@@ -8376,6 +8547,98 @@ export type GetPromotionStageResponses = {
 
 export type GetPromotionStageResponse =
   GetPromotionStageResponses[keyof GetPromotionStageResponses];
+
+export type GetPromotionStageHealthData = {
+  body?: never;
+  path: {
+    stageId: string;
+  };
+  query?: never;
+  url: "/api/v1/promotion-stages/{stageId}/health";
+};
+
+export type GetPromotionStageHealthErrors = {
+  /**
+   * A valid credential is required.
+   */
+  401: Problem;
+  /**
+   * The authenticated principal lacks the required role or scope.
+   */
+  403: Problem;
+  /**
+   * The requested integration, Stage, or Promotion does not exist.
+   */
+  404: Problem;
+  /**
+   * The operation could not be completed.
+   */
+  500: Problem;
+};
+
+export type GetPromotionStageHealthError =
+  GetPromotionStageHealthErrors[keyof GetPromotionStageHealthErrors];
+
+export type GetPromotionStageHealthResponses = {
+  /**
+   * Current metrics or the reason they are unavailable.
+   */
+  200: WorkloadHealth;
+};
+
+export type GetPromotionStageHealthResponse =
+  GetPromotionStageHealthResponses[keyof GetPromotionStageHealthResponses];
+
+export type GetPromotionStageHealthHistoryData = {
+  body?: never;
+  path: {
+    stageId: string;
+  };
+  query: {
+    range: "1h" | "6h" | "24h" | "7d";
+  };
+  url: "/api/v1/promotion-stages/{stageId}/health/history";
+};
+
+export type GetPromotionStageHealthHistoryErrors = {
+  /**
+   * The history range is invalid.
+   */
+  400: Problem;
+  /**
+   * A valid credential is required.
+   */
+  401: Problem;
+  /**
+   * The authenticated principal lacks the required role or scope.
+   */
+  403: Problem;
+  /**
+   * The requested integration, Stage, or Promotion does not exist.
+   */
+  404: Problem;
+  /**
+   * The attachment or its Prometheus source is unavailable.
+   */
+  409: Problem;
+  /**
+   * The operation could not be completed.
+   */
+  500: Problem;
+};
+
+export type GetPromotionStageHealthHistoryError =
+  GetPromotionStageHealthHistoryErrors[keyof GetPromotionStageHealthHistoryErrors];
+
+export type GetPromotionStageHealthHistoryResponses = {
+  /**
+   * Aligned samples and recent changes for this subject.
+   */
+  200: WorkloadHealthHistory;
+};
+
+export type GetPromotionStageHealthHistoryResponse =
+  GetPromotionStageHealthHistoryResponses[keyof GetPromotionStageHealthHistoryResponses];
 
 export type CreatePromotionData = {
   body: PromotionCreate;

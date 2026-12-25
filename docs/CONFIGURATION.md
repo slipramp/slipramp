@@ -44,7 +44,7 @@ The Server accepts these environment variables:
 | `SLIPRAMP_MCP_OAUTH_RESOURCE`               | Unset                            | Canonical external MCP URL ending in `/mcp`; required as the exact OAuth access-token audience                             |
 | `SLIPRAMP_KARGO_INTEGRATIONS_FILE`          | Unset                            | Path to the versioned YAML Kargo integration configuration used for Stage inventory, operator creation, review preparation, health, and optional UI deep links |
 | `SLIPRAMP_GITHUB_APP` | Unset | GitHub App ID, public Web URL, and mounted credential file paths for PR previews |
-| `SLIPRAMP_GATE_SOURCES_FILE`                | Unset                            | Path to the versioned YAML Prometheus source configuration used by repository-defined Gates                                  |
+| `SLIPRAMP_GATE_SOURCES_FILE`                | Unset                            | Path to the versioned YAML source configuration used by Gates and Health                                  |
 
 The Artifact token key must be supplied explicitly on every Server startup.
 Rotating it invalidates credentials already issued to active Runs, including
@@ -225,9 +225,13 @@ configured Cluster maximum.
 
 ### Gate sources
 
-Repository-defined Gates select administrator-configured Prometheus sources by
-name. The optional `SLIPRAMP_GATE_SOURCES_FILE` points to a strict, versioned
-configuration file:
+Repository-defined Gates and Health resources select administrator-configured
+sources by name. Health requires a Prometheus source. Repository authors can
+write queries that expose numeric data available to its credential. Scope
+the credential to data suitable for the Repository's readers.
+
+The optional `SLIPRAMP_GATE_SOURCES_FILE` points to a strict, versioned
+configuration file.
 
 ```yaml
 apiVersion: slipramp.com/v1alpha1
@@ -236,6 +240,9 @@ sources:
   homelab:
     type: prometheus
     url: http://prometheus:9090
+    publicUrl: https://metrics.example.com/prometheus
+    grafanaDashboards:
+      infrastructure-ops/exporter-fleet: https://grafana.example.com/d/exporters/fleet
     evaluationInterval: 15s
     timeout: 5s
     maximumConcurrency: 4
@@ -247,6 +254,22 @@ timeout must be shorter than the interval. Source URLs must be absolute HTTP or
 HTTPS URLs without credentials, query parameters, or fragments. Plaintext HTTP
 is appropriate only when a trusted encrypted network already protects the
 connection.
+
+The optional `publicUrl` sets a browser-facing Prometheus base URL. Health
+charts link to the expression, range and end time. Setting it exposes the
+expression to product readers and the linked viewer. Keep sensitive values
+out of PromQL. The optional `grafanaDashboards` map selects a public dashboard
+URL by `Repository-name/Health-name` on this source. Slipramp adds the chart
+window as `from` and `to` in Unix milliseconds. Both options follow the same
+URL restrictions as the source. The browser uses its own viewer session.
+Slipramp never forwards source credentials or substitutes the private
+`url` for an omitted viewer.
+
+The Server polls [attached Health metrics](./design/catalog.md#workload-health-observations)
+even with no open dashboard. Gate checks have priority within the same
+`maximumConcurrency` budget. When the limit exceeds one, one slot is reserved
+for Gates. At a limit of one, waiting Gates go first as soon as the running
+request finishes.
 
 Authenticated or private-CA sources use absolute paths to files mounted for the
 Server process. TLS client certificate and key files must be configured
@@ -267,7 +290,8 @@ sources:
 Secret file contents remain transport configuration and are not part of the
 catalog contract. Repository refresh checks that the source exists and its
 `type` matches the catalog Gate's `spec.evaluator.type`. Reachability is checked
-at evaluation time.
+at evaluation time. For local charts and outage checks, see
+[local Health acceptance](./DEVELOPMENT.md#local-health-acceptance).
 
 See [Release Gates](./GATES.md) for attachment examples, rollout order,
 operational metrics, recovery behavior, and troubleshooting.
@@ -370,6 +394,7 @@ metadata:
     slipramp.com/promotion-target-branch: environments/production
     slipramp.com/promotion-source-paths: '["terraform/dns", "config/production.yaml"]'
     slipramp.com/promotion-gates: '["teamspeak-idle"]'
+    slipramp.com/health: dns-production
 ```
 
 These annotations enrich the native Kargo Stage inventory; none are required to
@@ -383,6 +408,13 @@ endpoint. The target branch is the branch Kargo updates. Source paths are a
 JSON array of distinct, clean repository-relative paths used for preparation
 and branch-drift checks; `.` selects the whole repository. Absolute paths and
 parent traversal are invalid.
+
+The optional `slipramp.com/health` value names one
+[Health definition](./design/catalog.md#health-definitions-and-attachments).
+Only the Repository URL and the Health name are needed for this attachment.
+Exactly one active Repository on the integration's allowlist must match the
+URL. Missing or invalid references leave native Kargo health and Promotion
+eligibility unchanged.
 
 Promotion Gates are an ordered JSON array of distinct Gate names from the
 matched Repository's active catalog. The annotation may be omitted or set to

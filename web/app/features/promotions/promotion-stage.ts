@@ -6,7 +6,7 @@ import {
 
 export const promotionStageFreightPageSize = 10;
 
-export type PromotionStageView = "gates" | "freight" | "details" | "branch-drift";
+export type PromotionStageView = "health" | "gates" | "freight" | "details" | "branch-drift";
 
 export function promotionStagePath(stageId: string) {
   return `/promotion-stages/${encodeURIComponent(stageId)}`;
@@ -14,7 +14,10 @@ export function promotionStagePath(stageId: string) {
 
 export function selectedPromotionStageView(searchParams: URLSearchParams): PromotionStageView {
   const requested = searchParams.get("view");
-  return requested === "gates" || requested === "details" || requested === "branch-drift"
+  return requested === "health" ||
+    requested === "gates" ||
+    requested === "details" ||
+    requested === "branch-drift"
     ? requested
     : "freight";
 }
@@ -43,6 +46,10 @@ export function updatePromotionStageView(current: URLSearchParams, view: Promoti
   else next.set("view", view);
   next.delete("freightPage");
   if (view !== "gates") next.delete("editGate");
+  if (view !== "health") {
+    next.delete("range");
+    next.delete("metric");
+  }
   return next;
 }
 
@@ -54,6 +61,10 @@ export function canonicalPromotionStageSearchParams(
   const view = selectedPromotionStageView(current);
 
   if (view !== "gates") next.delete("editGate");
+  if (view !== "health") {
+    next.delete("range");
+    next.delete("metric");
+  }
   if (view === "freight") {
     next.delete("view");
     const page = promotionStageFreightPage(current, freightTotal);

@@ -11,6 +11,7 @@ import {
   Text,
 } from "@mantine/core";
 import {
+  IconActivity,
   IconExternalLink,
   IconGitBranch,
   IconInfoCircle,
@@ -24,6 +25,7 @@ import { Link, useSearchParams } from "react-router";
 import { createServerAPIClient } from "~/api/client.server";
 import {
   getPromotionStage,
+  getPromotionStageHealth,
   listPromotionBranchDrift,
   listPromotions,
   type Promotion,
@@ -70,6 +72,7 @@ import {
   updatePromotionStageView,
   type PromotionStageView,
 } from "~/features/promotions/promotion-stage";
+import { HealthSummary, HealthView } from "~/features/health/workload-health";
 import { useActivityRefresh } from "~/features/shell/activity-refresh";
 import { RelativeTime, Timestamp } from "~/shared/display-values";
 import { problemDetail } from "~/shared/form-data";
@@ -96,39 +99,41 @@ export const shouldRevalidate = shouldRevalidatePromotionStage;
 export async function loader({ context, params, request, url }: Route.LoaderArgs) {
   const client = createServerAPIClient(request, context);
   const owner = { kind: "stage", stageId: params.stageId } as const;
-  const [result, lockStatus, gatePolicy, principal, activePromotionsByStatus] = await Promise.all([
-    getPromotionStage({ client, path: { stageId: params.stageId } }),
-    loadLockStatus({ context, request }, owner),
-    selectedPromotionStageView(url.searchParams) === "gates"
-      ? loadGatePolicy({ context, request }, owner)
-      : undefined,
-    getProductPrincipal(context),
-    Promise.all(
-      activePromotionStatuses.map(async (status) => {
-        const promotions: Promotion[] = [];
-        let offset = 0;
+  const [result, health, lockStatus, gatePolicy, principal, activePromotionsByStatus] =
+    await Promise.all([
+      getPromotionStage({ client, path: { stageId: params.stageId } }),
+      getPromotionStageHealth({ client, path: { stageId: params.stageId } }),
+      loadLockStatus({ context, request }, owner),
+      selectedPromotionStageView(url.searchParams) === "gates"
+        ? loadGatePolicy({ context, request }, owner)
+        : undefined,
+      getProductPrincipal(context),
+      Promise.all(
+        activePromotionStatuses.map(async (status) => {
+          const promotions: Promotion[] = [];
+          let offset = 0;
 
-        while (true) {
-          const promotionsResult = await listPromotions({
-            client,
-            query: {
-              limit: activePromotionPageSize,
-              offset,
-              stageId: params.stageId,
-              status,
-            },
-          });
-          if (!promotionsResult.data) return undefined;
+          while (true) {
+            const promotionsResult = await listPromotions({
+              client,
+              query: {
+                limit: activePromotionPageSize,
+                offset,
+                stageId: params.stageId,
+                status,
+              },
+            });
+            if (!promotionsResult.data) return undefined;
 
-          promotions.push(...promotionsResult.data.items);
-          offset += promotionsResult.data.items.length;
-          if (offset >= promotionsResult.data.total || promotionsResult.data.items.length === 0) {
-            return promotions;
+            promotions.push(...promotionsResult.data.items);
+            offset += promotionsResult.data.items.length;
+            if (offset >= promotionsResult.data.total || promotionsResult.data.items.length === 0) {
+              return promotions;
+            }
           }
-        }
-      }),
-    ),
-  ]);
+        }),
+      ),
+    ]);
   const activePromotionsAvailable = activePromotionsByStatus.every(
     (promotions) => promotions !== undefined,
   );
@@ -182,6 +187,7 @@ export async function loader({ context, params, request, url }: Route.LoaderArgs
     branchDrift,
     branchDriftError,
     detail: result.data,
+    health: health.data,
     error: result.data
       ? undefined
       : problemDetail(result.error, "The Kargo Stage could not be loaded."),
@@ -201,7 +207,9 @@ export default function PromotionStage({ loaderData }: Route.ComponentProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const detail = loaderData.detail;
   const freightRows = detail ? buildStageFreightDetailRows(detail.stage) : [];
-  const activeView = selectedPromotionStageView(searchParams);
+  const health = loaderData.health?.state === "unconfigured" ? undefined : loaderData.health;
+  const requestedView = selectedPromotionStageView(searchParams);
+  const activeView = requestedView === "health" && !health ? "freight" : requestedView;
   const scopeRefresh =
     activeView === "gates" ? gateRefreshInterval(loaderData.gatePolicy?.scope) : 30_000;
   useActivityRefresh(
@@ -210,7 +218,12 @@ export default function PromotionStage({ loaderData }: Route.ComponentProps) {
   );
   const freightPage = promotionStageFreightPage(searchParams, freightRows.length);
   const canonicalSearchParams = detail
-    ? canonicalPromotionStageSearchParams(searchParams, freightRows.length)
+    ? canonicalPromotionStageSearchParams(
+        activeView === requestedView
+          ? searchParams
+          : updatePromotionStageView(searchParams, activeView),
+        freightRows.length,
+      )
     : searchParams;
   const currentSearch = searchParams.toString();
   const canonicalSearch = canonicalSearchParams.toString();
@@ -290,6 +303,11 @@ export default function PromotionStage({ loaderData }: Route.ComponentProps) {
         back={<PageBackLink label="Back to Stages" to="/promotion-stages" />}
         badges={
           <>
+            {health && (
+              <Text size="sm" c="dimmed">
+                Kargo
+              </Text>
+            )}
             <StageHealthBadge stage={stage} />
             <StageAutoPromotionBadge stage={stage} />
           </>
@@ -332,6 +350,15 @@ export default function PromotionStage({ loaderData }: Route.ComponentProps) {
           >
             Freight
           </Tabs.Tab>
+          {health && (
+            <Tabs.Tab
+              leftSection={<IconActivity aria-hidden size={16} />}
+              style={{ flexShrink: 0 }}
+              value="health"
+            >
+              Health
+            </Tabs.Tab>
+          )}
           <Tabs.Tab
             leftSection={<IconGitBranch aria-hidden size={16} />}
             style={{ flexShrink: 0 }}
@@ -364,6 +391,10 @@ export default function PromotionStage({ loaderData }: Route.ComponentProps) {
 
         <Tabs.Panel pt="lg" value="freight">
           <Stack gap="lg">
+            <HealthSummary
+              health={health}
+              to={{ search: "?" + updatePromotionStageView(searchParams, "health") }}
+            />
             <ActivePromotions
               available={loaderData.activePromotionsAvailable}
               promotions={loaderData.activePromotions}
@@ -390,6 +421,12 @@ export default function PromotionStage({ loaderData }: Route.ComponentProps) {
             </Stack>
           </Stack>
         </Tabs.Panel>
+
+        {health && (
+          <Tabs.Panel pt="lg" value="health">
+            <HealthView health={health} id={stage.id} kind="stage" />
+          </Tabs.Panel>
+        )}
 
         <Tabs.Panel pt="lg" value="branch-drift">
           <BranchDriftDetails

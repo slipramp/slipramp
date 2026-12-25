@@ -4,17 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/google/jsonschema-go/jsonschema"
 
 	"github.com/slipramp/slipramp/internal/kubevalidate"
+	"github.com/slipramp/slipramp/internal/prometheus"
 )
 
 const (
-	PrometheusType     = "prometheus"
-	MaximumQueryLength = 16 * 1024
+	PrometheusType = "prometheus"
 
 	OperatorEqual              = "equal"
 	OperatorNotEqual           = "not-equal"
@@ -42,7 +40,7 @@ func (p PrometheusDefinition) SourceName() string { return p.Source }
 func (p PrometheusDefinition) ValidateFields() []FieldIssue {
 	return []FieldIssue{
 		{"source", "catalog.gate.source-invalid", kubevalidate.DNSLabel("Gate Prometheus source", p.Source)},
-		{"query", "catalog.gate.query-invalid", ValidateQuery(p.Query)},
+		{"query", "catalog.gate.query-invalid", prometheus.ValidateQuery("Gate Prometheus query", p.Query)},
 		{"condition.operator", "catalog.gate.operator-invalid", ValidateOperator(p.Condition.Operator)},
 		{"condition.value", "catalog.gate.threshold-invalid", ValidateThreshold(p.Condition.Value)},
 	}
@@ -53,23 +51,6 @@ func (p PrometheusDefinition) Normalized() Policy {
 		p.Condition.Value = 0 // Positive and negative zero represent the same threshold.
 	}
 	return &p
-}
-
-func ValidateQuery(value string) error {
-	if strings.TrimSpace(value) == "" {
-		return errors.New("Gate Prometheus query is required") //nolint:staticcheck // Gate is a domain name.
-	}
-	if strings.TrimSpace(value) != value {
-		return errors.New("Gate Prometheus query must not have leading or trailing whitespace") //nolint:staticcheck // Gate is a domain name.
-	}
-	if utf8.RuneCountInString(value) > MaximumQueryLength {
-		return fmt.Errorf( //nolint:staticcheck // Gate is a domain name.
-			"Gate Prometheus query must not exceed %d characters",
-			MaximumQueryLength,
-		)
-	}
-
-	return nil
 }
 
 func (c Condition) Validate() error {
@@ -141,7 +122,7 @@ func prometheusDefinitionSchema() (*jsonschema.Schema, error) {
 	source.Pattern = `^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`
 	query := schema.Properties["query"]
 	query.MinLength = new(1)
-	query.MaxLength = new(MaximumQueryLength)
+	query.MaxLength = new(prometheus.MaximumQueryLength)
 	schema.Properties["condition"].Properties["operator"].Enum = []any{
 		OperatorEqual, OperatorNotEqual, OperatorLessThan, OperatorLessThanOrEqual,
 		OperatorGreaterThan, OperatorGreaterThanOrEqual,

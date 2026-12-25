@@ -18,6 +18,8 @@ import (
 )
 
 type operationInstruments struct {
+	healthQueries                  metric.Int64Counter
+	healthQueryDuration            metric.Float64Histogram
 	repositoryRefreshAttempts      metric.Int64Counter
 	repositoryRefreshDuration      metric.Float64Histogram
 	gitTriggerDeliveryAttempts     metric.Int64Counter
@@ -160,7 +162,36 @@ func newOperationInstruments(meter metric.Meter) (operationInstruments, error) {
 		return operationInstruments{}, fmt.Errorf("create Gate evaluation duration metric: %w", err)
 	}
 
+	instruments.healthQueries, err = meter.Int64Counter(
+		"slipramp.health.queries",
+		metric.WithUnit("{query}"),
+		metric.WithDescription("Workload Health requests by query kind and result."),
+	)
+	if err != nil {
+		return operationInstruments{}, fmt.Errorf("create Health query counter: %w", err)
+	}
+	instruments.healthQueryDuration, err = meter.Float64Histogram(
+		"slipramp.health.query.duration",
+		metric.WithUnit("s"),
+		metric.WithDescription("Workload Health query duration including the wait for a source slot."),
+	)
+	if err != nil {
+		return operationInstruments{}, fmt.Errorf("create Health query duration metric: %w", err)
+	}
 	return instruments, nil
+}
+
+func (t *Telemetry) ObserveHealthQuery(ctx context.Context, history, success bool, elapsed time.Duration) {
+	kind, result := "instant", "success"
+	if history {
+		kind = "range"
+	}
+	if !success {
+		result = "failure"
+	}
+	options := metric.WithAttributes(attribute.String("kind", kind), attribute.String("result", result))
+	t.operations.healthQueries.Add(ctx, 1, options)
+	t.operations.healthQueryDuration.Record(ctx, elapsed.Seconds(), options)
 }
 
 func (t *Telemetry) ObserveGateEvaluation(

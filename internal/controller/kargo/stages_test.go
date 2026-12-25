@@ -3,6 +3,7 @@ package kargo
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -267,4 +268,35 @@ func valueOrEmpty(value *string) string {
 	}
 
 	return *value
+}
+
+func TestStageHealthAnnotation(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name             string
+		annotation, want *string
+	}{
+		{"absent", nil, nil},
+		{"valid", new("api-production"), new("api-production")},
+		{"blank", new(""), new("")},
+		{"whitespace", new(" api-production "), new("")},
+		{"invalid name", new("private/invalid"), new("")},
+		{"oversized", new(strings.Repeat("a", 64)), new("")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stage := unstructuredResource(t, `{
+				"metadata":{"namespace":"core","name":"prod","uid":"stage","resourceVersion":"1"},
+				"status":{"health":{"status":"Degraded"}}
+			}`)
+			if tc.annotation != nil {
+				stage.SetAnnotations(map[string]string{"slipramp.com/health": *tc.annotation})
+			}
+			got, err := normalizeKargoStage(stage, nil)
+			if err != nil || !reflect.DeepEqual(got.HealthName, tc.want) ||
+				got.HealthStatus == nil || *got.HealthStatus != "Degraded" || len(got.Gates) != 0 {
+				t.Errorf("Stage = %#v, %v", got, err)
+			}
+		})
+	}
 }

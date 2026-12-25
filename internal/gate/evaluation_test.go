@@ -466,3 +466,27 @@ func (e *recordingDefinitionEvaluator) Evaluate(
 
 	return e.observation
 }
+
+func TestCoordinatorSharesOnlyPrometheusClients(t *testing.T) {
+	t.Parallel()
+	sources := testEvaluationSources()
+	sources["hook"] = WebhookSource{
+		URL: "https://hook.example.com", EvaluationInterval: time.Minute, Timeout: time.Second, MaximumConcurrency: 1,
+	}
+	c, err := NewEvaluationCoordinator(&recordingEvaluationStore{}, sources, uuid.New(), slog.New(slog.DiscardHandler), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, source := range c.sources {
+		defer source.evaluator.Close()
+	}
+	shared := c.PrometheusSources()
+	evaluator := c.sources["homelab"].evaluator.(*PrometheusEvaluator)
+	if len(shared) != 1 || shared["homelab"].Client != evaluator.source.Client || shared["homelab"].Interval != 15*time.Second {
+		t.Fatalf("shared clients = %#v", shared)
+	}
+	delete(c.sources, "homelab")
+	if len(c.PrometheusSources()) != 0 {
+		t.Fatal("webhook-only configuration enabled Health polling")
+	}
+}

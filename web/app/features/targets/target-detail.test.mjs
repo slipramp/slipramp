@@ -7,6 +7,7 @@ test("target detail routes select the matching tab", () => {
   const targetPath = "/targets/target-1";
 
   assert.equal(targetDetailTab(targetPath, targetPath), "overview");
+  assert.equal(targetDetailTab(`${targetPath}/health`, targetPath), "health");
   assert.equal(targetDetailTab(`${targetPath}/runs`, targetPath), "runs");
   assert.equal(targetDetailTab(`${targetPath}/dependencies`, targetPath), "dependencies");
   assert.equal(targetDetailTab(`${targetPath}/outputs`, targetPath), "outputs");

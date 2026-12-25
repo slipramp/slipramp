@@ -245,3 +245,33 @@ sources:
     type: prometheus
     url: http://prometheus:9090
 `
+
+func TestCatalogHealth(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	doc := strings.Replace(validCatalog, "  runtime: tools", "  runtime: tools\n  health: fleet", 1)
+	root := writeRepository(t, dir, doc+`---
+apiVersion: slipramp.com/v1alpha1
+kind: Health
+metadata: {name: fleet}
+spec:
+  source: homelab
+  metrics:
+    - {name: reachable, query: "avg(up)", unit: ratio}
+`)
+	writeFile(t, filepath.Join(dir, "sources.yaml"), validGateSources)
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"validate", filepath.Base(root)}, "Gate sources: homelab"},
+		{[]string{"validate", "--gate-sources", "sources.yaml", filepath.Base(root)}, "Health definitions: 1"},
+		{[]string{"validate", "--format", "json", filepath.Base(root)}, `"health": 1`},
+		{[]string{"explain", "operations", "inspect", "--root", filepath.Base(root)}, "Target health: fleet"},
+	} {
+		code, out, stderr := runApp(t, dir, append([]string{"catalog"}, tc.args...)...)
+		if code != cli.ExitValid || stderr != "" || !strings.Contains(out, tc.want) || strings.Contains(out, "avg(up)") {
+			t.Errorf("catalog %v: exit %d, %s, %s", tc.args, code, out, stderr)
+		}
+	}
+}

@@ -133,6 +133,9 @@ func renderExplanationText(output io.Writer, explanation catalog.Explanation) er
 	for _, dep := range explanation.DependsOn {
 		lines = append(lines, "Requires success of "+dep.Target+"/"+dep.Action)
 	}
+	if explanation.Health != nil {
+		addExplanationValue(&lines, "Target health", *explanation.Health)
+	}
 	addExplanationValue(&lines, "Release gates", explanation.Gates)
 	addExplanationValue(&lines, "Target watch patterns", explanation.Watch)
 	for _, trigger := range explanation.Triggers {

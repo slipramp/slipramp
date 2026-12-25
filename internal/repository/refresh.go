@@ -132,9 +132,9 @@ func WithGateSources(sources gate.SourceSet) RefresherOption {
 	}
 }
 
-func WithGateEvaluationNotifier(notifier gate.EvaluationNotifier) RefresherOption {
+func WithCatalogActivationNotifier(notifier func()) RefresherOption {
 	return func(refresher *Refresher) {
-		refresher.gateEvaluations = notifier
+		refresher.onCatalogActivation = notifier
 	}
 }
 
@@ -144,18 +144,18 @@ func (noopRefreshObserver) ObserveRepositoryRefresh(context.Context, RefreshAtte
 }
 
 type Refresher struct {
-	repositories    RefreshStore
-	fetcher         Fetcher
-	placements      placement.Set
-	gateSources     gate.SourceSet
-	gateEvaluations gate.EvaluationNotifier
-	interval        time.Duration
-	fetchTimeout    time.Duration
-	logger          *slog.Logger
-	newID           func() uuid.UUID
-	now             func() time.Time
-	observer        RefreshObserver
-	locks           sync.Map
+	repositories        RefreshStore
+	fetcher             Fetcher
+	placements          placement.Set
+	gateSources         gate.SourceSet
+	onCatalogActivation func()
+	interval            time.Duration
+	fetchTimeout        time.Duration
+	logger              *slog.Logger
+	newID               func() uuid.UUID
+	now                 func() time.Time
+	observer            RefreshObserver
+	locks               sync.Map
 }
 
 type refreshSemaphore chan struct{}
@@ -387,8 +387,8 @@ func (r *Refresher) refresh(
 	}
 
 	r.observer.ObserveRepositoryRefresh(ctx, RefreshAttemptSucceeded, time.Since(startedAt))
-	if r.gateEvaluations != nil {
-		r.gateEvaluations.Notify()
+	if r.onCatalogActivation != nil {
+		r.onCatalogActivation()
 	}
 	r.logger.Info(
 		"repository catalog indexed",

@@ -1,0 +1,42 @@
+apiVersion: slipramp.com/v1alpha1
+kind: Runtime
+metadata:
+  name: tools
+spec:
+  image: alpine:3.24@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
+---
+apiVersion: slipramp.com/v1alpha1
+kind: Target
+metadata:
+  name: server
+spec:
+  runtime: tools
+  placement: homelab-infrastructure
+  health: server-health
+  actions:
+    inspect:
+      intent: preview
+      command: [cat, .slipramp/catalog.yaml]
+---
+apiVersion: slipramp.com/v1alpha1
+kind: Health
+metadata:
+  name: server-health
+spec:
+  source: local-prom
+  metrics:
+    - name: reachable
+      title: Server scrape success
+      query: 'max(up{job="slipramp-server"})'
+      unit: ratio
+      critical: { below: 1 }
+    - name: memory
+      title: Resident memory
+      query: 'max(process_resident_memory_bytes{job="slipramp-server"})'
+      unit: bytes
+    - name: simulated-errors
+      title: Simulated error rate
+      query: vector(0.08)
+      unit: ratio
+      warning: { above: 0.01 }
+      critical: { above: 0.05 }

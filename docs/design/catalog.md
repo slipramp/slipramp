@@ -31,7 +31,7 @@ per-Repository path:
 1. Fetch the tracked branch with the configured Server credential.
 2. Check out the exact head in temporary storage.
 3. Discover, decode, and validate the complete catalog.
-4. Normalize the persisted Runtime, Target, and Gate definitions and create or reuse
+4. Normalize Runtime, Target, Gate, and Health definitions and create or reuse
    their content-addressed catalog snapshot.
 5. Create or reuse the immutable catalog revision for that commit.
 6. Evaluate each intermediate first-parent commit against its own catalog for
@@ -54,8 +54,8 @@ deliveries unchanged. Invalid heads never replace the last valid active revision
 Every accepted Repository commit has its own catalog revision, even when its
 catalog is identical to another commit. The revision retains the exact commit
 SHA and references a reusable catalog snapshot. Snapshot identity is the
-lowercase SHA-256 digest of a versioned canonical JSON manifest whose Runtime
-and Target entries are sorted by name. Each entry includes its kind grouping,
+lowercase SHA-256 digest of a versioned canonical JSON manifest whose entries
+are grouped by kind and sorted by name. Each entry includes its kind grouping,
 name, source path, source document number, and complete persisted JSON
 definition. Operational timestamps and revision or Repository identity are not
 snapshot content, so equal catalogs deduplicate across commits and
@@ -65,9 +65,9 @@ activation commit in the same PostgreSQL transaction.
 ## Catalog format and validation
 
 Catalog resources use `slipramp.com/v1alpha1`. YAML files below `.slipramp` are
-discovered recursively in lexical path order and may contain multiple Runtime or
-Target documents. Strict decoding rejects unknown fields and duplicate mapping
-keys.
+discovered recursively in lexical path order and may contain multiple Runtime,
+Target, Gate, or Health documents. Strict decoding rejects unknown fields
+and duplicate mapping keys.
 
 One staged catalog implementation is shared by Server refresh,
 `slipramp catalog validate`, and `slipramp catalog explain`:
@@ -77,7 +77,8 @@ One staged catalog implementation is shared by Server refresh,
 - Portable validation checks repository-owned contracts while accepting
   unknown, well-formed Placement names.
 - Deployment validation resolves the configured Placement set and verifies
-  existence, credential offerings, and resource constraints.
+  existence, credential offerings, and resource constraints. It also checks
+  the configured names and types of sources used by Gates and Health.
 
 Server refresh always performs deployment validation. An empty Placement set
 does not implicitly select portable validation. Validation is static: it does
@@ -92,6 +93,151 @@ failing local result.
 A generated Draft 2020-12 JSON Schema supplies per-document editor feedback.
 Cross-document references, resolved defaults, repository-aware checks, and
 deployment rules remain in the shared Go validator.
+
+## Health definitions and attachments
+
+A `Health` resource describes workload metrics from one named Prometheus
+[Gate source](../CONFIGURATION.md#gate-sources). A Target and a Kargo Stage
+can reference the same definition. Use separate definitions when queries
+need to distinguish environments. This example assumes two recording rules.
+
+```yaml
+apiVersion: slipramp.com/v1alpha1
+kind: Health
+metadata:
+  name: api-production
+spec:
+  source: homelab
+  metrics:
+    - name: error-rate
+      title: Error rate
+      query: 'api:http_error_ratio:5m{environment="prod"}'
+      unit: ratio
+      warning: { above: 0.01 }
+      critical: { above: 0.05 }
+    - name: latency
+      title: P95 latency
+      query: 'api:http_latency_p95:5m{environment="prod"}'
+      unit: seconds
+      warning: { above: 0.3 }
+      critical: { above: 1 }
+```
+
+- Resource, source, and metric names are DNS labels. Declare 1 to 16 metrics
+  with unique names in display order. Titles are optional. Queries must be
+  nonempty, have no surrounding whitespace, and fit in 16,384 characters.
+  Each query should yield a single finite sample. Units are `number`, `ratio`,
+  `seconds`, or `bytes`.
+- Both thresholds are optional. Each takes one finite, strict `above` or
+  `below` bound. When both are present, critical must be higher than warning
+  for `above` and lower for `below`. Compare against raw values.
+- A Target can set `spec.health: api-production` even without a `sync` Action.
+  The name must resolve in the same catalog. A Stage can set the
+  [Health annotation](../CONFIGURATION.md#kargo-stage-metadata) independently
+  of any Target.
+- Attachment resolution uses the owning Repository's active revision.
+  A definition edit takes effect without a new Stage observation. Archiving
+  either subject removes its attachment from the active set. Health never
+  changes Run scheduling, review, Promotion eligibility, or native Kargo status.
+
+The snapshot manifest includes Health definitions when present and preserves
+metric order. Each definition also has a digest of its canonical JSONB spec.
+Resolution retains Repository and revision identity even when two definitions
+have identical content.
+
+## Workload health observations
+
+The Server derives polling demand from active attachments at startup, after
+catalog activation and Stage snapshots, and once per second to catch removals
+and changes in Stage freshness. A Stage older than its integration's maximum
+observation age cannot supply demand. Another current subject can keep the
+same query active. Removing the final attachment cancels outstanding work.
+
+Within a source, identical PromQL expressions share one poll per interval.
+A slow source uses only its own [request slots](./gates.md#prometheus-queries).
+Each failed query backs off independently with jitter up to one minute, or
+the source interval if longer. A success restores the normal cadence.
+Release checks have separate demand and evidence.
+
+PostgreSQL holds one current observation per Repository, Health name and
+metric name. Each carries the catalog revision, definition digest, evaluation
+time, expiry and either a finite value or a bounded diagnostic. Changing the
+active revision retires the previous observations. Writes check the active
+revision and digest and reject older or equal evaluation times. After a
+restart the Server can serve persisted observations and immediately polls
+active queries again. No series history is stored.
+
+### Summary reads
+
+Both endpoints require [product read access](./identity.md#api-keys-and-permissions).
+
+- `GET /api/v1/targets/{targetId}/health`
+- `GET /api/v1/promotion-stages/{stageId}/health`
+
+Each read resolves the attachment and its observations in a single PostgreSQL
+snapshot. Reads never contact Prometheus. Clients receive metric names, titles,
+units, thresholds, freshness and results. Queries, private source settings,
+upstream responses and series labels stay out of the response.
+
+| Attachment state | Meaning |
+| --- | --- |
+| `unconfigured` | No Health attachment on the subject |
+| `unresolved` | Invalid annotation, stale Stage, ambiguous or missing Repository mapping, or missing definition |
+| `unavailable` | The configured Prometheus source is missing or changed type |
+| `configured` | Each metric reports its own observation state |
+
+A metric starts `pending`. A successful observation is `fresh` until three
+source intervals after evaluation. A query error replaces the previous value
+with a `failed` observation. Expired observations are `stale`, including
+expired failures. A removed source makes every metric `unavailable`. Only
+fresh observations include values. Queries must express any separate scrape
+freshness requirement.
+
+The verdict is the worst fresh threshold breach, critical before warning.
+Without a breach, the verdict is healthy if every thresholded metric is fresh
+and unknown otherwise. Definitions without thresholds omit the verdict.
+The independent `incomplete` flag identifies gaps even alongside a fresh
+critical metric or a healthy verdict with missing contextual metrics.
+
+### History and change markers
+
+Target Overview and Stage detail show a compact summary only for attached
+subjects. Native Kargo health remains a separate observation. Opening Health
+loads series for the visible subject and range. Selecting a metric reuses that
+response. The URL omits the default six-hour range and first metric. The
+browser discards history from a different subject, range, catalog revision or
+definition digest.
+
+Both history endpoints require product read access and a `range` parameter.
+
+- `GET /api/v1/targets/{targetId}/health/history`
+- `GET /api/v1/promotion-stages/{stageId}/health/history`
+
+| Range | Evaluation step | Points per metric including endpoints |
+| --- | --- | --- |
+| `1h` | 15 seconds | 241 |
+| `6h` | 1 minute | 361 |
+| `24h` | 5 minutes | 289 |
+| `7d` | 30 minutes | 337 |
+
+The Server runs each distinct expression from the current definition once
+over the requested window. Clients cannot supply a query. All expressions
+share a 15-second deadline including queue time. The configured source
+timeout still bounds individual HTTP requests. Each series must contain one
+matrix series with finite numeric samples. Missing steps are null and charts
+leave gaps. An empty or invalid response gives that metric a diagnostic.
+Other series, markers and the independently polled summary remain usable.
+A definition edit changes the query for the entire chart, including the
+period before the edit. See [viewer configuration](../CONFIGURATION.md#gate-sources)
+for the optional links to Prometheus and Grafana.
+
+Markers use the durable subject ID even when multiple subjects share a
+definition. Target markers link to Runs at their recorded finish time and
+include the Action and outcome. Stage markers link to Promotions at the time
+the Controller observed a terminal Kargo outcome. A successful Promotion
+does not establish when traffic shifted. The response includes the newest
+100 events within the inclusive window and flags truncation. The event list
+keeps overlapping markers individually accessible.
 
 ## Target identity and relevance
 

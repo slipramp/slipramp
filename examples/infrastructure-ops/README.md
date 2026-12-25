@@ -33,6 +33,12 @@ The node_exporter target offers:
 - `canary`, a reconcile against one host.
 - `sync`, a direct reconcile against the complete group.
 
+The Target also references [`exporter-fleet`](./.slipramp/health.yaml).
+Its two metrics use the `homelab` Prometheus source in
+[`gate-sources.yaml`](./gate-sources.yaml). Adjust the `job` selector to
+match the name used when scraping the fleet. Only the reachable fraction
+has thresholds.
+
 The RustFS target offers:
 
 - `preview`, which publishes a sensitive Terraform plan and a structured report. The

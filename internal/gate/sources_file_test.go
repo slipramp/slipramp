@@ -1,7 +1,7 @@
 package gate_test
 
 import (
-	"maps"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -52,6 +52,8 @@ kind: GateSourceConfig
     type: prometheus
     url: https://prometheus.example.com/metrics
     publicUrl: https://metrics.example.com/prometheus
+    grafanaDashboards:
+      ops/api: https://grafana.example.com/d/api
     evaluationInterval: 30s
     timeout: 8s
     maximumConcurrency: 7
@@ -64,6 +66,7 @@ kind: GateSourceConfig
 			want: gate.SourceSet{"production": gate.PrometheusSource{
 				URL:                "https://prometheus.example.com/metrics",
 				PublicURL:          "https://metrics.example.com/prometheus",
+				GrafanaDashboards:  map[string]string{"ops/api": "https://grafana.example.com/d/api"},
 				EvaluationInterval: 30 * time.Second,
 				Timeout:            8 * time.Second,
 				MaximumConcurrency: 7,
@@ -83,7 +86,7 @@ kind: GateSourceConfig
 			if err != nil {
 				t.Fatalf("DecodeSourceFile() error = %v", err)
 			}
-			if !maps.Equal(sources, test.want) {
+			if !reflect.DeepEqual(sources, test.want) {
 				t.Errorf("sources = %#v, want %#v", sources, test.want)
 			}
 		})
@@ -173,6 +176,20 @@ func TestDecodeSourceFileRejectsInvalidConfiguration(t *testing.T) {
 				return input + "    publicUrl: https://user:password@metrics.example.com\n"
 			},
 			wantError: "publicUrl: prometheus URL must not contain credentials",
+		},
+		{
+			name: "unscoped dashboard",
+			configure: func(input string) string {
+				return input + "    grafanaDashboards:\n      api: https://grafana.example.com/d/api\n"
+			},
+			wantError: "grafanaDashboards keys must be Repository/Health names",
+		},
+		{
+			name: "dashboard credentials",
+			configure: func(input string) string {
+				return input + "    grafanaDashboards:\n      ops/api: https://user:pass@grafana.example.com/d/api\n"
+			},
+			wantError: "grafanaDashboards[ops/api]: prometheus URL must not contain credentials",
 		},
 		{
 			name: "invalid interval",

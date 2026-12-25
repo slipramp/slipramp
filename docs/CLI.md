@@ -19,7 +19,7 @@ go run ./cmd/slipramp catalog validate ../infrastructure
 Supply the Server's non-secret `PlacementConfig` and `GateSourceConfig` files to
 include static deployment checks such as Placement existence, offered
 credential sources, effective resource requests and limits, and configured
-Gate source names. This does not contact Kubernetes or Prometheus:
+source names and types for Gates and Health. These checks run offline.
 
 ```console
 go run ./cmd/slipramp catalog validate --placements ./placements.yaml --gate-sources ./gate-sources.yaml
@@ -64,6 +64,8 @@ source file/document locations. It includes commands, final argv, directories,
 Runtime environment, Placement defaults, resources, credential references and
 injection mappings, Action/Parameter/Artifact presentation metadata, artifact
 producers/consumers and compatibility, watch patterns, and triggers.
+When a Target attaches Health, the explanation includes the name and the
+source location of `spec.health`. PromQL stays in the catalog.
 
 The whole catalog must validate before an Action can be explained. Without
 `--placements`, repository-owned contracts are validated and Placement-dependent

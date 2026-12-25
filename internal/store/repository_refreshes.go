@@ -157,6 +157,11 @@ func recordCatalogRevision(
 		return fmt.Errorf("activate catalog revision: %w", err)
 	}
 
+	if previousRevisionID.Valid && previousRevisionID.Bytes != revisionID.Bytes {
+		if err := queries.DeleteHealthObservations(ctx, repositoryID); err != nil {
+			return fmt.Errorf("retire previous Health observations: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -428,6 +433,7 @@ type catalogSnapshotManifest struct {
 	Runtimes []catalogSnapshotDefinition `json:"runtimes"`
 	Targets  []catalogSnapshotDefinition `json:"targets"`
 	Gates    []catalogSnapshotDefinition `json:"gates"`
+	Health   []catalogSnapshotDefinition `json:"health,omitempty"`
 }
 
 func newCatalogSnapshotManifest(contents catalog.Catalog) (catalogSnapshotManifest, error) {
@@ -499,6 +505,22 @@ func newCatalogSnapshotManifest(contents catalog.Catalog) (catalogSnapshotManife
 		})
 	}
 
+	for _, health := range contents.Health {
+		definition, err := json.Marshal(health)
+		if err != nil {
+			return catalogSnapshotManifest{}, fmt.Errorf("marshal catalog Health %q: %w", health.Metadata.Name, err)
+		}
+		manifest.Health = append(manifest.Health, catalogSnapshotDefinition{
+			Name:           health.Metadata.Name,
+			SourcePath:     health.Source.Path,
+			SourceDocument: int32(health.Source.Document),
+			Definition:     definition,
+		})
+	}
+
+	sort.Slice(manifest.Health, func(left, right int) bool {
+		return manifest.Health[left].Name < manifest.Health[right].Name
+	})
 	sort.Slice(manifest.Runtimes, func(left, right int) bool {
 		return manifest.Runtimes[left].Name < manifest.Runtimes[right].Name
 	})
@@ -547,6 +569,19 @@ func createCatalogSnapshotDefinitions(
 		)
 		if err != nil {
 			return fmt.Errorf("create catalog target %q: %w", target.Name, err)
+		}
+	}
+
+	for _, health := range manifest.Health {
+		err := queries.CreateCatalogHealth(ctx, storedb.CreateCatalogHealthParams{
+			CatalogSnapshotID: snapshotID,
+			Name:              health.Name,
+			SourcePath:        health.SourcePath,
+			SourceDocument:    health.SourceDocument,
+			Definition:        health.Definition,
+		})
+		if err != nil {
+			return fmt.Errorf("create catalog Health %q: %w", health.Name, err)
 		}
 	}
 

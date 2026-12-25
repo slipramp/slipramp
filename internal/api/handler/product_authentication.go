@@ -48,6 +48,8 @@ var productOperationPermissions = map[string]productidentity.Permission{
 	"SearchResources":                productidentity.PermissionRead,
 	"ListTargets":                    productidentity.PermissionRead,
 	"GetTarget":                      productidentity.PermissionRead,
+	"GetTargetHealth":                productidentity.PermissionRead,
+	"GetTargetHealthHistory":         productidentity.PermissionRead,
 	"GetTargetDependencies":          productidentity.PermissionRead,
 	"GetTargetOutputs":               productidentity.PermissionRead,
 	"ListClusters":                   productidentity.PermissionRead,
@@ -106,6 +108,8 @@ var productOperationPermissions = map[string]productidentity.Permission{
 	"ListPromotionStages":            productidentity.PermissionRead,
 	"GetPromotionProject":            productidentity.PermissionRead,
 	"GetPromotionStage":              productidentity.PermissionRead,
+	"GetPromotionStageHealth":        productidentity.PermissionRead,
+	"GetPromotionStageHealthHistory": productidentity.PermissionRead,
 	"ListPromotionBranchDrift":       productidentity.PermissionRead,
 	"UpdatePromotionStagePolicy":     productidentity.PermissionPromotionsWrite,
 }

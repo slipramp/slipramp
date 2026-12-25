@@ -29,7 +29,8 @@ type sourceFileDocument struct {
 
 type sourceFilePrometheus struct {
 	sourceFileHTTP
-	PublicURL string `json:"publicUrl,omitempty"`
+	PublicURL         string            `json:"publicUrl,omitempty"`
+	GrafanaDashboards map[string]string `json:"grafanaDashboards,omitempty"`
 }
 
 type sourceFileHTTP struct {
@@ -118,7 +119,9 @@ func decodePrometheusSource(name string, fields json.RawMessage) (Source, error)
 	if err != nil {
 		return nil, err
 	}
-	return PrometheusSource{HTTPSource: config, PublicURL: encoded.PublicURL}, nil
+	return PrometheusSource{
+		HTTPSource: config, PublicURL: encoded.PublicURL, GrafanaDashboards: encoded.GrafanaDashboards,
+	}, nil
 }
 
 func decodeWebhookSource(name string, fields json.RawMessage) (Source, error) {

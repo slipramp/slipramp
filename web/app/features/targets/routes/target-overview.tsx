@@ -22,6 +22,7 @@ import {
   type TargetReconciliationStatus,
   type TargetSyncRunCheckpoint,
 } from "~/api/generated";
+import { HealthSummary } from "~/features/health/workload-health";
 import { CommitReference } from "~/features/commits/git-commit";
 import { actionRunPath, sortedEntries } from "~/features/runs/action-run";
 import { RecentRuns } from "~/features/runs/recent-runs";
@@ -117,7 +118,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
 }
 
 export default function TargetOverview({ loaderData }: Route.ComponentProps) {
-  const { target: record } = useOutletContext<TargetOutletContext>();
+  const { target: record, health } = useOutletContext<TargetOutletContext>();
   const target = record.definition;
   const actions = sortedEntries(target.spec.actions);
 
@@ -131,6 +132,7 @@ export default function TargetOverview({ loaderData }: Route.ComponentProps) {
         />
       ) : null}
 
+      <HealthSummary health={health} to={`/targets/${record.id}/health`} />
       <RecentRuns
         autoRefresh={false}
         available={loaderData.activeRunsAvailable}

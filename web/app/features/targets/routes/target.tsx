@@ -2,6 +2,7 @@ import { Alert, Anchor, Badge, Code, Stack, Tabs } from "@mantine/core";
 import {
   IconAdjustmentsHorizontal,
   IconBraces,
+  IconActivity,
   IconFileCode,
   IconListDetails,
   IconGitCommit,
@@ -11,7 +12,7 @@ import {
 import { Link, Outlet, useLocation } from "react-router";
 
 import { createServerAPIClient } from "~/api/client.server";
-import { getTarget, type Target } from "~/api/generated";
+import { getTarget, getTargetHealth, type WorkloadHealth, type Target } from "~/api/generated";
 import { CommitReference } from "~/features/commits/git-commit";
 import { loadLockStatus } from "~/features/gates/gate-policy.server";
 import { LockWarning } from "~/features/gates/lock-warning";
@@ -26,6 +27,7 @@ import type { Route } from "./+types/target";
 
 export type TargetOutletContext = {
   target: Target;
+  health?: WorkloadHealth;
 };
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -39,8 +41,9 @@ export const shouldRevalidate = skipPresentationSearchParamRevalidation;
 
 export async function loader({ context, params, request }: Route.LoaderArgs) {
   const client = createServerAPIClient(request, context);
-  const [result, lockStatus] = await Promise.all([
+  const [result, health, lockStatus] = await Promise.all([
     getTarget({ client, path: { targetId: params.targetId } }),
+    getTargetHealth({ client, path: { targetId: params.targetId } }),
     loadLockStatus({ context, request }, { kind: "target", targetId: params.targetId }),
   ]);
 
@@ -51,6 +54,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
         result.error?.title ??
         "The target definition could not be loaded."),
     target: result.data,
+    health: health.data,
     lockStatus,
   };
 }
@@ -136,6 +140,18 @@ export default function TargetDetail({ loaderData, params }: Route.ComponentProp
           >
             Overview
           </Tabs.Tab>
+          {loaderData.health && loaderData.health.state !== "unconfigured" && (
+            <Tabs.Tab
+              leftSection={<IconActivity aria-hidden size={16} />}
+              renderRoot={(props) => (
+                <Link {...props} to={targetPath + "/health" + location.search} />
+              )}
+              style={{ flexShrink: 0 }}
+              value="health"
+            >
+              Health
+            </Tabs.Tab>
+          )}
           <Tabs.Tab
             leftSection={<IconGitCommit aria-hidden size={16} />}
             renderRoot={(props) => <Link {...props} to={`${targetPath}/runs`} />}
@@ -189,7 +205,7 @@ export default function TargetDetail({ loaderData, params }: Route.ComponentProp
         </Tabs.List>
 
         <Tabs.Panel pt="lg" value={activeTab}>
-          <Outlet context={{ target: record }} />
+          <Outlet context={{ target: record, health: loaderData.health }} />
         </Tabs.Panel>
       </Tabs>
     </Stack>

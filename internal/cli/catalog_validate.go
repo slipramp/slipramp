@@ -123,6 +123,7 @@ func (a App) runCatalogValidate(options catalogValidateOptions, arguments []stri
 }
 
 type validationSummary struct {
+	Health                int      `json:"health,omitempty"`
 	Runtimes              int      `json:"runtimes"`
 	Targets               int      `json:"targets"`
 	Actions               int      `json:"actions"`
@@ -138,6 +139,9 @@ func summarize(result catalog.Result, placements *placement.Set, gateSources *ga
 	actions := 0
 	referencedPlacements := map[string]struct{}{}
 	referencedGateSources := map[string]struct{}{}
+	for _, health := range result.Catalog.Health {
+		referencedGateSources[health.Spec.Source] = struct{}{}
+	}
 	for _, catalogGate := range result.Catalog.Gates {
 		if policy := catalogGate.Spec.Evaluator; policy != nil {
 			referencedGateSources[policy.SourceName()] = struct{}{}
@@ -167,6 +171,7 @@ func summarize(result catalog.Result, placements *placement.Set, gateSources *ga
 	errorsCount, warnings := result.Diagnostics.Counts()
 
 	return validationSummary{
+		Health:                len(result.Catalog.Health),
 		Runtimes:              len(result.Catalog.Runtimes),
 		Targets:               len(result.Catalog.Targets),
 		Actions:               actions,

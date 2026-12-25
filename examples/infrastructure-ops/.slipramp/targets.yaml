@@ -73,6 +73,7 @@ metadata:
   name: node-exporter
   title: Fleet node_exporter
 spec:
+  health: exporter-fleet
   path: deploys
   watch:
     - deploys/inventory.py

@@ -62,6 +62,10 @@ paths:
     $ref: ./paths/catalog.yaml#/targets
   /api/v1/targets/{targetId}:
     $ref: ./paths/catalog.yaml#/target
+  /api/v1/targets/{targetId}/health:
+    $ref: ./paths/catalog.yaml#/targetHealth
+  /api/v1/targets/{targetId}/health/history:
+    $ref: ./paths/catalog.yaml#/targetHealthHistory
   /api/v1/targets/{targetId}/dependencies:
     $ref: ./paths/catalog.yaml#/targetDependencies
   /api/v1/targets/{targetId}/outputs:
@@ -174,6 +178,10 @@ paths:
     $ref: ./paths/promotions.yaml#/promotionStages
   /api/v1/promotion-stages/{stageId}:
     $ref: ./paths/promotions.yaml#/promotionStage
+  /api/v1/promotion-stages/{stageId}/health:
+    $ref: ./paths/promotions.yaml#/promotionStageHealth
+  /api/v1/promotion-stages/{stageId}/health/history:
+    $ref: ./paths/promotions.yaml#/promotionStageHealthHistory
   /api/v1/promotion-stages/{stageId}/promotions:
     $ref: ./paths/promotions.yaml#/promotionStagePromotions
   /api/v1/promotion-stages/{stageId}/policy:
@@ -288,6 +296,10 @@ components:
       $ref: ./components/catalog.yaml#/CatalogRevision
     CatalogExplanation:
       $ref: ./components/catalog.yaml#/CatalogExplanation
+    WorkloadHealthHistory:
+      $ref: ./components/catalog.yaml#/WorkloadHealthHistory
+    WorkloadHealth:
+      $ref: ./components/catalog.yaml#/WorkloadHealth
     TargetSummary:
       $ref: ./components/catalog.yaml#/TargetSummary
     TargetSummaryList:

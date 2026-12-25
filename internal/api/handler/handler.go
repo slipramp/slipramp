@@ -38,6 +38,7 @@ type Handler struct {
 	gitTriggerDeliveries     GitTriggerDeliveryService
 	commits                  CommitService
 	catalogs                 CatalogService
+	health                   HealthService
 	search                   SearchStore
 	inbox                    InboxService
 	notifications            NotificationService
@@ -93,6 +94,7 @@ type Dependencies struct {
 	GitTriggerDeliveries     GitTriggerDeliveryService
 	Commits                  CommitService
 	Catalogs                 CatalogService
+	Health                   HealthService
 	Search                   SearchStore
 	Inbox                    InboxService
 	Notifications            NotificationService
@@ -137,6 +139,7 @@ func newHandler(dependencies Dependencies) *Handler {
 		gitTriggerDeliveries:     dependencies.GitTriggerDeliveries,
 		commits:                  dependencies.Commits,
 		catalogs:                 dependencies.Catalogs,
+		health:                   dependencies.Health,
 		search:                   dependencies.Search,
 		inbox:                    dependencies.Inbox,
 		notifications:            dependencies.Notifications,

@@ -1,6 +1,12 @@
 apiVersion: slipramp.com/v1alpha1
 kind: GateSourceConfig
 sources:
+  local-prom:
+    type: prometheus
+    url: http://127.0.0.1:9090
+    publicUrl: http://localhost:9090
+    grafanaDashboards:
+      health-demo/server-health: http://localhost:3000/d/slipramp-server/slipramp-server
   homelab-prom:
     type: prometheus
     # For live gate evaluations, run from the Slipramp checkout:

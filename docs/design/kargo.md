@@ -46,6 +46,15 @@ Repository URL, target branch, and source paths; the observer does not infer
 those coordinates from promotion-template variables or repository layout.
 See the [Stage metadata contract](../CONFIGURATION.md#kargo-stage-metadata).
 
+The Controller reports `slipramp.com/health` as the optional `healthName`
+separately from Kargo's native `healthStatus`. A malformed annotation becomes
+an empty name, keeping the Stage in inventory without transmitting the raw
+value. The Server resolves [Health](./catalog.md#health-definitions-and-attachments)
+only for the configured Cluster and exactly one active, allowed Repository
+matching the observed URL. It checks uniqueness before looking up the active
+catalog. Missing, ambiguous, and invalid attachments leave Stage operations
+and native health counts unchanged.
+
 The observer submits complete authenticated snapshots of every Stage in the
 assigned namespaces. Listing, pagination, and structural normalization must all
 succeed before a snapshot is complete. The Controller retries its current

@@ -1,8 +1,9 @@
 # Catalog validation
 
-The `slipramp` CLI validates every Runtime, Target, and Gate below a repository's
-`.slipramp` directory. It uses the same decoding, portable validation, and
-deployment validation pipeline as Slipramp Server repository refresh.
+The `slipramp` CLI validates every Runtime, Target, Gate, and Health definition
+below a repository's `.slipramp` directory. It uses the same decoding, portable
+validation, and deployment validation pipeline as Slipramp Server repository
+refresh.
 
 Slipramp is not publishing versioned CLI artifacts yet. Until that begins,
 build the CLI from a source checkout or install it from a full Git commit. A
@@ -39,8 +40,8 @@ Validation has three deliberately distinct scopes:
 
 | Scope | Command | Checks |
 | --- | --- | --- |
-| Portable | `slipramp catalog validate` | YAML structure, catalog names and references, resolved Actions, parameters, artifacts, triggers, Gates and Action Gate attachments, repository paths, and watch patterns |
-| Deployment | `slipramp catalog validate --placements placements.yaml --gate-sources gate-sources.yaml` | All portable checks plus Placement existence, offered credential sources, effective resource constraints, and configured Gate source names |
+| Portable | `slipramp catalog validate` | YAML structure, catalog names and references, resolved Actions, parameters, artifacts, triggers, Gates, Health metrics and attachments, repository paths, and watch patterns |
+| Deployment | `slipramp catalog validate --placements placements.yaml --gate-sources gate-sources.yaml` | All portable checks plus Placement existence, offered credential sources, effective resource constraints, and source names and types for Gates and Health |
 | Live-cluster preflight | [Planned Controller-backed command](./ROADMAP.md#placement-inventory-and-controller-preflight) | Cluster reachability, Secret contents, service-account permissions, Runtime image availability, and Kubernetes admission |
 
 Portable validation accepts unknown but well-formed Placement and Gate source
@@ -49,6 +50,8 @@ repository. It reports which referenced Placements and Gate sources were not
 checked.
 Portable validation checks the fields for the registered `spec.evaluator.type`.
 Deployment validation checks that the named source uses the same evaluator type.
+[Health definitions](./design/catalog.md#health-definitions-and-attachments)
+require a Prometheus source. A webhook cannot supply metrics.
 Deployment validation is offline too: the supplied configuration contains
 references and static settings, not Secret values, and the CLI never contacts
 Kubernetes or Prometheus.
@@ -142,7 +145,7 @@ Kubernetes Secret values in either file or the catalog repository.
 ## Editor schema
 
 [`schemas/catalog-v1alpha1.json`](../schemas/catalog-v1alpha1.json) is a
-generated JSON Schema for one `slipramp.com/v1alpha1` Runtime, Target, or Gate YAML
+generated JSON Schema for one `slipramp.com/v1alpha1` Runtime, Target, Gate, or Health YAML
 document. It supplies structural validation and completion, but it is not the
 authoritative validator: JSON Schema cannot enforce cross-document references,
 resolved defaults, artifact provenance, credential availability, or Placement

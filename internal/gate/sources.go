@@ -2,8 +2,10 @@
 package gate
 
 import (
+	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"github.com/slipramp/slipramp/internal/kubevalidate"
+	"github.com/slipramp/slipramp/internal/prometheus"
 )
 
 const (
@@ -32,7 +35,8 @@ type Source interface {
 
 type PrometheusSource struct {
 	HTTPSource
-	PublicURL string
+	PublicURL         string
+	GrafanaDashboards map[string]string
 }
 
 type HTTPSource struct {
@@ -76,11 +80,6 @@ func (s PrometheusSource) QueryURL(requirement Requirement) *string {
 	if err != nil {
 		return nil
 	}
-	viewer := base.JoinPath("query")
-	params := viewer.Query()
-	params.Set("g0.expr", definition.Query)
-	params.Set("g0.tab", "graph")
-
 	evaluatedAt := requirement.EvaluatedAt
 	if evaluatedAt == nil && requirement.State == RequirementReleased && len(requirement.Overrides) > 0 {
 		last := requirement.Overrides[len(requirement.Overrides)-1]
@@ -88,11 +87,7 @@ func (s PrometheusSource) QueryURL(requirement Requirement) *string {
 			evaluatedAt = last.EvaluatedAt
 		}
 	}
-	if evaluatedAt != nil {
-		params.Set("g0.end_input", evaluatedAt.UTC().Format("2006-01-02T15:04:05.000Z"))
-	}
-	viewer.RawQuery = params.Encode()
-	return new(viewer.String())
+	return new(prometheus.ViewerURL(base, definition.Query, "", evaluatedAt))
 }
 
 func (s SourceSet) Validate() error {
@@ -117,10 +112,38 @@ func (s HTTPSource) Schedule() (time.Duration, int) {
 }
 func (s PrometheusSource) Open() (Evaluator, error) { return NewPrometheusEvaluator(s) }
 
+// OpenClient uses the same configured transport and credentials for instant and range queries.
+func (s PrometheusSource) OpenClient() (*prometheus.Client, error) {
+	if err := s.Validate(); err != nil {
+		return nil, err
+	}
+
+	transport, bearerToken, err := sourceTransport(s.HTTPSource)
+	if err != nil {
+		return nil, err
+	}
+	baseURL, err := url.Parse(s.URL)
+	if err != nil {
+		return nil, errors.New("parse validated Prometheus URL")
+	}
+
+	client := &http.Client{Transport: transport, Timeout: s.Timeout}
+	return prometheus.NewClient(baseURL, client, bearerToken, s.MaximumConcurrency), nil
+}
+
 func (s PrometheusSource) Validate() error {
 	if s.PublicURL != "" {
 		if _, err := validateSourceURL(PrometheusType, s.PublicURL); err != nil {
 			return fmt.Errorf("publicUrl: %w", err)
+		}
+	}
+	for key, dashboard := range s.GrafanaDashboards {
+		repository, health, _ := strings.Cut(key, "/")
+		if kubevalidate.DNSLabel("Repository", repository) != nil || kubevalidate.DNSLabel("Health", health) != nil {
+			return errors.New("grafanaDashboards keys must be Repository/Health names")
+		}
+		if _, err := validateSourceURL(PrometheusType, dashboard); err != nil {
+			return fmt.Errorf("grafanaDashboards[%s]: %w", key, err)
 		}
 	}
 	return s.validate(PrometheusType)

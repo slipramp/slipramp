@@ -2,7 +2,7 @@
   "$id": "https://slipramp.com/schemas/catalog-v1alpha1.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Slipramp catalog document",
-  "description": "A slipramp.com/v1alpha1 Runtime, Target, or Gate document.",
+  "description": "A slipramp.com/v1alpha1 Runtime, Target, Gate, or Health document.",
   "oneOf": [
     {
       "type": "object",
@@ -173,6 +173,11 @@
         "spec": {
           "type": "object",
           "properties": {
+            "health": {
+              "type": "string",
+              "maxLength": 63,
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+            },
             "queue": {
               "type": "string",
               "enum": [
@@ -1045,6 +1050,149 @@
         }
       },
       "title": "Gate",
+      "required": [
+        "apiVersion",
+        "kind",
+        "metadata",
+        "spec"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "apiVersion": {
+          "type": "string",
+          "const": "slipramp.com/v1alpha1"
+        },
+        "kind": {
+          "type": "string",
+          "const": "Health"
+        },
+        "metadata": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 63,
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "spec": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "maxLength": 63,
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+            },
+            "metrics": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 63,
+                    "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16384
+                  },
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "number",
+                      "ratio",
+                      "seconds",
+                      "bytes"
+                    ]
+                  },
+                  "warning": {
+                    "type": "object",
+                    "properties": {
+                      "above": {
+                        "type": "number"
+                      },
+                      "below": {
+                        "type": "number"
+                      }
+                    },
+                    "additionalProperties": false,
+                    "oneOf": [
+                      {
+                        "required": [
+                          "above"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "below"
+                        ]
+                      }
+                    ]
+                  },
+                  "critical": {
+                    "type": "object",
+                    "properties": {
+                      "above": {
+                        "type": "number"
+                      },
+                      "below": {
+                        "type": "number"
+                      }
+                    },
+                    "additionalProperties": false,
+                    "oneOf": [
+                      {
+                        "required": [
+                          "above"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "below"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "query",
+                  "unit"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "source",
+            "metrics"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "title": "Health",
       "required": [
         "apiVersion",
         "kind",

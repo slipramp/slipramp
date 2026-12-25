@@ -2,6 +2,7 @@ import { index, route, type RouteConfig } from "@react-router/dev/routes";
 
 export default [
   index("features/inbox/routes/index.tsx"),
+  route("resources/health/:kind/:id", "features/health/routes/history.ts"),
   route("resources/search", "features/search/routes/search.ts"),
   route("targets", "features/targets/routes/targets.tsx"),
   route("commits", "features/commits/routes/commits.tsx"),
@@ -43,6 +44,7 @@ export default [
   ]),
   route("targets/:targetId", "features/targets/routes/target.tsx", [
     index("features/targets/routes/target-overview.tsx"),
+    route("health", "features/targets/routes/target-health.tsx"),
     route("runs", "features/targets/routes/target-runs.tsx"),
     route("dependencies", "features/targets/routes/target-dependencies.tsx"),
     route("outputs", "features/targets/routes/target-outputs.tsx"),

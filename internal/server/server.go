@@ -20,6 +20,7 @@ import (
 	"github.com/slipramp/slipramp/internal/controlleridentity"
 	"github.com/slipramp/slipramp/internal/gate"
 	"github.com/slipramp/slipramp/internal/gittrigger"
+	"github.com/slipramp/slipramp/internal/health"
 	"github.com/slipramp/slipramp/internal/inbox"
 	"github.com/slipramp/slipramp/internal/maintenance"
 	"github.com/slipramp/slipramp/internal/mcpserver"
@@ -98,6 +99,13 @@ func New(ctx context.Context, cfg Config, logger *slog.Logger, serviceVersion st
 		closeInitialization()
 		return nil, fmt.Errorf("initialize Gate evaluation: %w", err)
 	}
+	healthStore, err := persistence.database.HealthStore(cfg.KargoIntegrations)
+	if err != nil {
+		closeInitialization()
+		return nil, fmt.Errorf("initialize Health store: %w", err)
+	}
+	prometheusSources := gateEvaluations.PrometheusSources()
+	workloadHealth := health.NewService(healthStore, prometheusSources, logger, metrics)
 	gitFetcher := repository.NewGitFetcher(cfg.RepositoryRefreshCredentials)
 	repositoryRefresher := repository.NewRefresher(
 		persistence.database,
@@ -108,7 +116,10 @@ func New(ctx context.Context, cfg Config, logger *slog.Logger, serviceVersion st
 		logger,
 		repository.WithGateSources(cfg.GateSources),
 		repository.WithRefreshObserver(metrics),
-		repository.WithGateEvaluationNotifier(gateEvaluations),
+		repository.WithCatalogActivationNotifier(func() {
+			gateEvaluations.Notify()
+			workloadHealth.Notify()
+		}),
 	)
 	repositories := repository.NewService(
 		persistence.database,
@@ -206,6 +217,7 @@ func New(ctx context.Context, cfg Config, logger *slog.Logger, serviceVersion st
 		cfg.KargoIntegrations,
 		repositories,
 		persistence.database,
+		workloadHealth.Notify,
 	)
 	promotionRequests := promotion.NewRequestService(
 		cfg.KargoIntegrations,
@@ -360,6 +372,9 @@ func New(ctx context.Context, cfg Config, logger *slog.Logger, serviceVersion st
 	if len(cfg.GateSources) > 0 {
 		workers = append(workers, newServerWorker("Gate evaluation", gateEvaluations.Run))
 	}
+	if len(prometheusSources) > 0 {
+		workers = append(workers, newServerWorker("workload health", workloadHealth.Run))
+	}
 	if promotionPreparations != nil {
 		workers = append(workers, newServerWorker("promotion preparation", promotionPreparations.Run))
 	}
@@ -376,6 +391,7 @@ func New(ctx context.Context, cfg Config, logger *slog.Logger, serviceVersion st
 			GitTriggerDeliveries:     persistence.database,
 			Commits:                  persistence.database,
 			Catalogs:                 catalogs,
+			Health:                   workloadHealth,
 			Search:                   persistence.database,
 			Inbox:                    inboxService,
 			Notifications:            notificationService,

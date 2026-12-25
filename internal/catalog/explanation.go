@@ -43,6 +43,7 @@ type Explanation struct {
 	Credentials            []CredentialExplanation   `json:"credentials"`
 	Outputs                []OutputExplanation       `json:"outputs"`
 	Inputs                 []InputExplanation        `json:"inputs"`
+	Health                 *ExplainedValue[string]   `json:"health,omitempty"`
 	Watch                  ExplainedValue[[]string]  `json:"watch"`
 	DependsOn              []ActionDependency        `json:"dependsOn,omitempty"`
 	Triggers               []ExplainedValue[Trigger] `json:"triggers"`
@@ -319,6 +320,9 @@ func (b explanationBuilder) explain(r Result, parameters ResolvedParameters, cfg
 		Triggers:    []ExplainedValue[Trigger]{},
 		Gates:       explained(append([]string{}, b.action.Gates...), b.actionOrigin(".gates")),
 		Diagnostics: append(Diagnostics{}, r.Diagnostics...),
+	}
+	if b.target.Spec.Health != "" {
+		result.Health = new(explained(b.target.Spec.Health, b.targetOrigin("spec.health")))
 	}
 	b.explainParameters(&result, parameters)
 	b.explainPlacement(&result, cfg)

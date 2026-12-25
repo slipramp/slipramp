@@ -1999,6 +1999,124 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/targets/{targetId}/health:
+    get:
+      operationId: getTargetHealth
+      summary: Get the current Target workload health summary
+      description: Returns stored observations for the active attachment without querying Prometheus.
+      security:
+        - ProductSession: []
+        - ProductBearer: []
+      tags:
+        - Catalog
+      parameters:
+        - name: targetId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Current metrics or the reason they are unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkloadHealth'
+        '401':
+          description: A product credential is required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The principal cannot read product state.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The Target does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Health could not be loaded.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/targets/{targetId}/health/history:
+    get:
+      operationId: getTargetHealthHistory
+      summary: Get the Target workload history and Run completions
+      description: Queries the currently attached metrics for a bounded window. Series failures are isolated.
+      security:
+        - ProductSession: []
+        - ProductBearer: []
+      tags:
+        - Catalog
+      parameters:
+        - name: targetId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: range
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - 1h
+              - 6h
+              - 24h
+              - 7d
+      responses:
+        '200':
+          description: Aligned samples and recent changes for this subject.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkloadHealthHistory'
+        '400':
+          description: The history range is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: A product credential is required.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The principal cannot read product state.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The Target does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The attachment or its Prometheus source is unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: Health could not be loaded.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/targets/{targetId}/dependencies:
     get:
       operationId: getTargetDependencies
@@ -6005,6 +6123,92 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/promotion-stages/{stageId}/health:
+    get:
+      operationId: getPromotionStageHealth
+      summary: Get the current Kargo Stage workload health summary
+      description: Returns stored observations for the active attachment without querying Prometheus.
+      security:
+        - ProductSession: []
+        - ProductBearer: []
+      tags:
+        - Promotions
+      parameters:
+        - name: stageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Current metrics or the reason they are unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkloadHealth'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/promotion-stages/{stageId}/health/history:
+    get:
+      operationId: getPromotionStageHealthHistory
+      summary: Get the Stage workload history and observed Promotion outcomes
+      description: Queries the currently attached metrics for a bounded window. Series failures are isolated.
+      security:
+        - ProductSession: []
+        - ProductBearer: []
+      tags:
+        - Promotions
+      parameters:
+        - name: stageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: range
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - 1h
+              - 6h
+              - 24h
+              - 7d
+      responses:
+        '200':
+          description: Aligned samples and recent changes for this subject.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkloadHealthHistory'
+        '400':
+          description: The history range is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The attachment or its Prometheus source is unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/promotion-stages/{stageId}/promotions:
     post:
       operationId: createPromotion
@@ -7272,6 +7476,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InputExplanation'
+        health:
+          $ref: '#/components/schemas/ExplainedString'
+          description: Optional Health name declared by the Target.
         watch:
           $ref: '#/components/schemas/ExplainedStringList'
         dependsOn:
@@ -7288,6 +7495,103 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CatalogDiagnostic'
+    WorkloadHealthHistory:
+      type: object
+      additionalProperties: false
+      x-go-type: health.History
+      x-go-type-import:
+        name: health
+        path: github.com/slipramp/slipramp/internal/health
+      required:
+        - catalogRevisionId
+        - definitionDigest
+        - start
+        - end
+        - stepSeconds
+        - series
+        - markers
+        - markersTruncated
+      properties:
+        catalogRevisionId:
+          type: string
+          format: uuid
+        definitionDigest:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        stepSeconds:
+          type: integer
+          minimum: 1
+        grafanaUrl:
+          type: string
+          format: uri
+        series:
+          type: array
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/WorkloadHealthSeries'
+        markers:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/WorkloadHealthMarker'
+        markersTruncated:
+          type: boolean
+    WorkloadHealth:
+      type: object
+      additionalProperties: false
+      x-go-type: health.Summary
+      x-go-type-import:
+        name: health
+        path: github.com/slipramp/slipramp/internal/health
+      required:
+        - state
+        - incomplete
+        - metrics
+      properties:
+        state:
+          type: string
+          enum:
+            - unconfigured
+            - unresolved
+            - unavailable
+            - configured
+          description: Whether the attachment resolves and its Prometheus source is configured.
+        name:
+          $ref: '#/components/schemas/CatalogName'
+        repositoryId:
+          type: string
+          format: uuid
+        catalogRevisionId:
+          type: string
+          format: uuid
+        definitionDigest:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        verdict:
+          type: string
+          enum:
+            - unknown
+            - healthy
+            - warning
+            - critical
+          description: Worst fresh breach. Omitted when no thresholds apply.
+        incomplete:
+          type: boolean
+          description: The attachment is unresolved or at least one metric lacks a fresh value.
+        diagnostic:
+          type: string
+          maxLength: 256
+        metrics:
+          type: array
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/WorkloadHealthMetric'
     TargetSummary:
       type: object
       required:
@@ -11375,6 +11679,115 @@ components:
         - unknown
         - different-or-unknown
       description: Select synced, out-of-sync, or unknown targets, or show out-of-sync and unknown targets together. All options require a current sync Action.
+    WorkloadHealthThreshold:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        above:
+          type: number
+          format: double
+        below:
+          type: number
+          format: double
+    WorkloadHealthMetric:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - unit
+        - state
+      properties:
+        name:
+          $ref: '#/components/schemas/CatalogName'
+        title:
+          type: string
+        unit:
+          type: string
+          enum:
+            - number
+            - ratio
+            - seconds
+            - bytes
+        warning:
+          $ref: '#/components/schemas/WorkloadHealthThreshold'
+        critical:
+          $ref: '#/components/schemas/WorkloadHealthThreshold'
+        state:
+          type: string
+          enum:
+            - pending
+            - fresh
+            - failed
+            - stale
+            - unavailable
+        severity:
+          type: string
+          enum:
+            - warning
+            - critical
+        value:
+          type: number
+          format: double
+          description: Raw sample, present only while fresh.
+        evaluatedAt:
+          type: string
+          format: date-time
+        validUntil:
+          type: string
+          format: date-time
+        diagnostic:
+          type: string
+          maxLength: 256
+    WorkloadHealthSeries:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - values
+      properties:
+        name:
+          $ref: '#/components/schemas/CatalogName'
+        values:
+          type: array
+          description: Raw samples starting at start, spaced by stepSeconds. Null marks a gap. Empty on query failure.
+          maxItems: 361
+          items:
+            type:
+              - number
+              - 'null'
+            format: double
+        diagnostic:
+          type: string
+          maxLength: 256
+        prometheusUrl:
+          type: string
+          format: uri
+    WorkloadHealthMarker:
+      type: object
+      additionalProperties: false
+      required:
+        - time
+        - type
+        - outcome
+        - link
+      properties:
+        time:
+          type: string
+          format: date-time
+        type:
+          type: string
+          enum:
+            - run-finished
+            - promotion-outcome-observed
+        outcome:
+          type: string
+        action:
+          type: string
+        link:
+          type: string
+          pattern: ^/(runs|promotions)/[0-9a-f-]{36}$
     TargetDependency:
       type: object
       required:
@@ -13528,6 +13941,11 @@ components:
           $ref: '#/components/schemas/PromotionStagePromotionReference'
         lastPromotion:
           $ref: '#/components/schemas/PromotionStagePromotionReference'
+        healthName:
+          type: string
+          maxLength: 63
+          pattern: ^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)?$
+          description: Repository-local Health name from slipramp.com/health. Omit for an unattached Stage. An empty string reports an invalid annotation without forwarding its contents.
         healthStatus:
           type: string
           minLength: 1

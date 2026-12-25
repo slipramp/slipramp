@@ -85,6 +85,15 @@ type CatalogGate struct {
 	SubjectScoped     bool
 }
 
+type CatalogHealth struct {
+	CatalogSnapshotID string
+	Name              string
+	SourcePath        string
+	SourceDocument    int32
+	Definition        []byte
+	DefinitionDigest  string
+}
+
 type CatalogRevision struct {
 	ID                pgtype.UUID
 	RepositoryID      pgtype.UUID
@@ -186,6 +195,18 @@ type GitTriggerDelivery struct {
 	StrictFifo        bool
 	QueueOrder        int64
 	ProducerRunID     pgtype.UUID
+}
+
+type HealthObservation struct {
+	RepositoryID      pgtype.UUID
+	HealthName        string
+	MetricName        string
+	CatalogRevisionID pgtype.UUID
+	DefinitionDigest  string
+	EvaluatedAt       pgtype.Timestamptz
+	ValidUntil        pgtype.Timestamptz
+	Value             *float64
+	Diagnostic        *string
 }
 
 type InboxProblemAcknowledgement struct {
@@ -408,6 +429,7 @@ type PromotionStage struct {
 	ArgoApplicationNamespace        *string
 	StageStatusJson                 []byte
 	GateNames                       []string
+	HealthName                      *string
 }
 
 type PromotionStagePolicy struct {

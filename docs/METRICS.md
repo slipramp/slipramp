@@ -192,6 +192,8 @@ names, commit SHAs, paths, URLs, diagnostics, and other unbounded values.
 | `slipramp.mcp.tool.duration` | `slipramp_mcp_tool_duration_seconds` | histogram / `s` | same `tool` and `result` |
 | `slipramp.gate.evaluation.attempts` | `slipramp_gate_evaluation_attempts_total` | counter / `{evaluation}` | `source_type` (prometheus or webhook), `result` (passing, blocking or unavailable), optional `failure_class` |
 | `slipramp.gate.evaluation.duration` | `slipramp_gate_evaluation_duration_seconds` | histogram / `s` | same `source_type`, `result`, and `failure_class` |
+| `slipramp.health.queries` | `slipramp_health_queries_total` | counter / `{query}` | `kind` (instant or range), `result` (success or failure) |
+| `slipramp.health.query.duration` | `slipramp_health_query_duration_seconds` | histogram / `s` | same `kind` and `result`, includes waiting for a source slot |
 
 Webhook failures use fixed classes `timeout`, `transport`, `http-status`,
 `media-type`, `size`, `invalid-response`, `context`, and `remote-unavailable`.
@@ -205,6 +207,11 @@ rejections and internal failures.
 Repository refresh duration buckets are 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10,
 30, 60, 120, and 300 seconds. Artifact reconciliation uses the same upper
 range with additional 0.005, 0.01, and 0.025 second buckets. Delivery and
+Health counts each distinct background poll or chart expression attempted.
+Summary reads use PostgreSQL. These series omit source, Repository, subject,
+metric and query names. Compare failures by `kind` to distinguish missing
+current observations from [chart failures](./DEVELOPMENT.md#troubleshooting-health).
+
 Artifact report ingestion, MCP tool, and Gate evaluation duration buckets are
 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, and 30 seconds.
 

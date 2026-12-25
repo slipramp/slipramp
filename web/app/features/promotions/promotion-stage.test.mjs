@@ -99,3 +99,26 @@ test("Stage policy history loads on entering Gates and refreshes after mutations
   assert.equal(reload("?view=gates", "?view=details"), false);
   assert.equal(reload("?view=gates", "?view=gates"), true);
 });
+
+test("Stage Health discards stale Freight and Gate state and scopes chart choices to Health", () => {
+  const current = new URLSearchParams(
+    "view=health&metric=errors&range=1h&freightPage=2&editGate=old&filter=x",
+  );
+  assert.equal(selectedPromotionStageView(current), "health");
+  assert.equal(
+    canonicalPromotionStageSearchParams(current, 25).toString(),
+    "view=health&metric=errors&range=1h&filter=x",
+  );
+  assert.equal(updatePromotionStageView(current, "details").toString(), "view=details&filter=x");
+  assert.equal(updatePromotionStageView(current, "freight").toString(), "filter=x");
+  assert.equal(
+    shouldRevalidatePromotionStage({
+      currentUrl: new URL("https://slipramp.test/promotion-stages/id?view=health"),
+      nextUrl: new URL(
+        "https://slipramp.test/promotion-stages/id?view=health&range=7d&metric=errors",
+      ),
+      defaultShouldRevalidate: true,
+    }),
+    false,
+  );
+});

@@ -16,8 +16,6 @@ strict priority order.
 
 ## Target and Stage health
 
-- [ ] Show opt-in Prometheus metrics on Targets and Kargo Stages, with current
-      health, historical charts, and Run and Promotion markers.
 - [ ] Compare metrics across changes, show candidate Freight and dependency
       health, and surface persistent degradation in the Inbox.
 - [ ] Let explicit release Gates reference health metrics and support optional

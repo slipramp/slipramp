@@ -25,6 +25,7 @@ const (
 	promotionTargetBranchAnnotation = "slipramp.com/promotion-target-branch"
 	promotionSourcePathsAnnotation  = "slipramp.com/promotion-source-paths"
 	promotionGatesAnnotation        = "slipramp.com/promotion-gates"
+	healthAnnotation                = "slipramp.com/health"
 )
 
 type kargoStage struct {
@@ -92,6 +93,13 @@ func normalizeKargoStage(
 	annotations := item.GetAnnotations()
 	application := strings.TrimSpace(annotations[promotionApplicationAnnotation])
 	healthStatus, argoApplicationNamespace := kargoStageHealth(raw, application)
+	var healthName *string
+	if name, present := annotations[healthAnnotation]; present {
+		if len(validation.IsDNS1123Label(name)) != 0 {
+			name = ""
+		}
+		healthName = &name
+	}
 	var sourcePaths *[]string
 	if value := strings.TrimSpace(annotations[promotionSourcePathsAnnotation]); value != "" {
 		parsed, parseErr := kargoSourcePaths(value)
@@ -135,6 +143,7 @@ func normalizeKargoStage(
 		Gates:                gates,
 		CurrentPromotion:     observedStagePromotionReference(raw.Status.CurrentPromotion),
 		LastPromotion:        observedStagePromotionReference(raw.Status.LastPromotion),
+		HealthName:           healthName,
 		HealthStatus:         optionalNonemptyString(healthStatus),
 		ArgoApplicationNamespace: optionalNonemptyString(
 			argoApplicationNamespace,
