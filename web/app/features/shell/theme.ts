@@ -1,6 +1,7 @@
 import {
   Badge,
   createTheme,
+  defaultVariantColorsResolver,
   getThemeColor,
   virtualColor,
   type MantineColorsTuple,
@@ -37,12 +38,12 @@ const sakura: MantineColorsTuple = [
   "#ffe3ed",
   "#ffc9dd",
   "#f7a8c7",
-  "#ef83ad",
-  "#e9679b",
-  "#bd3269",
-  "#aa2259",
-  "#952252",
-  "#811e49",
+  "#ff85b2",
+  "#ff74a7",
+  "#ee5089",
+  "#ca266b",
+  "#ac1c5d",
+  "#531636",
 ];
 
 const sun: MantineColorsTuple = [
@@ -81,6 +82,13 @@ export const sliprampTheme = createTheme({
     },
   },
   primaryColor: "brand",
+  variantColorResolver: (input) => {
+    const colors = defaultVariantColorsResolver(input);
+    if (input.variant === "filled" && input.color === input.theme.primaryColor) {
+      return { ...colors, color: "var(--mantine-primary-color-contrast)" };
+    }
+    return colors;
+  },
   components: {
     Anchor: { defaultProps: { size: "sm" } },
     Badge: Badge.extend({

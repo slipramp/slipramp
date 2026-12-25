@@ -69,14 +69,24 @@
   --mantine-color-brand-7: var(--mantine-color-sakura-7);
   --mantine-color-brand-8: var(--mantine-color-sakura-8);
   --mantine-color-brand-9: var(--mantine-color-sakura-9);
-  --mantine-color-brand-text: var(--mantine-color-sakura-6);
-  --mantine-color-brand-filled: var(--mantine-color-sakura-6);
-  --mantine-color-brand-filled-hover: var(--mantine-color-sakura-7);
-  --mantine-color-brand-light: rgb(228 81 140 / 13%);
-  --mantine-color-brand-light-hover: rgb(228 81 140 / 20%);
+  --mantine-color-brand-text: var(--mantine-color-sakura-7);
+  --mantine-color-anchor: var(--mantine-color-brand-text);
+  --mantine-color-brand-filled: var(--mantine-color-sakura-4);
+  --mantine-color-brand-filled-hover: var(--mantine-color-sakura-5);
+  --mantine-primary-color-contrast: var(--mantine-color-sakura-9);
+  --mantine-color-brand-light: color-mix(in srgb, var(--mantine-color-sakura-6) 13%, transparent);
+  --mantine-color-brand-light-hover: color-mix(
+    in srgb,
+    var(--mantine-color-sakura-6) 20%,
+    transparent
+  );
   --mantine-color-brand-light-color: var(--mantine-color-sakura-8);
-  --mantine-color-brand-outline: var(--mantine-color-sakura-6);
-  --mantine-color-brand-outline-hover: rgb(228 81 140 / 6%);
+  --mantine-color-brand-outline: var(--mantine-color-brand-text);
+  --mantine-color-brand-outline-hover: color-mix(
+    in srgb,
+    var(--mantine-color-sakura-6) 6%,
+    transparent
+  );
   --mantine-radius-xs: 0.5rem;
   --mantine-radius-sm: 0.75rem;
   --mantine-radius-md: 1rem;
@@ -84,12 +94,40 @@
   --mantine-radius-xl: 1.75rem;
   --slipramp-canvas: #fff4f8;
   --slipramp-header-gradient: linear-gradient(110deg, #ffe2ea, #f2e6ff 46%, #ffebda);
-  --slipramp-header-pattern: url("/app/features/shell/woodland.svg");
+  --slipramp-header-pattern: url("/app/features/shell/satin.svg");
   --slipramp-border: #efd6e3;
   --slipramp-shadow: rgb(165 45 100 / 7%);
   --slipramp-hover: #ffedf4;
   --slipramp-inset: #fff6f9;
   --slipramp-accent: var(--mantine-color-sun-4);
+
+  .mantine-focus-auto:focus-visible,
+  .mantine-focus-always:focus {
+    outline-color: var(--mantine-color-brand-outline);
+  }
+
+  .mantine-Input-wrapper,
+  .mantine-Switch-root,
+  .mantine-Combobox-option {
+    --mantine-primary-color-filled: var(--mantine-color-brand-outline);
+  }
+
+  .mantine-Badge-root {
+    --badge-color: var(--mantine-primary-color-contrast);
+  }
+
+  .mantine-Pagination-root {
+    --pagination-active-color: var(--mantine-primary-color-contrast);
+  }
+
+  .mantine-Checkbox-root[data-variant="filled"] {
+    --checkbox-icon-color: var(--mantine-primary-color-contrast);
+  }
+
+  .mantine-Radio-root,
+  .mantine-RadioIndicator-indicator {
+    --radio-icon-color: var(--mantine-primary-color-contrast);
+  }
 }
 
 :root {
@@ -385,7 +423,7 @@ a {
 }
 
 .navigation-link[data-active] {
-  color: white;
+  color: var(--mantine-primary-color-contrast);
   font-weight: 700;
   background: linear-gradient(
     110deg,
@@ -398,7 +436,7 @@ a {
   content: "";
   width: 1.35rem;
   aspect-ratio: 1;
-  background: white;
+  background: currentColor;
   mask: url("/slipramp-mark.svg") center / contain no-repeat;
   opacity: 0.26;
   transform: rotate(10deg);

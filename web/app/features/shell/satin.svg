@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 224">
+  <defs>
+    <linearGradient id="peach" gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="0" y2="141">
+      <stop stop-color="#ffa3c5" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#ffad7d" stop-opacity=".55"/>
+    </linearGradient>
+    <linearGradient id="orchid" gradientUnits="userSpaceOnUse" x1="0" y1="86" x2="0" y2="157">
+      <stop stop-color="#b696ff" stop-opacity=".53"/>
+      <stop offset="1" stop-color="#f0abef" stop-opacity=".1"/>
+    </linearGradient>
+    <linearGradient id="silk" gradientUnits="userSpaceOnUse" x1="0" y1="78" x2="0" y2="144">
+      <stop stop-color="#fff" stop-opacity=".13"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".75"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#peach)" d="M0 100C96 160 124 112 209 79S332 158 421 110Q471 74.375 512 100V0H0Z"/>
+  <path fill="url(#orchid)" d="M0 119C51 92 83 62 156 101S250 159 344 103S461 146 512 119V224H0Z"/>
+  <path fill="url(#silk)" d="M0 105C55 143 110 161 186 106S304 93 360 122S457 67 512 105V224H0Z"/>
+  <path fill="none" stroke="#fff" stroke-width="1.8" opacity=".77" d="M0 97C55 135 110 153 186 98S304 85 360 114S457 59 512 97"/>
+  <path fill="none" stroke="#ef92b7" stroke-width="1.3" opacity=".6" d="M0 146C116 184 137 70 226 117S358 145 424 129Q451.5 126.18 512 146"/>
+</svg>
