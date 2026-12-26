@@ -165,6 +165,24 @@ After signing in, create an operator service account and API key with
 `slipramp:promotions:submit` for the PromotionTask; there is intentionally no
 bootstrap API key in source control.
 
+### Prometheus on the SJC1 devbox
+
+`task local:server` uses the [port-forward configuration](../deploy/local/gate-sources.yaml)
+for homelab and production. On `devbox-sjc1`, the systemd Server can use
+[cluster-internal Prometheus services](../deploy/local/gate-sources-devbox.yaml)
+for Gates and Health. The VM's Istio sidecar routes homelab queries across
+the mesh. Browser links open the HTTPS viewers. Both configurations keep
+`local-prom` on the local Compose stack.
+
+Set `SLIPRAMP_GATE_SOURCES_FILE=/etc/slipramp-dev/gate-sources.yaml` in
+`/etc/slipramp-dev/server.env`. Install the configuration and restart the
+Server after each change.
+
+```sh
+sudo install -o root -g codex -m 0640 deploy/local/gate-sources-devbox.yaml /etc/slipramp-dev/gate-sources.yaml
+sudo systemctl restart slipramp-dev-server.service
+```
+
 ## Local services and generated code
 
 The controller is exercised through unit tests locally and runs with a
