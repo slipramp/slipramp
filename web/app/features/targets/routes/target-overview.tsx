@@ -43,7 +43,7 @@ import {
 } from "~/features/targets/target-reconciliation";
 import { shortIdentifier } from "~/shared/display";
 import { RelativeTime, Timestamp } from "~/shared/display-values";
-import { SectionHeader } from "~/shared/page";
+import { SectionHeader, SectionLink } from "~/shared/page";
 import { skipPresentationSearchParamRevalidation } from "~/shared/search-params";
 
 import type { Route } from "./+types/target-overview";
@@ -123,7 +123,7 @@ export default function TargetOverview({ loaderData }: Route.ComponentProps) {
   const actions = sortedEntries(target.spec.actions);
 
   return (
-    <Stack gap="lg">
+    <Stack className="target-overview" gap="lg">
       {target.spec.actions.sync ? (
         <TargetReconciliation
           archived={record.archivedAt !== undefined}
@@ -304,8 +304,8 @@ function TargetReconciliation({
   return (
     <Stack gap="md">
       <SectionHeader
-        actions={
-          <Badge className="status-badge" color={presentation.color} size="lg" variant="light">
+        badges={
+          <Badge className="status-badge" color={presentation.color} variant="light">
             {presentation.label}
           </Badge>
         }
@@ -316,20 +316,14 @@ function TargetReconciliation({
         {showLastAttemptedSync(status) ? (
           <SyncCheckpoint
             checkpoint={status.lastAttemptedSync}
-            empty="No sync Run has been assigned."
-            label="Last attempt"
+            kind="attempt"
             repositoryId={repositoryId}
-            timestamp="assignedAt"
-            timestampLabel="Assigned"
           />
         ) : null}
         <SyncCheckpoint
           checkpoint={status.lastSuccessfulSync}
-          empty="No sync Run has succeeded."
-          label="Last success"
+          kind="success"
           repositoryId={repositoryId}
-          timestamp="finishedAt"
-          timestampLabel="Finished"
         />
       </Stack>
     </Stack>
@@ -338,52 +332,56 @@ function TargetReconciliation({
 
 function SyncCheckpoint({
   checkpoint,
-  empty,
-  label,
+  kind,
   repositoryId,
-  timestamp,
-  timestampLabel,
 }: Readonly<{
   checkpoint?: TargetSyncRunCheckpoint;
-  empty: string;
-  label: string;
+  kind: "attempt" | "success";
   repositoryId: string;
-  timestamp: "assignedAt" | "finishedAt";
-  timestampLabel: string;
 }>) {
-  const timestampValue = checkpoint?.[timestamp];
+  const attempt = kind === "attempt";
+  if (!checkpoint) {
+    return (
+      <Text c="dimmed" size="sm">
+        {attempt ? "No sync Run has been assigned." : "No sync Run has succeeded."}
+      </Text>
+    );
+  }
 
   return (
-    <Group gap="md" justify="space-between" wrap="wrap">
-      <Text c="dimmed" fw={650} size="xs" tt="uppercase">
-        {label}
-      </Text>
-      {checkpoint ? (
-        <Group gap="sm" justify="flex-end" wrap="wrap">
-          {timestampValue ? (
-            <Text c="dimmed" size="xs">
-              {timestampLabel} <RelativeTime inherit value={timestampValue} />
-            </Text>
-          ) : null}
+    <Group gap="sm">
+      {attempt ? (
+        <Group gap="xs">
+          <Text fw={600} size="sm">
+            Last attempt
+          </Text>
           <Badge className="status-badge" color={syncCheckpointColor(checkpoint)} variant="light">
             {syncCheckpointResult(checkpoint)}
           </Badge>
-          {checkpoint.relevanceCommit ? (
-            <CommitReference commit={checkpoint.relevanceCommit} repositoryId={repositoryId} />
-          ) : (
-            <Text c="dimmed" fs="italic" size="sm">
-              Unknown commit
-            </Text>
-          )}
-          <Anchor component={Link} fw={650} size="sm" to={`/runs/${checkpoint.runId}`}>
-            View Run
-          </Anchor>
+          <Text c="dimmed" size="sm">
+            Assigned <RelativeTime inherit value={checkpoint.assignedAt} />
+          </Text>
         </Group>
       ) : (
-        <Text c="dimmed" size="sm">
-          {empty}
-        </Text>
+        <Group gap="xs">
+          <Text fw={600} size="sm">
+            Last success
+          </Text>
+          {checkpoint.finishedAt && (
+            <RelativeTime c="dimmed" size="sm" value={checkpoint.finishedAt} />
+          )}
+        </Group>
       )}
+      <Group gap="sm">
+        {checkpoint.relevanceCommit ? (
+          <CommitReference commit={checkpoint.relevanceCommit} repositoryId={repositoryId} />
+        ) : (
+          <Text c="dimmed" fs="italic" size="sm">
+            Unknown commit
+          </Text>
+        )}
+        <SectionLink to={`/runs/${checkpoint.runId}`}>View Run</SectionLink>
+      </Group>
     </Group>
   );
 }

@@ -220,7 +220,7 @@ export function HealthChart({
       </div>
       <Text size="xs" c="dimmed">
         {samples.length} of {values.length} samples · Min {value(Math.min(...samples))} · Max{" "}
-        {value(Math.max(...samples))} · Current query over this window
+        {value(Math.max(...samples))}
       </Text>
     </Stack>
   );
@@ -231,12 +231,6 @@ export function HealthMarkers({ history, kind }: { history: History; kind: "targ
   return (
     <Stack component="section" gap="xs">
       <Title order={3}>{target ? "Run completions" : "Promotion outcomes"}</Title>
-      {!target && (
-        <Text size="sm" c="dimmed">
-          Times show when Kargo outcomes were observed. Traffic may have shifted at a different
-          time.
-        </Text>
-      )}
       {history.markersTruncated && <Text size="sm">Showing the 100 most recent events.</Text>}
       {history.markers.length === 0 ? (
         <Text c="dimmed" size="sm">

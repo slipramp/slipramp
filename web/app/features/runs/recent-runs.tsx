@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import type { Run } from "~/api/generated";
 import { RunHistoryTable, RunHistoryWithActions } from "~/features/runs/run-history-table";
 import { useActivityRefresh } from "~/features/shell/activity-refresh";
-import { SectionHeader } from "~/shared/page";
+import { SectionHeader, SectionLink } from "~/shared/page";
 
 export const recentRunLimit = 10;
 
@@ -41,15 +41,19 @@ export function RecentRuns({
     <Stack gap="md">
       <SectionHeader
         actions={
-          <Button
-            component={Link}
-            leftSection={<IconListDetails size={16} />}
-            size="compact-md"
-            to={viewAllTo}
-            variant="light"
-          >
-            View all runs
-          </Button>
+          targetDetail ? (
+            <SectionLink to={viewAllTo}>View all runs</SectionLink>
+          ) : (
+            <Button
+              component={Link}
+              leftSection={<IconListDetails size={16} />}
+              size="compact-md"
+              to={viewAllTo}
+              variant="light"
+            >
+              View all runs
+            </Button>
+          )
         }
         description={description}
         title={title}

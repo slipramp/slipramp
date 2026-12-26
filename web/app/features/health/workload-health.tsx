@@ -3,6 +3,7 @@ import {
   Anchor,
   Badge,
   Button,
+  Flex,
   Group,
   Loader,
   Paper,
@@ -12,11 +13,12 @@ import {
   Title,
   UnstyledButton,
 } from "@mantine/core";
-import { IconActivity, IconArrowRight, IconExternalLink, IconRefresh } from "@tabler/icons-react";
+import { IconExternalLink, IconRefresh } from "@tabler/icons-react";
 import { useEffect } from "react";
-import { Link, useFetcher, useLocation, useSearchParams, type To } from "react-router";
+import { useFetcher, useLocation, useSearchParams, type To } from "react-router";
 import type { WorkloadHealth, WorkloadHealthMetric as Metric } from "~/api/generated";
 import { RelativeTime } from "~/shared/display-values";
+import { SectionHeader, SectionLink } from "~/shared/page";
 import {
   canonicalHealthParams,
   healthMetric,
@@ -40,12 +42,12 @@ function Verdict({ health }: { health: WorkloadHealth }) {
   return (
     <>
       {health.verdict && (
-        <Badge color={tone(health.verdict)} variant="light">
+        <Badge className="status-badge" color={tone(health.verdict)} variant="light">
           {health.verdict}
         </Badge>
       )}
       {health.incomplete && (
-        <Badge color="gray" variant="light">
+        <Badge className={health.verdict ? undefined : "status-badge"} color="gray" variant="light">
           {health.state === "configured" ? "Incomplete" : health.state}
         </Badge>
       )}
@@ -62,37 +64,25 @@ export function HealthSummary({ health, to }: { health?: WorkloadHealth; to: To 
   if (!health || health.state === "unconfigured") return null;
   const metrics = health.metrics.toSorted((a, b) => priority(b) - priority(a));
   return (
-    <Paper component="section" withBorder p="md">
-      <Group justify="space-between" gap="xs">
-        <Group gap="xs">
-          <IconActivity aria-hidden size={20} className={classes.accent} />
-          <Title order={3}>Workload health</Title>
-          <Verdict health={health} />
-        </Group>
-        <Anchor
-          component={Link}
-          to={typeof to === "string" ? { pathname: to, search: location.search } : to}
-          fw={650}
-        >
-          <Group gap={5}>
-            View health <IconArrowRight size={15} aria-hidden />
-          </Group>
-        </Anchor>
-      </Group>
-      {health.diagnostic && (
-        <Text mt="xs" size="sm">
-          {health.diagnostic}
-        </Text>
-      )}
+    <Stack component="section" gap="md">
+      <SectionHeader
+        actions={
+          <SectionLink to={typeof to === "string" ? { pathname: to, search: location.search } : to}>
+            View health
+          </SectionLink>
+        }
+        badges={<Verdict health={health} />}
+        title="Workload health"
+      />
+      {health.diagnostic && <Text size="sm">{health.diagnostic}</Text>}
       {metrics.length > 0 && (
-        <Group gap="lg" mt="sm">
+        <Flex align="center" columnGap="lg" rowGap="xs" wrap="wrap">
           {metrics.slice(0, 3).map((metric) => (
             <Group gap={6} key={metric.name}>
               <Text size="sm">{metric.title ?? metric.name}</Text>
               <Text fw={750} size="sm" c={metric.severity && tone(metric.severity)}>
                 {metricValue(metric)}
               </Text>
-              <Age metric={metric} />
             </Group>
           ))}
           {metrics.length > 3 && (
@@ -100,9 +90,9 @@ export function HealthSummary({ health, to }: { health?: WorkloadHealth; to: To 
               +{metrics.length - 3} more
             </Text>
           )}
-        </Group>
+        </Flex>
       )}
-    </Paper>
+    </Stack>
   );
 }
 

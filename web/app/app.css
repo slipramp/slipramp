@@ -683,6 +683,10 @@ tr[id^="policy-history-"][aria-current="true"] > td {
   }
 }
 
+.target-overview .section-status-title {
+  min-width: 9.5em;
+}
+
 .target-action-card {
   overflow: hidden;
   border-top: 3px solid var(--mantine-color-brand-5) !important;

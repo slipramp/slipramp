@@ -15,7 +15,6 @@ import {
   IconExternalLink,
   IconGitBranch,
   IconInfoCircle,
-  IconListDetails,
   IconLock,
   IconPackage,
 } from "@tabler/icons-react";
@@ -76,7 +75,13 @@ import { HealthSummary, HealthView } from "~/features/health/workload-health";
 import { useActivityRefresh } from "~/features/shell/activity-refresh";
 import { RelativeTime, Timestamp } from "~/shared/display-values";
 import { problemDetail } from "~/shared/form-data";
-import { PageHeader, PageHeaderFact, PageHeaderFacts, SectionHeader } from "~/shared/page";
+import {
+  PageHeader,
+  PageHeaderFact,
+  PageHeaderFacts,
+  SectionHeader,
+  SectionLink,
+} from "~/shared/page";
 import { PageBackLink } from "~/shared/page-back-link";
 import { pageTitle } from "~/shared/page-title";
 
@@ -498,15 +503,9 @@ function ActivePromotions({
     <Stack gap="md">
       <SectionHeader
         actions={
-          <Button
-            component={Link}
-            leftSection={<IconListDetails aria-hidden size={16} />}
-            size="compact-md"
-            to={`/promotions?stageId=${encodeURIComponent(stageId)}`}
-            variant="light"
-          >
+          <SectionLink to={`/promotions?stageId=${encodeURIComponent(stageId)}`}>
             View all promotions
-          </Button>
+          </SectionLink>
         }
         title="Active promotions"
       />

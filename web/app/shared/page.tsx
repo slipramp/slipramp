@@ -1,5 +1,6 @@
 import {
   Accordion,
+  Anchor,
   Code,
   CopyButton,
   Group,
@@ -10,8 +11,9 @@ import {
   Tooltip,
   UnstyledButton,
 } from "@mantine/core";
-import { IconCheck, IconCopy } from "@tabler/icons-react";
+import { IconArrowRight, IconCheck, IconCopy } from "@tabler/icons-react";
 import type { ReactNode } from "react";
+import { Link, type To } from "react-router";
 import { shortIdentifier } from "~/shared/display";
 
 type PageHeaderProps = {
@@ -114,17 +116,43 @@ export function CopyableIdFact({ label, value }: Readonly<{ label: string; value
 
 export function SectionHeader({
   actions,
+  badges,
   description,
   title,
-}: Readonly<{ actions?: ReactNode; description?: ReactNode; title: ReactNode }>) {
+}: Readonly<{
+  actions?: ReactNode;
+  badges?: ReactNode;
+  description?: ReactNode;
+  title: ReactNode;
+}>) {
   return (
     <Group align="flex-end" justify="space-between" wrap="wrap">
       <Stack gap={2}>
-        <Title order={2}>{title}</Title>
+        {badges ? (
+          <Group gap="sm">
+            <Title className="section-status-title" order={2}>
+              {title}
+            </Title>
+            {badges}
+          </Group>
+        ) : (
+          <Title order={2}>{title}</Title>
+        )}
         {description ? <Text c="dimmed">{description}</Text> : null}
       </Stack>
       {actions}
     </Group>
+  );
+}
+
+export function SectionLink({ children, to }: Readonly<{ children: string; to: To }>) {
+  return (
+    <Anchor component={Link} fw={650} size="sm" to={to}>
+      <Group component="span" gap={5} mih={30} wrap="nowrap">
+        {children}
+        <IconArrowRight aria-hidden size={15} />
+      </Group>
+    </Anchor>
   );
 }
 
