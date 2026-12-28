@@ -33,6 +33,7 @@ type ReconciliationCommand struct {
 
 type ReconciliationReport struct {
 	CancellationAcknowledged bool
+	CancellationConflict     *string
 	PromotionID              uuid.UUID
 	ClusterName              string
 	KargoName                string
@@ -177,11 +178,17 @@ func (r ReconciliationReport) Validate() error {
 	if err := kubevalidate.DNSSubdomain("Kargo Promotion name", r.KargoName); err != nil {
 		return invalid(err)
 	}
-	if err := validateText("Kargo Promotion UID", r.KargoUID, maximumTextLength); err != nil {
-		return err
-	}
 	if r.ObservedAt.IsZero() {
 		return fmt.Errorf("%w: reconciliation report time is required", ErrInvalid)
+	}
+	if r.CancellationConflict != nil {
+		if r.KargoUID != "" || r.Phase != nil || r.Diagnostic != nil || r.CancellationAcknowledged {
+			return fmt.Errorf("%w: cancellation conflict cannot assert a Kargo identity or outcome", ErrInvalid)
+		}
+		return validateText("cancellation conflict", *r.CancellationConflict, maximumMessageLength)
+	}
+	if err := validateText("Kargo Promotion UID", r.KargoUID, maximumTextLength); err != nil {
+		return err
 	}
 	if r.CancellationAcknowledged && (r.Phase == nil || *r.Phase != KargoPhaseAborted) {
 		return fmt.Errorf("%w: cancellation acknowledgment requires an aborted Promotion", ErrInvalid)

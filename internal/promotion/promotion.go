@@ -462,6 +462,15 @@ func (p Promotion) Validate() error {
 	if err := p.CreationDispatch.Validate(p.Source, p.Cancellation.RequestedAt != nil, p.CreatedAt); err != nil {
 		return err
 	}
+	if reason := p.Cancellation.BlockedReason; reason != nil {
+		if p.Cancellation.RequestedAt == nil || p.Cancellation.ConfirmedAt != nil ||
+			p.KargoExecution.Outcome != nil || p.CreationDispatch.FailedAt != nil {
+			return fmt.Errorf("%w: cancellation conflict requires an outstanding request", ErrInvalid)
+		}
+		if err := validateText("cancellation conflict", *reason, maximumMessageLength); err != nil {
+			return err
+		}
+	}
 	if err := p.Preparation.Validate(p.ReviewRequired, p.Lifecycle.State, p.CreatedAt); err != nil {
 		return err
 	}

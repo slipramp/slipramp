@@ -1,5 +1,10 @@
 import { LifecycleStep } from "~/shared/lifecycle-step";
-import { CancelButton, CancellationDetail, CancellationStep } from "~/shared/cancellation-detail";
+import {
+  CancelButton,
+  cancellationColor,
+  CancellationDetail,
+  CancellationStep,
+} from "~/shared/cancellation-detail";
 import {
   Accordion,
   Alert,
@@ -277,6 +282,7 @@ export default function PromotionDetail({ actionData, loaderData }: Route.Compon
   const canWrite = canWritePromotions(loaderData.principal);
   const canManageActivePromotion =
     canWrite && promotionIsActive(promotion) && promotion.cancellation.state === "not-requested";
+  const canRetryCancellation = canWrite && promotion.cancellation.state === "blocked";
   const overallStatus = promotionOverallStatus(promotion);
   const result = promotionResultNotice(promotion);
 
@@ -293,6 +299,7 @@ export default function PromotionDetail({ actionData, loaderData }: Route.Compon
       <PageHeader
         actions={
           canManageActivePromotion ||
+          canRetryCancellation ||
           loaderData.repeatLabel ||
           promotion.kargoUrl ||
           promotion.argoCdUrl ? (
@@ -334,6 +341,7 @@ export default function PromotionDetail({ actionData, loaderData }: Route.Compon
                   </Tooltip>
                 ))}
               {canManageActivePromotion ? <CancelButton>Cancel promotion</CancelButton> : null}
+              {canRetryCancellation ? <CancelButton>Retry cancellation</CancelButton> : null}
             </>
           ) : undefined
         }
@@ -984,7 +992,7 @@ function PromotionWorkspace({
               <Badge
                 color={
                   selectedLifecycleStep?.status.color ??
-                  (promotion.cancellation.state === "requested" ? "yellow" : "gray")
+                  cancellationColor(promotion.cancellation.state)
                 }
                 variant="light"
               >

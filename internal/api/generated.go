@@ -272,6 +272,7 @@ func (e ArtifactInputSourceCompatibility) Valid() bool {
 
 // Defines values for CancellationState.
 const (
+	CancellationStateBlocked      CancellationState = "blocked"
 	CancellationStateCompleted    CancellationState = "completed"
 	CancellationStateNotRequested CancellationState = "not-requested"
 	CancellationStateOvertaken    CancellationState = "overtaken"
@@ -281,6 +282,8 @@ const (
 // Valid indicates whether the value is a known member of the CancellationState enum.
 func (e CancellationState) Valid() bool {
 	switch e {
+	case CancellationStateBlocked:
+		return true
 	case CancellationStateCompleted:
 		return true
 	case CancellationStateNotRequested:
@@ -2921,6 +2924,9 @@ type CancelRunCommand struct {
 
 // Cancellation defines model for Cancellation.
 type Cancellation struct {
+	// BlockedReason Identity conflict preventing Promotion cancellation. Present only while blocked.
+	BlockedReason *string `json:"blockedReason,omitempty"`
+
 	// RequestedAt Time the first operator request was recorded.
 	RequestedAt *time.Time        `json:"requestedAt,omitempty"`
 	RequestedBy *ActorSnapshot    `json:"requestedBy,omitempty"`
@@ -3702,14 +3708,17 @@ type KargoPromotionReconciliationReport struct {
 	// CancellationAcknowledged The aborted object carries Slipramp's cancellation marker.
 	CancellationAcknowledged *bool `json:"cancellationAcknowledged,omitempty"`
 
+	// CancellationConflict Bounded identity diagnostic blocking a requested cancellation. Send only this field and kargoName. No identity or outcome is asserted.
+	CancellationConflict *string `json:"cancellationConflict,omitempty"`
+
 	// Diagnostic Bounded sanitized terminal diagnostic, when Kargo provides one.
 	Diagnostic *string `json:"diagnostic,omitempty"`
 
 	// KargoName Canonical name of the observed Kargo Promotion.
 	KargoName string `json:"kargoName"`
 
-	// KargoUID Kubernetes UID of the observed Kargo Promotion.
-	KargoUID string `json:"kargoUid"`
+	// KargoUID Verified Kubernetes UID. Required except when reporting a cancellation conflict.
+	KargoUID *string `json:"kargoUid,omitempty"`
 
 	// Phase Exact terminal Kargo phase, omitted when only binding Kubernetes identity.
 	Phase *KargoPromotionReconciliationReportPhase `json:"phase,omitempty"`
@@ -7757,6 +7766,8 @@ type ClientInterface interface {
 
 	// CancelPromotion Request operator cancellation of a Promotion
 	//
+	// Retry a blocked cancellation after checking the Kargo identity. The first request time and actor are preserved. Other repeated requests are idempotent.
+	//
 	// Corresponds with POST /api/v1/promotions/{promotionId}/cancel (the `CancelPromotion` operationId).
 	CancelPromotion(ctx context.Context, promotionID PromotionID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -8198,18 +8209,18 @@ type ClientInterface interface {
 	// Corresponds with POST /controller/v1/promotions/{promotionId}/dispatch (the `ReportKargoPromotionDispatch` operationId).
 	ReportKargoPromotionDispatch(ctx context.Context, promotionID openapi_types.UUID, body ReportKargoPromotionDispatchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ReportKargoPromotionReconciliationWithBody Report Kargo Promotion identity or terminal outcome
+	// ReportKargoPromotionReconciliationWithBody Report Kargo Promotion identity, terminal outcome, or cancellation conflict
 	//
-	// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. Repeated identity and terminal reports are idempotent; conflicting terminal facts are rejected without changing the immutable approval decision.
+	// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. An identity conflict during cancellation blocks further attempts until an operator retries. Repeated identity and terminal reports are idempotent. Conflicting terminal facts are rejected without changing the immutable approval decision.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /controller/v1/promotions/{promotionId}/reconciliation (the `ReportKargoPromotionReconciliation` operationId).
 	ReportKargoPromotionReconciliationWithBody(ctx context.Context, promotionID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ReportKargoPromotionReconciliation Report Kargo Promotion identity or terminal outcome
+	// ReportKargoPromotionReconciliation Report Kargo Promotion identity, terminal outcome, or cancellation conflict
 	//
-	// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. Repeated identity and terminal reports are idempotent; conflicting terminal facts are rejected without changing the immutable approval decision.
+	// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. An identity conflict during cancellation blocks further attempts until an operator retries. Repeated identity and terminal reports are idempotent. Conflicting terminal facts are rejected without changing the immutable approval decision.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9618,6 +9629,8 @@ func (c *Client) GetPromotion(ctx context.Context, promotionID PromotionID, reqE
 
 // CancelPromotion Request operator cancellation of a Promotion
 //
+// Retry a blocked cancellation after checking the Kargo identity. The first request time and actor are preserved. Other repeated requests are idempotent.
+//
 // Corresponds with POST /api/v1/promotions/{promotionId}/cancel (the `CancelPromotion` operationId).
 func (c *Client) CancelPromotion(ctx context.Context, promotionID PromotionID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCancelPromotionRequest(c.Server, promotionID)
@@ -10649,9 +10662,9 @@ func (c *Client) ReportKargoPromotionDispatch(ctx context.Context, promotionID o
 	return c.Client.Do(req)
 }
 
-// ReportKargoPromotionReconciliationWithBody Report Kargo Promotion identity or terminal outcome
+// ReportKargoPromotionReconciliationWithBody Report Kargo Promotion identity, terminal outcome, or cancellation conflict
 //
-// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. Repeated identity and terminal reports are idempotent; conflicting terminal facts are rejected without changing the immutable approval decision.
+// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. An identity conflict during cancellation blocks further attempts until an operator retries. Repeated identity and terminal reports are idempotent. Conflicting terminal facts are rejected without changing the immutable approval decision.
 //
 // Takes any type of body and a specified content type.
 //
@@ -10668,9 +10681,9 @@ func (c *Client) ReportKargoPromotionReconciliationWithBody(ctx context.Context,
 	return c.Client.Do(req)
 }
 
-// ReportKargoPromotionReconciliation Report Kargo Promotion identity or terminal outcome
+// ReportKargoPromotionReconciliation Report Kargo Promotion identity, terminal outcome, or cancellation conflict
 //
-// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. Repeated identity and terminal reports are idempotent; conflicting terminal facts are rejected without changing the immutable approval decision.
+// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. An identity conflict during cancellation blocks further attempts until an operator retries. Repeated identity and terminal reports are idempotent. Conflicting terminal facts are rejected without changing the immutable approval decision.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -17366,6 +17379,8 @@ type ClientWithResponsesInterface interface {
 
 	// CancelPromotionWithResponse Request operator cancellation of a Promotion
 	//
+	// Retry a blocked cancellation after checking the Kargo identity. The first request time and actor are preserved. Other repeated requests are idempotent.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/promotions/{promotionId}/cancel (the `CancelPromotion` operationId).
@@ -17859,18 +17874,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /controller/v1/promotions/{promotionId}/dispatch (the `ReportKargoPromotionDispatch` operationId).
 	ReportKargoPromotionDispatchWithResponse(ctx context.Context, promotionID openapi_types.UUID, body ReportKargoPromotionDispatchJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportKargoPromotionDispatchResponse, error)
 
-	// ReportKargoPromotionReconciliationWithBodyWithResponse Report Kargo Promotion identity or terminal outcome
+	// ReportKargoPromotionReconciliationWithBodyWithResponse Report Kargo Promotion identity, terminal outcome, or cancellation conflict
 	//
-	// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. Repeated identity and terminal reports are idempotent; conflicting terminal facts are rejected without changing the immutable approval decision.
+	// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. An identity conflict during cancellation blocks further attempts until an operator retries. Repeated identity and terminal reports are idempotent. Conflicting terminal facts are rejected without changing the immutable approval decision.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /controller/v1/promotions/{promotionId}/reconciliation (the `ReportKargoPromotionReconciliation` operationId).
 	ReportKargoPromotionReconciliationWithBodyWithResponse(ctx context.Context, promotionID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportKargoPromotionReconciliationResponse, error)
 
-	// ReportKargoPromotionReconciliationWithResponse Report Kargo Promotion identity or terminal outcome
+	// ReportKargoPromotionReconciliationWithResponse Report Kargo Promotion identity, terminal outcome, or cancellation conflict
 	//
-	// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. Repeated identity and terminal reports are idempotent; conflicting terminal facts are rejected without changing the immutable approval decision.
+	// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. An identity conflict during cancellation blocks further attempts until an operator retries. Repeated identity and terminal reports are idempotent. Conflicting terminal facts are rejected without changing the immutable approval decision.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27773,6 +27788,8 @@ func (c *ClientWithResponses) GetPromotionWithResponse(ctx context.Context, prom
 
 // CancelPromotionWithResponse Request operator cancellation of a Promotion
 //
+// Retry a blocked cancellation after checking the Kargo identity. The first request time and actor are preserved. Other repeated requests are idempotent.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/v1/promotions/{promotionId}/cancel (the `CancelPromotion` operationId).
@@ -28620,9 +28637,9 @@ func (c *ClientWithResponses) ReportKargoPromotionDispatchWithResponse(ctx conte
 	return ParseReportKargoPromotionDispatchResponse(rsp)
 }
 
-// ReportKargoPromotionReconciliationWithBodyWithResponse Report Kargo Promotion identity or terminal outcome
+// ReportKargoPromotionReconciliationWithBodyWithResponse Report Kargo Promotion identity, terminal outcome, or cancellation conflict
 //
-// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. Repeated identity and terminal reports are idempotent; conflicting terminal facts are rejected without changing the immutable approval decision.
+// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. An identity conflict during cancellation blocks further attempts until an operator retries. Repeated identity and terminal reports are idempotent. Conflicting terminal facts are rejected without changing the immutable approval decision.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -28635,9 +28652,9 @@ func (c *ClientWithResponses) ReportKargoPromotionReconciliationWithBodyWithResp
 	return ParseReportKargoPromotionReconciliationResponse(rsp)
 }
 
-// ReportKargoPromotionReconciliationWithResponse Report Kargo Promotion identity or terminal outcome
+// ReportKargoPromotionReconciliationWithResponse Report Kargo Promotion identity, terminal outcome, or cancellation conflict
 //
-// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. Repeated identity and terminal reports are idempotent; conflicting terminal facts are rejected without changing the immutable approval decision.
+// Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. An identity conflict during cancellation blocks further attempts until an operator retries. Repeated identity and terminal reports are idempotent. Conflicting terminal facts are rejected without changing the immutable approval decision.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -36263,7 +36280,7 @@ type ServerInterface interface {
 	// ReportKargoPromotionDispatch Report Kargo Promotion creation
 	// (POST /controller/v1/promotions/{promotionId}/dispatch)
 	ReportKargoPromotionDispatch(w http.ResponseWriter, r *http.Request, promotionID openapi_types.UUID)
-	// ReportKargoPromotionReconciliation Report Kargo Promotion identity or terminal outcome
+	// ReportKargoPromotionReconciliation Report Kargo Promotion identity, terminal outcome, or cancellation conflict
 	// (POST /controller/v1/promotions/{promotionId}/reconciliation)
 	ReportKargoPromotionReconciliation(w http.ResponseWriter, r *http.Request, promotionID openapi_types.UUID)
 	// UploadExecutionArtifact Upload one declared artifact from the Run harness
@@ -52375,7 +52392,7 @@ type StrictServerInterface interface {
 	// ReportKargoPromotionDispatch Report Kargo Promotion creation
 	// (POST /controller/v1/promotions/{promotionId}/dispatch)
 	ReportKargoPromotionDispatch(ctx context.Context, request ReportKargoPromotionDispatchRequestObject) (ReportKargoPromotionDispatchResponseObject, error)
-	// ReportKargoPromotionReconciliation Report Kargo Promotion identity or terminal outcome
+	// ReportKargoPromotionReconciliation Report Kargo Promotion identity, terminal outcome, or cancellation conflict
 	// (POST /controller/v1/promotions/{promotionId}/reconciliation)
 	ReportKargoPromotionReconciliation(ctx context.Context, request ReportKargoPromotionReconciliationRequestObject) (ReportKargoPromotionReconciliationResponseObject, error)
 	// UploadExecutionArtifact Upload one declared artifact from the Run harness

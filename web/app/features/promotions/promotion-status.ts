@@ -50,6 +50,12 @@ export function promotionRepeatLabel(
 }
 
 export function promotionOverallStatus(promotion: PromotionState): PromotionStatusPresentation {
+  if (promotion.cancellation.state === "blocked")
+    return {
+      label: "Cancellation blocked",
+      color: "red",
+      description: promotion.cancellation.blockedReason ?? "Kargo Promotion identity conflict",
+    };
   if (promotion.cancellation.state === "requested")
     return {
       label: "Canceling",
@@ -309,6 +315,12 @@ export function promotionDeliveryStatus(promotion: PromotionState): PromotionSta
 }
 
 export function promotionExecutionStatus(promotion: PromotionState): PromotionStatusPresentation {
+  if (promotion.cancellation.state === "blocked")
+    return {
+      color: "red",
+      label: "Unknown",
+      description: "Kargo Promotion identity could not be verified",
+    };
   if (promotion.kargoOutcome) {
     const succeeded = promotion.kargoOutcome.phase === "Succeeded";
     return {

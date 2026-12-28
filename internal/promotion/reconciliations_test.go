@@ -103,6 +103,32 @@ func TestReconciliationCommandAllowsUnboundKargoOriginatedIdentity(t *testing.T)
 	}
 }
 
+func TestCancellationConflictCannotAssertKargoIdentityOrOutcome(t *testing.T) {
+	t.Parallel()
+
+	base := ReconciliationReport{
+		PromotionID: uuid.New(), ClusterName: "colo", KargoName: "stage.01test.freight",
+		ObservedAt: time.Now().UTC(), CancellationConflict: new("Kargo Promotion has a different owner."),
+	}
+	if err := base.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, mutate := range []func(*ReconciliationReport){
+		func(r *ReconciliationReport) { r.KargoUID = "uid" },
+		func(r *ReconciliationReport) { r.Phase = new(KargoPhaseAborted) },
+		func(r *ReconciliationReport) { r.CancellationAcknowledged = true },
+		func(r *ReconciliationReport) { r.Diagnostic = new("another diagnostic") },
+		func(r *ReconciliationReport) { r.CancellationConflict = new(" ") },
+		func(r *ReconciliationReport) { r.CancellationConflict = nil },
+	} {
+		report := base
+		mutate(&report)
+		if err := report.Validate(); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("invalid report = %#v, error = %v", report, err)
+		}
+	}
+}
+
 func TestReconciliationReportAcceptsIdentityAndEveryTerminalPhase(t *testing.T) {
 	t.Parallel()
 

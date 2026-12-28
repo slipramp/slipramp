@@ -312,4 +312,22 @@ func TestKargoExecutionTransitions(t *testing.T) {
 	if _, err := TransitionReconciliationReport(bound.Promotion, conflictingIdentity); !errors.Is(err, ErrReconciliationConflict) {
 		t.Fatalf("conflicting identity error = %v", err)
 	}
+
+	canceling := bound.Promotion
+	canceling.Cancellation.RequestedAt = new(at)
+	canceling.KargoExecution.NextReconciliationAt = nil
+	conflict := ReconciliationReport{
+		PromotionID: base.ID, ClusterName: "colo", KargoName: name, ObservedAt: at,
+		CancellationConflict: new("Kargo Promotion ownership changed."),
+	}
+	blocked, err := TransitionReconciliationReport(canceling, conflict)
+	if err != nil || !blocked.CancellationBlocked || blocked.Promotion.KargoExecution.PromotionUID == nil ||
+		*blocked.Promotion.KargoExecution.PromotionUID != uid {
+		t.Fatalf("blocked cancellation lost bound identity: %#v, %v", blocked, err)
+	}
+	resolved, err := TransitionReconciliationReport(blocked.Promotion, terminalReport)
+	if err != nil || !resolved.OutcomeRecorded || resolved.Promotion.Cancellation.BlockedReason != nil ||
+		resolved.Promotion.Cancellation.ConfirmedAt != nil {
+		t.Fatalf("terminal observation after conflict = %#v, %v", resolved, err)
+	}
 }

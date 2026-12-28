@@ -176,6 +176,7 @@ private struct PromotionRow: View {
 
 extension Components.Schemas.Promotion {
     var statusTone: SliprampTone {
+        if cancellation.state == .blocked { return .danger }
         if cancellation.state == .completed { return .neutral }
         if cancellation.state == .requested { return .warning }
         if let kargoOutcome { return kargoOutcome.phase == .succeeded ? .success : .danger }
@@ -194,6 +195,7 @@ extension Components.Schemas.Promotion {
     }
 
     var statusSymbol: String {
+        if cancellation.state == .blocked { return "exclamationmark.triangle.fill" }
         if cancellation.state == .completed || cancellation.state == .requested { return "stop.circle" }
         if let kargoOutcome { return kargoOutcome.phase == .succeeded ? "checkmark.circle.fill" : "xmark.octagon.fill" }
         switch status {

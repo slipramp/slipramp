@@ -577,7 +577,9 @@ func (h *Handler) promotionResponse(
 	}
 
 	body := api.Promotion{
-		Cancellation:        cancellationResponse(record.CancellationState(), record.Cancellation.RequestedAt, record.Cancellation.RequestedBy),
+		Cancellation: cancellationResponse(
+			record.CancellationState(), record.Cancellation.RequestedAt, record.Cancellation.RequestedBy,
+		),
 		ID:                  record.ID,
 		Source:              api.PromotionSource(record.Source),
 		Integration:         api.CatalogName(record.Integration),
@@ -614,6 +616,7 @@ func (h *Handler) promotionResponse(
 		ExpiresAt:              record.Lifecycle.ExpiresAt,
 		UpdatedAt:              record.UpdatedAt,
 	}
+	body.Cancellation.BlockedReason = record.Cancellation.BlockedReason
 	if record.KargoExecution.Outcome != nil {
 		body.KargoOutcome = &api.KargoPromotionOutcome{
 			Phase:      api.KargoPromotionOutcomePhase(record.KargoExecution.Outcome.Phase),

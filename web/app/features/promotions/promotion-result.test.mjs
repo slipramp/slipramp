@@ -10,6 +10,17 @@ const base = {
 };
 const observedAt = "2026-11-11T12:00:00Z";
 
+test("a blocked cancellation surfaces the ownership conflict and recovery guidance", () => {
+  const blockedReason = "The recorded Kubernetes UID differs.";
+  const notice = promotionResultNotice({
+    ...base,
+    cancellation: { state: "blocked", blockedReason },
+  });
+  assert.equal(notice.color, "red");
+  assert.equal(notice.messages[0], blockedReason);
+  assert.match(notice.messages[1], /resolve the identity conflict/);
+});
+
 test("a Kargo failure copied into the Promotion message appears once in the result", () => {
   const diagnostic = "The verification step timed out.";
   const promotion = {

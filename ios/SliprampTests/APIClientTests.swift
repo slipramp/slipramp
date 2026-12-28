@@ -24,7 +24,7 @@ final class APIClientTests: XCTestCase {
                 """
                 {
                   "serverVersion": "test-version",
-                  "productApiContract": 10,
+                  "productApiContract": 11,
                   "authenticationMethods": ["api-key"],
                   "kargoEnabled": false
                 }
@@ -497,6 +497,13 @@ final class APIClientTests: XCTestCase {
             "https://argocd.example.com/applications/platform/slipramp"
         )
         XCTAssertTrue(promotion.canDecide)
+
+        var blocked = promotion
+        blocked.cancellation.state = .blocked
+        blocked.cancellation.blockedReason = "Conflicting Kargo Promotion identity."
+        XCTAssertEqual(blocked.statusLabel, "Cancellation blocked")
+        XCTAssertTrue(blocked.canCancel)
+        XCTAssertFalse(blocked.canDecide)
     }
 
     func testPromotionSucceededPresentationUsesTerminalOutcome() async throws {

@@ -12,9 +12,10 @@ import (
 )
 
 type Cancellation struct {
-	RequestedAt *time.Time
-	RequestedBy *productidentity.ActorSnapshot
-	ConfirmedAt *time.Time
+	RequestedAt   *time.Time
+	RequestedBy   *productidentity.ActorSnapshot
+	ConfirmedAt   *time.Time
+	BlockedReason *string
 }
 
 func (p Promotion) CancellationState() cancellation.State {
@@ -25,6 +26,8 @@ func (p Promotion) CancellationState() cancellation.State {
 		return cancellation.Completed
 	case p.KargoExecution.Outcome != nil || p.CreationDispatch.FailedAt != nil:
 		return cancellation.Overtaken
+	case p.Cancellation.BlockedReason != nil:
+		return cancellation.Blocked
 	default:
 		return cancellation.Requested
 	}

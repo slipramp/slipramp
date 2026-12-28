@@ -2752,9 +2752,13 @@ export type KargoPromotionReconciliationReport = {
    */
   cancellationAcknowledged?: boolean;
   /**
-   * Kubernetes UID of the observed Kargo Promotion.
+   * Verified Kubernetes UID. Required except when reporting a cancellation conflict.
    */
-  kargoUid: string;
+  kargoUid?: string;
+  /**
+   * Bounded identity diagnostic blocking a requested cancellation. Send only this field and kargoName. No identity or outcome is asserted.
+   */
+  cancellationConflict?: string;
   /**
    * Exact terminal Kargo phase, omitted when only binding Kubernetes identity.
    */
@@ -2965,7 +2969,12 @@ export type RunArtifactConsumer = {
   input: CatalogName;
 };
 
-export type CancellationState = "not-requested" | "requested" | "completed" | "overtaken";
+export type CancellationState =
+  | "not-requested"
+  | "requested"
+  | "blocked"
+  | "completed"
+  | "overtaken";
 
 export type Cancellation = {
   state: CancellationState;
@@ -2974,6 +2983,10 @@ export type Cancellation = {
    */
   requestedAt?: string;
   requestedBy?: ActorSnapshot;
+  /**
+   * Identity conflict preventing Promotion cancellation. Present only while blocked.
+   */
+  blockedReason?: string;
 };
 
 export type GateOverrideCollection = {

@@ -69,6 +69,70 @@ func TestPromotionCancellationDuringPreparationIntegration(t *testing.T) {
 	}
 }
 
+func TestBlockedPromotionCancellationIntegration(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	fixture := newPromotionIntegrationFixture(t, now)
+	ctx, db := fixture.ctx, fixture.database
+	cluster := fixture.stage.ClusterName
+	request := fixture.acceptance(t, fixture.request("conflicting-promotion"), now.Add(time.Minute))
+	record, err := db.AcceptPromotionRequest(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := record.CreatedAt.Add(time.Second)
+	reason := "Kargo Promotion has a different slipramp.com/promotion-id."
+	conflict := promotion.ReconciliationReport{
+		PromotionID: record.ID, ClusterName: cluster, KargoName: record.ExternalPromotionID,
+		ObservedAt: at.Add(time.Second), CancellationConflict: &reason,
+	}
+	if _, err := db.ReportPromotionReconciliation(ctx, conflict); !errors.Is(err, promotion.ErrReconciliationConflict) {
+		t.Fatalf("conflict without a cancellation request = %v", err)
+	}
+	if _, _, err := db.CancelPromotion(ctx, record.ID, at, fixture.actor); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ClaimPromotionCancellation(ctx, cluster, at, at.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		got, err := db.ReportPromotionReconciliation(ctx, conflict)
+		if err != nil || got.CancellationState() != cancellation.Blocked || got.Cancellation.BlockedReason == nil ||
+			*got.Cancellation.BlockedReason != reason || got.KargoExecution.PromotionUID != nil ||
+			got.KargoExecution.Outcome != nil || got.Lifecycle.State != record.Lifecycle.State {
+			t.Fatalf("blocked cancellation = %#v, %v", got, err)
+		}
+	}
+	later := at.Add(time.Hour)
+	if _, err := db.ClaimPromotionCancellation(ctx, cluster, later, later.Add(time.Minute)); !errors.Is(err, promotion.ErrNoCancellation) {
+		t.Fatalf("blocked cancellation remained scheduled: %v", err)
+	}
+	for state, count := range map[cancellation.State]int{cancellation.Blocked: 1, cancellation.Requested: 0} {
+		page, err := db.ListPromotionReviews(ctx, promotion.PromotionListFilter{CancellationState: state, Limit: 10})
+		if err != nil || page.Total != count || len(page.Items) != count {
+			t.Fatalf("filter %s returned %d of %d, %v", state, len(page.Items), page.Total, err)
+		}
+	}
+	retried, _, err := db.CancelPromotion(ctx, record.ID, later, fixture.actor)
+	if err != nil || retried.CancellationState() != cancellation.Requested || retried.Cancellation.BlockedReason != nil ||
+		!retried.Cancellation.RequestedAt.Equal(at) || retried.Cancellation.RequestedBy.PrincipalID != fixture.actor.PrincipalID {
+		t.Fatalf("retry = %#v, %v", retried.Cancellation, err)
+	}
+	if claimed, err := db.ClaimPromotionCancellation(ctx, cluster, later, later.Add(time.Minute)); err != nil || claimed.ID != record.ID {
+		t.Fatalf("retry claim = %v, %v", claimed.ID, err)
+	}
+	terminal := promotion.ReconciliationReport{
+		PromotionID: record.ID, ClusterName: cluster, KargoName: record.ExternalPromotionID,
+		KargoUID: "verified-uid", Phase: new(promotion.KargoPhaseAborted),
+		CancellationAcknowledged: true, ObservedAt: later.Add(time.Second),
+	}
+	for _, report := range []promotion.ReconciliationReport{terminal, conflict} {
+		got, err := db.ReportPromotionReconciliation(ctx, report)
+		if err != nil || got.CancellationState() != cancellation.Completed || got.Cancellation.BlockedReason != nil {
+			t.Fatalf("terminal cancellation = %#v, %v", got.Cancellation, err)
+		}
+	}
+}
+
 func TestCancelPromotionWithUnreportedCreationIntegration(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	fixture := newPromotionIntegrationFixture(t, now)

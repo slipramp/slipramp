@@ -96,6 +96,10 @@ candidate revisions, and expiry. To inspect the sensitive diffs, pass
 `read_artifact`. Reading these diffs requires `slipramp:read` and Operator
 or higher.
 
+To find blocked cancellations, pass `{"cancellationState":"blocked"}` to
+`list_promotions`. The `get_promotion` result includes
+`cancellationBlockedReason` while an identity conflict prevents cancellation.
+
 Call `decide_promotion` only when the user requests a decision for that
 Promotion. For example, to reject a candidate, send the following arguments.
 

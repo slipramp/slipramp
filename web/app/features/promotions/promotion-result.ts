@@ -9,6 +9,16 @@ type PromotionResultNotice = {
 
 export function promotionResultNotice(promotion: Promotion): PromotionResultNotice | undefined {
   const { cancellation, creationDispatch, kargoOutcome, message, status } = promotion;
+  if (cancellation.state === "blocked") {
+    return {
+      color: "red",
+      title: "Cancellation blocked by a Kargo identity conflict",
+      messages: [
+        cancellation.blockedReason ?? "Slipramp could not verify the Kargo Promotion.",
+        "Check the Promotion in Kargo and resolve the identity conflict before retrying cancellation.",
+      ],
+    };
+  }
   if (creationDispatch.phase === "failed") {
     return {
       color: "red",

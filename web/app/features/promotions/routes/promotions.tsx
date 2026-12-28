@@ -154,6 +154,7 @@ function PromotionFilters({
             { label: "All", value: "" },
             { label: "Not requested", value: "not-requested" },
             { label: "Canceling", value: "requested" },
+            { label: "Cancellation blocked", value: "blocked" },
             { label: "Canceled", value: "completed" },
             { label: "Overtaken", value: "overtaken" },
           ],
@@ -280,6 +281,7 @@ function optionalCancellationState(value: string | null): CancellationState | un
     case "requested":
     case "completed":
     case "overtaken":
+    case "blocked":
       return value;
     default:
       return undefined;

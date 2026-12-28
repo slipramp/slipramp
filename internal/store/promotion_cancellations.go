@@ -39,6 +39,20 @@ func (d *Database) CancelPromotion(
 	if err != nil {
 		return promotion.Promotion{}, "", err
 	}
+	if record.Cancellation.BlockedReason != nil {
+		row, err = queries.RetryBlockedPromotionCancellation(ctx, storedb.RetryBlockedPromotionCancellationParams{
+			ID:      databaseUUID(id),
+			RetryAt: databaseTime(at),
+		})
+		if err != nil {
+			return promotion.Promotion{}, "", fmt.Errorf("retry blocked Promotion cancellation: %w", err)
+		}
+		updated, err := promotionFromRow(row)
+		if err != nil {
+			return promotion.Promotion{}, "", err
+		}
+		return updated, "", tx.Commit(ctx)
+	}
 	if record.Cancellation.RequestedAt != nil {
 		return record, "", nil
 	}

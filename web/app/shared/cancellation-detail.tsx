@@ -8,9 +8,15 @@ import { LifecycleStep } from "~/shared/lifecycle-step";
 
 const cancellationLabels = {
   requested: "Requested",
+  blocked: "Blocked",
   completed: "Completed",
   overtaken: "Overtaken",
 } as const;
+
+export function cancellationColor(state: Cancellation["state"]) {
+  if (state === "blocked") return "red";
+  return state === "requested" ? "yellow" : "gray";
+}
 
 export function CancelButton({ children }: Readonly<{ children: string }>) {
   const navigation = useNavigation();
@@ -48,7 +54,7 @@ export function CancellationStep({
       icon={IconBan}
       label="Cancellation"
       time={cancellation.requestedAt}
-      color={cancellation.state === "requested" ? "yellow" : "gray"}
+      color={cancellationColor(cancellation.state)}
       status={cancellationLabels[cancellation.state]}
       selected={selected}
       onSelect={onSelect}
@@ -77,7 +83,7 @@ export function CancellationDetail({
           <Text fw={700} size="sm">
             Cancellation
           </Text>
-          <Badge color={state === "requested" ? "yellow" : "gray"} variant="light">
+          <Badge color={cancellationColor(state)} variant="light">
             {cancellationLabels[state]}
           </Badge>
         </Group>
@@ -94,9 +100,11 @@ export function CancellationDetail({
         <Text size="xs" c="dimmed">
           {state === "requested"
             ? "Waiting for the Controller to confirm the outcome."
-            : state === "completed"
-              ? `The ${subject} was canceled.`
-              : `The ${subject} finished before cancellation${outcome ? ` (${outcome})` : ""}.`}
+            : state === "blocked"
+              ? "Automatic cancellation attempts have stopped. An operator can retry after verifying ownership."
+              : state === "completed"
+                ? `The ${subject} was canceled.`
+                : `The ${subject} finished before cancellation${outcome ? ` (${outcome})` : ""}.`}
         </Text>
         {state !== "requested" && finishedAt && finishedAt !== requestedAt && (
           <Group gap={4}>

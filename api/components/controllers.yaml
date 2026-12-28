@@ -450,7 +450,6 @@ KargoPromotionReconciliationReport:
   type: object
   required:
     - kargoName
-    - kargoUid
   properties:
     kargoName:
       type: string
@@ -464,7 +463,14 @@ KargoPromotionReconciliationReport:
       type: string
       minLength: 1
       maxLength: 200
-      description: Kubernetes UID of the observed Kargo Promotion.
+      description: Verified Kubernetes UID. Required except when reporting a cancellation conflict.
+    cancellationConflict:
+      type: string
+      minLength: 1
+      maxLength: 4096
+      description: >-
+        Bounded identity diagnostic blocking a requested cancellation. Send only
+        this field and kargoName. No identity or outcome is asserted.
     phase:
       type: string
       enum:

@@ -680,8 +680,13 @@ func promotionFromRow(row storedb.Promotion) (promotion.Promotion, error) {
 			DecidedAt: applicationTime(row.DecidedAt),
 			ExpiresAt: applicationTime(row.ExpiresAt),
 		},
-		Cancellation: promotion.Cancellation{RequestedAt: applicationTime(row.CancellationRequestedAt), RequestedBy: canceler, ConfirmedAt: applicationTime(row.CancellationConfirmedAt)},
-		Message:      row.Message,
+		Cancellation: promotion.Cancellation{
+			RequestedAt:   applicationTime(row.CancellationRequestedAt),
+			RequestedBy:   canceler,
+			ConfirmedAt:   applicationTime(row.CancellationConfirmedAt),
+			BlockedReason: row.CancellationConflict,
+		},
+		Message: row.Message,
 		CreationDispatch: promotion.CreationDispatchState{
 			AttemptCount:  int(row.DispatchAttemptCount),
 			NextAttemptAt: applicationTime(row.NextDispatchAt),

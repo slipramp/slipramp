@@ -22,7 +22,7 @@ typealias ActionParameter = Components.Schemas.Parameter
 typealias ActionParameterValue = Components.Schemas.ParameterValue
 
 enum ClientCompatibilityPolicy {
-    static let productAPIContract = 10
+    static let productAPIContract = 11
 
     static func validate(_ compatibility: ServerCompatibility) throws {
         guard compatibility.productApiContract == productAPIContract else {
@@ -91,11 +91,13 @@ extension Components.Schemas.Run: Identifiable {
 
 extension Components.Schemas.Promotion: Identifiable {
     var canCancel: Bool {
-        cancellation.state == .notRequested && kargoOutcome == nil && creationDispatch.phase != .failed &&
+        (cancellation.state == .notRequested || cancellation.state == .blocked) &&
+            kargoOutcome == nil && creationDispatch.phase != .failed &&
             [.creating, .preparing, .pending, .approved].contains(status)
     }
 
     var statusLabel: String {
+        if cancellation.state == .blocked { return "Cancellation blocked" }
         if cancellation.state == .requested { return "Canceling" }
         if cancellation.state == .completed { return "Canceled" }
         if let kargoOutcome { return kargoOutcome.phase.rawValue }
@@ -123,7 +125,7 @@ extension Components.Schemas.Promotion: Identifiable {
     }
 
     var canDecide: Bool {
-        status == .pending && decision == nil && canCancel
+        status == .pending && decision == nil && cancellation.state == .notRequested && canCancel
     }
 }
 

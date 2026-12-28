@@ -367,7 +367,7 @@ func TestServerClientReportsAuthenticatedKargoPromotionReconciliation(t *testing
 		promotionID,
 		api.KargoPromotionReconciliationReport{
 			KargoName:  "external-dns-prod.01test.freight",
-			KargoUID:   "promotion-uid",
+			KargoUID:   new("promotion-uid"),
 			Phase:      &phase,
 			Diagnostic: &diagnostic,
 		},

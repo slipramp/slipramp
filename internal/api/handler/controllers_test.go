@@ -641,6 +641,25 @@ func TestControllerReportsKargoPromotionReconciliation(t *testing.T) {
 	}
 }
 
+func TestControllerReportsCancellationConflictWithoutKargoUID(t *testing.T) {
+	t.Parallel()
+
+	id := uuid.New()
+	reports := &recordingPromotionReconciliationService{}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost,
+		"/controller/v1/promotions/"+id.String()+"/reconciliation",
+		strings.NewReader(`{"kargoName":"stage.01test.freight","cancellationConflict":"Wrong owner."}`))
+	req.Header.Set("Authorization", "Bearer controller-token")
+	req.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	newPromotionReconciliationTestHandler(&recordingClusterService{}, reports).ServeHTTP(response, req)
+	report := reports.report
+	if response.Code != http.StatusNoContent || report.PromotionID != id || report.KargoUID != "" ||
+		report.Phase != nil || report.CancellationConflict == nil || *report.CancellationConflict != "Wrong owner." {
+		t.Fatalf("status %d, report %#v", response.Code, report)
+	}
+}
+
 func TestControllerKargoPromotionDispatchMapsFailures(t *testing.T) {
 	t.Parallel()
 

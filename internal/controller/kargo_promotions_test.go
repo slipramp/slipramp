@@ -179,7 +179,7 @@ func TestControllerReportsTerminalKargoPromotionReconciliation(t *testing.T) {
 			if err := app.handleKargoPromotionReconciliation(t.Context(), command); !errors.Is(err, wantHandle) {
 				t.Fatalf("handleKargoPromotionReconciliation() error = %v, want %v", err, wantHandle)
 			}
-			if reported.KargoName != observation.Name || reported.KargoUID != observation.UID ||
+			if reported.KargoName != observation.Name || optionalStringValue(reported.KargoUID) != observation.UID ||
 				reported.Phase == nil || *reported.Phase != *observation.Phase ||
 				reported.Diagnostic == nil || *reported.Diagnostic != *observation.Diagnostic {
 				t.Errorf("report = %#v", reported)
@@ -216,8 +216,34 @@ func TestControllerReportsUnboundKargoPromotionIdentity(t *testing.T) {
 	if err := app.handleKargoPromotionReconciliation(t.Context(), command); err != nil {
 		t.Fatalf("handleKargoPromotionReconciliation() error = %v", err)
 	}
-	if reported.KargoName != command.KargoName || reported.KargoUID != observation.UID || reported.Phase != nil {
+	if reported.KargoName != command.KargoName || optionalStringValue(reported.KargoUID) != observation.UID || reported.Phase != nil {
 		t.Fatalf("identity report = %#v", reported)
+	}
+}
+
+func TestControllerReportsCancellationConflictWithoutIdentity(t *testing.T) {
+	t.Parallel()
+
+	command := testKargoPromotionReconciliationCommand()
+	reason := "Kargo Promotion has a different owner."
+	var reported api.KargoPromotionReconciliationReport
+	app := &Controller{
+		logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		promotionReconciliationReports: kargoPromotionReconciliationReporterFunc(func(
+			_ context.Context, _ uuid.UUID, report api.KargoPromotionReconciliationReport,
+		) error {
+			reported = report
+			return nil
+		}),
+	}
+	err := app.observeKargoPromotion(t.Context(), command, func(
+		_ context.Context, command api.KargoPromotionReconciliationCommand,
+	) (*controllerkargo.PromotionObservation, error) {
+		return &controllerkargo.PromotionObservation{Name: command.KargoName, CancellationConflict: &reason}, nil
+	})
+	if err != nil || reported.KargoName != command.KargoName || reported.KargoUID != nil ||
+		reported.Phase != nil || reported.CancellationAcknowledged != nil || optionalStringValue(reported.CancellationConflict) != reason {
+		t.Fatalf("cancellation conflict report = %#v, %v", reported, err)
 	}
 }
 

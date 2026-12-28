@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/slipramp/slipramp/internal/cancellation"
 )
 
 type CreationDispatchClaimTransition struct {
@@ -67,6 +69,7 @@ func TransitionCreationDispatchReport(
 			return Promotion{}, false, ErrCreationDispatchConflict
 		}
 		if current.KargoExecution.PromotionUID != nil || current.Cancellation.ConfirmedAt != nil ||
+			current.Cancellation.BlockedReason != nil ||
 			current.CreationDispatch.FailedAt != nil || report.Attempt != current.CreationDispatch.AttemptCount {
 			return current, false, nil
 		}
@@ -316,9 +319,10 @@ func TransitionReconciliationClaim(
 }
 
 type ReconciliationReportTransition struct {
-	Promotion       Promotion
-	IdentityBound   bool
-	OutcomeRecorded bool
+	Promotion           Promotion
+	IdentityBound       bool
+	OutcomeRecorded     bool
+	CancellationBlocked bool
 }
 
 func TransitionReconciliationReport(
@@ -331,6 +335,21 @@ func TransitionReconciliationReport(
 	}
 
 	transition := ReconciliationReportTransition{Promotion: current}
+	if report.CancellationConflict != nil {
+		if current.Cancellation.RequestedAt == nil {
+			return ReconciliationReportTransition{}, ErrReconciliationConflict
+		}
+		// A late conflict must never replace a verified terminal observation.
+		if current.CancellationState() != cancellation.Requested {
+			return transition, nil
+		}
+		transition.Promotion.Cancellation.BlockedReason = cloneString(report.CancellationConflict)
+		transition.CancellationBlocked = true
+		if current.UpdatedAt.Before(report.ObservedAt) {
+			transition.Promotion.UpdatedAt = report.ObservedAt
+		}
+		return transition, nil
+	}
 	if current.KargoExecution.PromotionUID == nil {
 		if current.Source != SourceKargo || current.KargoExecution.Outcome != nil {
 			return ReconciliationReportTransition{}, ErrReconciliationConflict
@@ -353,6 +372,7 @@ func TransitionReconciliationReport(
 			Phase: *report.Phase, ObservedAt: report.ObservedAt, Diagnostic: cloneString(report.Diagnostic),
 		}
 		transition.Promotion.KargoExecution.NextReconciliationAt = nil
+		transition.Promotion.Cancellation.BlockedReason = nil
 		transition.OutcomeRecorded = true
 		if report.CancellationAcknowledged && current.Cancellation.RequestedAt != nil {
 			transition.Promotion.Cancellation.ConfirmedAt = new(report.ObservedAt)

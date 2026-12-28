@@ -386,7 +386,12 @@ export function promotionActivity(
       title: "Canceling Promotion",
       description: "Waiting for the Controller to confirm the outcome.",
     };
-  if (promotion.cancellation?.state === "completed" || promotion.kargoOutcome) return undefined;
+  if (
+    promotion.cancellation?.state === "blocked" ||
+    promotion.cancellation?.state === "completed" ||
+    promotion.kargoOutcome
+  )
+    return undefined;
   switch (promotion.status) {
     case "creating":
       return {
@@ -439,6 +444,7 @@ export function promotionDetailNeedsRefresh(
     (promotion.status === "pending" &&
       !preparedDiffsLoaded &&
       promotion.cancellation?.state !== "completed" &&
+      promotion.cancellation?.state !== "blocked" &&
       !promotion.kargoOutcome)
   );
 }
@@ -451,6 +457,13 @@ export function promotionDetailActivity(
 ): ExecutionActivity | undefined {
   const activity = promotionActivity(promotion);
   if (activity) return activity;
+  if (promotion.cancellation?.state === "blocked")
+    return {
+      animation: "frustrated",
+      tone: "error",
+      title: "Cancellation blocked",
+      description: promotion.cancellation.blockedReason,
+    };
   if (promotion.cancellation?.state === "completed")
     return { animation: "phone", tone: "neutral", title: "Promotion canceled" };
   if (promotion.cancellation?.state === "overtaken")

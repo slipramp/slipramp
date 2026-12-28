@@ -95,6 +95,16 @@ test("overall Promotion status follows the operator-visible workflow", () => {
   }
 });
 
+test("blocked cancellation keeps the Kargo outcome unknown and never offers a new Promotion", () => {
+  const blockedReason = "Kargo Promotion has a different owner.";
+  const promotion = { ...base, cancellation: { state: "blocked", blockedReason } };
+  assert.equal(promotionOverallStatus(promotion).label, "Cancellation blocked");
+  assert.equal(promotionOverallStatus(promotion).description, blockedReason);
+  assert.equal(promotionExecutionStatus(promotion).label, "Unknown");
+  assert.equal(promotionIsActive(promotion), false);
+  assert.equal(promotionRepeatLabel(promotion), undefined);
+});
+
 test("detail status keeps review, delivery, and Kargo execution distinct", () => {
   const creating = { ...base, reviewRequired: true, status: "creating" };
   assert.equal(promotionDeliveryStatus(creating).label, "Delivering");

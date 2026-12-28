@@ -265,6 +265,79 @@ func TestKargoPromotionReconcilerBindsKargoOriginatedIdentityAndRejectsCoordinat
 	}
 }
 
+func TestCancelBlocksUnverifiedKargoPromotionWithoutBindingOrPatching(t *testing.T) {
+	t.Parallel()
+
+	otherID := uuid.NewString()
+	for _, test := range []struct {
+		name       string
+		source     api.PromotionSource
+		annotation string
+		uid        *string
+		phase      string
+		want       string
+	}{
+		{"unbound callback", api.Kargo, otherID, nil, "Succeeded", otherID},
+		{"bound callback", api.Kargo, otherID, new("uid"), "Running", promotionIDAnnotation},
+		{"missing owner", api.Slipramp, "", new("uid"), "Running", "missing"},
+		{"untrusted annotation", api.Slipramp, "private annotation", new("uid"), "Running", "invalid"},
+		{"replacement", api.Kargo, "", new("old-uid"), "Running", "UID"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			command := testKargoPromotionReconciliationCommand()
+			command.Source = test.source
+			command.KargoUID = test.uid
+			object := testKargoPromotion(testKargoPromotionCommand(), "freight-42")
+			object.SetUID("uid")
+			object.SetAnnotations(map[string]string{promotionIDAnnotation: test.annotation})
+			if err := unstructured.SetNestedField(object.Object, test.phase, "status", "phase"); err != nil {
+				t.Fatal(err)
+			}
+			client := newTestKargoDynamicClient(object)
+			manager := newTestPromotionManager(
+				[]promotion.ObserverConfig{{Name: "prod", StageNamespaces: []string{"kargo-core"}}}, client,
+			)
+			got, err := manager.Cancel(t.Context(), command)
+			if err != nil || got == nil || got.CancellationConflict == nil || got.Name != command.KargoName ||
+				got.UID != "" || got.Phase != nil || got.CancellationAcknowledged {
+				t.Fatalf("Cancel() = %#v, %v", got, err)
+			}
+			if reason := *got.CancellationConflict; !strings.Contains(reason, test.want) ||
+				strings.Contains(reason, "private annotation") {
+				t.Errorf("conflict = %q", reason)
+			}
+			if actions := client.Actions(); len(actions) != 1 || actions[0].GetVerb() != "get" {
+				t.Errorf("unexpected API actions: %v", actions)
+			}
+		})
+	}
+}
+
+func TestCancelBlocksAmbiguousCreationRecovery(t *testing.T) {
+	t.Parallel()
+
+	creation := testKargoPromotionCommand()
+	first := testKargoPromotion(creation, creation.Freight)
+	second := first.DeepCopy()
+	second.SetName("other-promotion")
+	client := newTestKargoDynamicClient(first, second)
+	manager := newTestPromotionManager(
+		[]promotion.ObserverConfig{{Name: "prod", StageNamespaces: []string{"kargo-core"}}}, client,
+	)
+	command := testKargoPromotionReconciliationCommand()
+	command.KargoUID = nil
+	command.Recovery = &creation
+	got, err := manager.Cancel(t.Context(), command)
+	if err != nil || got == nil || got.CancellationConflict == nil || got.Name != command.KargoName || got.UID != "" {
+		t.Fatalf("ambiguous recovery = %#v, %v", got, err)
+	}
+	if actions := client.Actions(); len(actions) != 1 || actions[0].GetVerb() != "list" {
+		t.Errorf("unexpected API actions: %v", actions)
+	}
+}
+
 func testKargoPromotionCommand() api.KargoPromotionCreationCommand {
 	promotionID := uuid.MustParse("018f90ff-9fd8-7b5f-b7e1-f32ff54c1950")
 	return api.KargoPromotionCreationCommand{

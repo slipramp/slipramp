@@ -136,7 +136,7 @@ func (c *Controller) observeKargoPromotion(
 
 		return nil
 	}
-	if recovery := command.Recovery; recovery != nil {
+	if recovery := command.Recovery; recovery != nil && (observation == nil || observation.CancellationConflict == nil) {
 		report := api.KargoPromotionDispatchReport{
 			Attempt: recovery.Attempt,
 			Result:  api.KargoPromotionDispatchReportResultAbsent,
@@ -157,25 +157,22 @@ func (c *Controller) observeKargoPromotion(
 	if observation == nil {
 		return nil
 	}
-	if command.KargoUID != nil && observation.Phase == nil {
-		return nil
+	report := api.KargoPromotionReconciliationReport{
+		KargoName:            observation.Name,
+		CancellationConflict: observation.CancellationConflict,
 	}
-
-	var acknowledged *bool
-	if observation.CancellationAcknowledged {
-		acknowledged = new(true)
+	if observation.CancellationConflict == nil {
+		if command.KargoUID != nil && observation.Phase == nil {
+			return nil
+		}
+		report.KargoUID = &observation.UID
+		report.Phase = observation.Phase
+		report.Diagnostic = observation.Diagnostic
+		if observation.CancellationAcknowledged {
+			report.CancellationAcknowledged = new(true)
+		}
 	}
-	reportErr := c.promotionReconciliationReports.ReportKargoPromotionReconciliation(
-		ctx,
-		command.ID,
-		api.KargoPromotionReconciliationReport{
-			KargoName:                observation.Name,
-			KargoUID:                 observation.UID,
-			Phase:                    observation.Phase,
-			CancellationAcknowledged: acknowledged,
-			Diagnostic:               observation.Diagnostic,
-		},
-	)
+	reportErr := c.promotionReconciliationReports.ReportKargoPromotionReconciliation(ctx, command.ID, report)
 	if permanentServerError(reportErr) {
 		return fmt.Errorf("report Kargo Promotion %s reconciliation: %w", command.ID, reportErr)
 	}
@@ -190,6 +187,14 @@ func (c *Controller) observeKargoPromotion(
 		return nil
 	}
 
+	if report.CancellationConflict != nil {
+		c.logger.Warn("Kargo Promotion cancellation blocked",
+			"promotion_id", command.ID,
+			"kargo_name", command.KargoName,
+			"reason", *report.CancellationConflict,
+		)
+		return nil
+	}
 	c.logger.Info(
 		"Kargo Promotion observation reconciled",
 		"promotion_id", command.ID,

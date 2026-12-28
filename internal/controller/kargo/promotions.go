@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/google/uuid"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -18,6 +19,8 @@ import (
 )
 
 const promotionIDAnnotation = "slipramp.com/promotion-id"
+
+var errPromotionIdentityConflict = errors.New("conflicting Kargo Promotion identity")
 
 var kargoPromotionResource = schema.GroupVersionResource{
 	Group:    "kargo.akuity.io",
@@ -48,6 +51,7 @@ type PromotionMaterialization struct {
 }
 
 type PromotionObservation struct {
+	CancellationConflict     *string
 	CancellationAcknowledged bool
 	Name                     string
 	UID                      string
@@ -185,6 +189,12 @@ func (c *PromotionManager) observe(ctx context.Context, command api.KargoPromoti
 			return nil, errors.New("invalid Promotion cancellation recovery identity")
 		}
 		object, err := c.findKargoPromotion(ctx, namespace, *recovery)
+		if errors.Is(err, errPromotionIdentityConflict) {
+			return &PromotionObservation{
+				Name:                 command.KargoName,
+				CancellationConflict: new(BoundedPromotionDiagnostic(err.Error())),
+			}, nil
+		}
 		if err != nil || object == nil {
 			return nil, err
 		}
@@ -198,40 +208,16 @@ func (c *PromotionManager) observe(ctx context.Context, command api.KargoPromoti
 	if err != nil {
 		return nil, classifyKargoPromotionAPIError("get Kargo Promotion for reconciliation", err)
 	}
-	if object.GetName() != command.KargoName || (object.GetNamespace() != "" && object.GetNamespace() != namespace) {
-		return nil, fmt.Errorf("kargo Promotion identity does not match %s/%s", namespace, command.KargoName)
-	}
-	stage, stageFound, err := unstructured.NestedString(object.Object, "spec", "stage")
-	if err != nil || !stageFound || stage != command.Stage {
-		return nil, fmt.Errorf(
-			"kargo Promotion %s/%s Stage does not match canonical Stage %q",
-			namespace,
-			command.KargoName,
-			command.Stage,
-		)
-	}
-	annotation := object.GetAnnotations()[promotionIDAnnotation]
-	if (command.Source == api.Slipramp && annotation != command.ID.String()) ||
-		(command.Source == api.Kargo && annotation != "" && annotation != command.ID.String()) {
-		return nil, fmt.Errorf(
-			"kargo Promotion %s/%s Slipramp identity annotation conflicts with Promotion %s",
-			namespace,
-			command.KargoName,
-			command.ID,
-		)
+	if conflict := promotionIdentityConflict(object, command); conflict != "" {
+		if !cancelRequested {
+			return nil, errors.New(conflict)
+		}
+		// Never bind an unverified UID, accept its outcome, or patch the object.
+		return &PromotionObservation{Name: command.KargoName, CancellationConflict: &conflict}, nil
 	}
 	uid := string(object.GetUID())
 	if uid == "" {
 		return nil, fmt.Errorf("kargo Promotion %s/%s has no Kubernetes UID", namespace, command.KargoName)
-	}
-	if command.KargoUID != nil && uid != *command.KargoUID {
-		return nil, fmt.Errorf(
-			"kargo Promotion %s/%s UID %q does not match canonical UID %q",
-			namespace,
-			command.KargoName,
-			uid,
-			*command.KargoUID,
-		)
 	}
 
 	observation := &PromotionObservation{Name: command.KargoName, UID: uid}
@@ -266,6 +252,37 @@ func (c *PromotionManager) observe(ctx context.Context, command api.KargoPromoti
 	return observation, nil
 }
 
+func promotionIdentityConflict(
+	object *unstructured.Unstructured,
+	command api.KargoPromotionReconciliationCommand,
+) string {
+	namespace := string(command.Project)
+	name := namespace + "/" + command.KargoName
+	if object.GetName() != command.KargoName || (object.GetNamespace() != "" && object.GetNamespace() != namespace) {
+		return fmt.Sprintf("Kargo returned a different Promotion for %s.", name)
+	}
+	stage, found, err := unstructured.NestedString(object.Object, "spec", "stage")
+	if err != nil || !found || stage != command.Stage {
+		return fmt.Sprintf("Kargo Promotion %s does not match Stage %s.", name, command.Stage)
+	}
+	annotation := object.GetAnnotations()[promotionIDAnnotation]
+	if annotation == "" && command.Source == api.Slipramp {
+		return fmt.Sprintf("Kargo Promotion %s is missing the %s annotation.", name, promotionIDAnnotation)
+	}
+	if annotation != "" && annotation != command.ID.String() {
+		// Only expose a parsed ID. An arbitrary annotation can contain sensitive data.
+		if owner, err := uuid.Parse(annotation); err == nil && owner.String() == annotation {
+			return fmt.Sprintf("Kargo Promotion %s has %s set to %s instead of %s.",
+				name, promotionIDAnnotation, owner, command.ID)
+		}
+		return fmt.Sprintf("Kargo Promotion %s has an invalid %s annotation.", name, promotionIDAnnotation)
+	}
+	if command.KargoUID != nil && object.GetUID() != "" && string(object.GetUID()) != *command.KargoUID {
+		return fmt.Sprintf("Kargo Promotion %s has a different Kubernetes UID than the one recorded by Slipramp.", name)
+	}
+	return ""
+}
+
 func terminalKargoPromotionPhase(phase string) bool {
 	switch api.KargoPromotionReconciliationReportPhase(phase) {
 	case api.KargoPromotionReconciliationReportPhaseFailed,
@@ -296,8 +313,8 @@ func (c *PromotionManager) findKargoPromotion(
 		}
 		if found != nil {
 			return nil, permanentKargoPromotionFailure(
-				"multiple Kargo Promotions claim Slipramp Promotion %s",
-				command.ID,
+				"%w. Multiple Promotions in %s claim Slipramp Promotion %s.",
+				errPromotionIdentityConflict, namespace, command.ID,
 			)
 		}
 		found = candidate
@@ -335,7 +352,8 @@ func validateExistingKargoPromotion(
 	if stageErr != nil || freightErr != nil || !stageFound || !freightFound ||
 		annotation != command.ID.String() || stage != command.Stage || freight != command.Freight {
 		return permanentKargoPromotionFailure(
-			"existing Kargo Promotion %s/%s does not match Slipramp Promotion %s",
+			"%w. Check the annotation, Stage and Freight of %s/%s against Slipramp Promotion %s.",
+			errPromotionIdentityConflict,
 			existing.GetNamespace(),
 			existing.GetName(),
 			command.ID,

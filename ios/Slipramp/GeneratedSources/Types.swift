@@ -110,6 +110,8 @@ internal protocol APIProtocol: Sendable {
     func getPromotion(_ input: Operations.GetPromotion.Input) async throws -> Operations.GetPromotion.Output
     /// Request operator cancellation of a Promotion
     ///
+    /// Retry a blocked cancellation after checking the Kargo identity. The first request time and actor are preserved. Other repeated requests are idempotent.
+    ///
     /// - Remark: HTTP `POST /api/v1/promotions/{promotionId}/cancel`.
     /// - Remark: Generated from `#/paths//api/v1/promotions/{promotionId}/cancel/post(cancelPromotion)`.
     func cancelPromotion(_ input: Operations.CancelPromotion.Input) async throws -> Operations.CancelPromotion.Output
@@ -332,6 +334,8 @@ extension APIProtocol {
         ))
     }
     /// Request operator cancellation of a Promotion
+    ///
+    /// Retry a blocked cancellation after checking the Kargo identity. The first request time and actor are preserved. Other repeated requests are idempotent.
     ///
     /// - Remark: HTTP `POST /api/v1/promotions/{promotionId}/cancel`.
     /// - Remark: Generated from `#/paths//api/v1/promotions/{promotionId}/cancel/post(cancelPromotion)`.
@@ -6122,6 +6126,7 @@ internal enum Components {
         internal enum CancellationState: String, Codable, Hashable, Sendable, CaseIterable {
             case notRequested = "not-requested"
             case requested = "requested"
+            case blocked = "blocked"
             case completed = "completed"
             case overtaken = "overtaken"
         }
@@ -6135,25 +6140,33 @@ internal enum Components {
             internal var requestedAt: Foundation.Date?
             /// - Remark: Generated from `#/components/schemas/Cancellation/requestedBy`.
             internal var requestedBy: Components.Schemas.ActorSnapshot?
+            /// Identity conflict preventing Promotion cancellation. Present only while blocked.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Cancellation/blockedReason`.
+            internal var blockedReason: Swift.String?
             /// Creates a new `Cancellation`.
             ///
             /// - Parameters:
             ///   - state:
             ///   - requestedAt: Time the first operator request was recorded.
             ///   - requestedBy:
+            ///   - blockedReason: Identity conflict preventing Promotion cancellation. Present only while blocked.
             internal init(
                 state: Components.Schemas.CancellationState,
                 requestedAt: Foundation.Date? = nil,
-                requestedBy: Components.Schemas.ActorSnapshot? = nil
+                requestedBy: Components.Schemas.ActorSnapshot? = nil,
+                blockedReason: Swift.String? = nil
             ) {
                 self.state = state
                 self.requestedAt = requestedAt
                 self.requestedBy = requestedBy
+                self.blockedReason = blockedReason
             }
             internal enum CodingKeys: String, CodingKey {
                 case state
                 case requestedAt
                 case requestedBy
+                case blockedReason
             }
         }
         /// - Remark: Generated from `#/components/schemas/RunReviewDecision`.
@@ -13561,6 +13574,8 @@ internal enum Operations {
         }
     }
     /// Request operator cancellation of a Promotion
+    ///
+    /// Retry a blocked cancellation after checking the Kargo identity. The first request time and actor are preserved. Other repeated requests are idempotent.
     ///
     /// - Remark: HTTP `POST /api/v1/promotions/{promotionId}/cancel`.
     /// - Remark: Generated from `#/paths//api/v1/promotions/{promotionId}/cancel/post(cancelPromotion)`.

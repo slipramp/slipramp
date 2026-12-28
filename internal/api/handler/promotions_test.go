@@ -345,6 +345,23 @@ func TestPromotionResponseOmitsUnavailableReviewContext(t *testing.T) {
 	}
 }
 
+func TestPromotionResponseShowsBlockedCancellation(t *testing.T) {
+	t.Parallel()
+
+	reason := "Kargo Promotion has a different owner."
+	record := promotion.Promotion{
+		Source:       promotion.SourceKargo,
+		Cancellation: promotion.Cancellation{RequestedAt: new(time.Now().UTC()), BlockedReason: &reason},
+		Lifecycle:    promotion.PromotionLifecycle{State: promotion.LifecycleApproved},
+	}
+	body, err := (&Handler{}).promotionResponse(promotion.PromotionReview{Promotion: record}, nil, nil)
+	if err != nil || body.Cancellation.State != api.CancellationStateBlocked ||
+		body.Cancellation.BlockedReason == nil || *body.Cancellation.BlockedReason != reason ||
+		body.KargoOutcome != nil || body.KargoPromotionUID != nil {
+		t.Fatalf("blocked cancellation = %#v, %v", body.Cancellation, err)
+	}
+}
+
 func TestSubmitKargoPromotionReturnsDurableState(t *testing.T) {
 	t.Parallel()
 

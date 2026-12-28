@@ -487,6 +487,11 @@ RETURNING *;
 -- name: UpdatePromotionReconciliation :one
 UPDATE promotions
 SET cancellation_confirmed_at = sqlc.narg(cancellation_confirmed_at),
+    cancellation_conflict = sqlc.narg(cancellation_conflict),
+    next_cancel_attempt_at = CASE
+        WHEN sqlc.narg(cancellation_conflict)::text IS NOT NULL THEN NULL
+        ELSE next_cancel_attempt_at
+    END,
     status = sqlc.arg(status),
     message = sqlc.narg(message),
     kargo_promotion_uid = sqlc.narg(kargo_promotion_uid),
@@ -513,6 +518,7 @@ WHERE (sqlc.narg(repository_id)::uuid IS NULL OR repository_id = sqlc.narg(repos
   AND (sqlc.narg(cancellation_state)::text IS NULL OR sqlc.narg(cancellation_state) = CASE
       WHEN cancellation_requested_at IS NULL THEN 'not-requested'
       WHEN cancellation_confirmed_at IS NOT NULL THEN 'completed'
+      WHEN cancellation_conflict IS NOT NULL THEN 'blocked'
       WHEN kargo_outcome_phase IS NOT NULL OR dispatch_failed_at IS NOT NULL THEN 'overtaken'
       ELSE 'requested' END)
   AND (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status))
@@ -550,6 +556,7 @@ WHERE (sqlc.narg(repository_id)::uuid IS NULL OR repository_id = sqlc.narg(repos
   AND (sqlc.narg(cancellation_state)::text IS NULL OR sqlc.narg(cancellation_state) = CASE
       WHEN cancellation_requested_at IS NULL THEN 'not-requested'
       WHEN cancellation_confirmed_at IS NOT NULL THEN 'completed'
+      WHEN cancellation_conflict IS NOT NULL THEN 'blocked'
       WHEN kargo_outcome_phase IS NOT NULL OR dispatch_failed_at IS NOT NULL THEN 'overtaken'
       ELSE 'requested' END)
   AND (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status))
@@ -786,6 +793,14 @@ SET next_dispatch_at = NULL,
     next_cancel_attempt_at = sqlc.arg(requested_at),
     updated_at = GREATEST(updated_at, sqlc.arg(requested_at)::timestamptz)
 WHERE id = sqlc.arg(id) AND cancellation_requested_at IS NULL
+RETURNING *;
+
+-- name: RetryBlockedPromotionCancellation :one
+UPDATE promotions
+SET cancellation_conflict = NULL,
+    next_cancel_attempt_at = sqlc.arg(retry_at),
+    updated_at = GREATEST(updated_at, sqlc.arg(retry_at)::timestamptz)
+WHERE id = sqlc.arg(id) AND cancellation_conflict IS NOT NULL
 RETURNING *;
 
 -- name: ClaimPromotionCancellation :one

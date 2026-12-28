@@ -419,6 +419,15 @@ test("Promotion details refresh until pending diffs are loaded", () => {
   }
 });
 
+test("blocked cancellation stops activity refresh while review remains closed", () => {
+  const promotion = {
+    status: "pending",
+    cancellation: { state: "blocked", blockedReason: "Identity conflict" },
+  };
+  assert.equal(promotionDetailNeedsRefresh(promotion, false), false);
+  assert.equal(promotionDetailActivity(promotion).description, "Identity conflict");
+});
+
 test("Promotion details give every lifecycle status a fitting mascot", () => {
   const expected = {
     creating: { animation: "waiting", title: "Making a little momentum" },

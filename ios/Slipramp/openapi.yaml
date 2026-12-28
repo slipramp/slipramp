@@ -2837,8 +2837,8 @@ paths:
   /controller/v1/promotions/{promotionId}/reconciliation:
     post:
       operationId: reportKargoPromotionReconciliation
-      summary: Report Kargo Promotion identity or terminal outcome
-      description: Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. Repeated identity and terminal reports are idempotent; conflicting terminal facts are rejected without changing the immutable approval decision.
+      summary: Report Kargo Promotion identity, terminal outcome, or cancellation conflict
+      description: Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. An identity conflict during cancellation blocks further attempts until an operator retries. Repeated identity and terminal reports are idempotent. Conflicting terminal facts are rejected without changing the immutable approval decision.
       security:
         - ControllerBearer: []
       tags:
@@ -5787,6 +5787,7 @@ paths:
     post:
       operationId: cancelPromotion
       summary: Request operator cancellation of a Promotion
+      description: Retry a blocked cancellation after checking the Kargo identity. The first request time and actor are preserved. Other repeated requests are idempotent.
       security:
         - ProductSession: []
         - ProductBearer: []
@@ -6517,8 +6518,8 @@ components:
           maxLength: 128
         productApiContract:
           type: integer
-          minimum: 9
-          maximum: 9
+          minimum: 11
+          maximum: 11
         authenticationMethods:
           type: array
           minItems: 1
@@ -12414,7 +12415,6 @@ components:
       type: object
       required:
         - kargoName
-        - kargoUid
       properties:
         kargoName:
           type: string
@@ -12428,7 +12428,12 @@ components:
           type: string
           minLength: 1
           maxLength: 200
-          description: Kubernetes UID of the observed Kargo Promotion.
+          description: Verified Kubernetes UID. Required except when reporting a cancellation conflict.
+        cancellationConflict:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: Bounded identity diagnostic blocking a requested cancellation. Send only this field and kargoName. No identity or outcome is asserted.
         phase:
           type: string
           enum:
@@ -12812,6 +12817,7 @@ components:
       enum:
         - not-requested
         - requested
+        - blocked
         - completed
         - overtaken
     Cancellation:
@@ -12827,6 +12833,11 @@ components:
           description: Time the first operator request was recorded.
         requestedBy:
           $ref: '#/components/schemas/ActorSnapshot'
+        blockedReason:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: Identity conflict preventing Promotion cancellation. Present only while blocked.
     GateOverrideCollection:
       type: object
       required:

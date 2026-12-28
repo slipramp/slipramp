@@ -79,8 +79,8 @@ A Promotion shows the following facts.
   delivered, stopped by cancellation, or terminally failed.
 - Kargo execution reports reconciliation and the exact terminal `Succeeded`,
   `Failed`, `Errored`, or `Aborted` phase.
-- Cancellation records who requested it, when, and whether it completed or was
-  overtaken by another outcome.
+- Cancellation records who requested it, when, and whether it is waiting,
+  blocked, completed, or overtaken by another outcome.
 
 A failed Kargo execution does not rewrite an automatic approval as a review
 failure. A native Promotion without review context also omits Repository,
@@ -96,4 +96,19 @@ for Kargo's result. If Kargo finishes first, Slipramp shows its actual outcome
 alongside the cancellation request.
 
 Cancellation preserves earlier decisions and any changes Kargo steps already
-made. The exact Kargo outcome remains available in the Promotion detail.
+made. The Promotion detail shows the Kargo outcome once verified.
+
+### Cancellation blocked
+
+If the Controller cannot verify the Kargo Promotion's identity, Slipramp
+stops automatic cancellation attempts and shows the conflict on the
+Promotion. Use the **Cancellation blocked** filter to find these requests.
+
+1. Open the Promotion in Kargo. Check its project, Stage, Kubernetes UID,
+   and `slipramp.com/promotion-id` annotation against the Slipramp record.
+2. If another Slipramp installation owns the object, check which Server
+   receives the Stage's callback. Use the owning installation to manage the
+   object. Do not change another installation's annotation to force an abort.
+3. Once the identity conflict is resolved, choose **Retry cancellation**.
+   The Controller checks ownership again. If Kargo already finished, Slipramp
+   records the verified outcome.

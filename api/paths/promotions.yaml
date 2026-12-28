@@ -282,6 +282,9 @@ cancelPromotion:
   post:
     operationId: cancelPromotion
     summary: Request operator cancellation of a Promotion
+    description: >-
+      Retry a blocked cancellation after checking the Kargo identity. The first
+      request time and actor are preserved. Other repeated requests are idempotent.
     security:
       - ProductSession: []
       - ProductBearer: []

@@ -46,8 +46,8 @@ ClientCompatibility:
       maxLength: 128
     productApiContract:
       type: integer
-      minimum: 9
-      maximum: 9
+      minimum: 11
+      maximum: 11
     authenticationMethods:
       type: array
       minItems: 1
@@ -216,6 +216,7 @@ CancellationState:
   enum:
     - not-requested
     - requested
+    - blocked
     - completed
     - overtaken
 
@@ -231,6 +232,11 @@ Cancellation:
       description: Time the first operator request was recorded.
     requestedBy:
       $ref: "#/ActorSnapshot"
+    blockedReason:
+      type: string
+      minLength: 1
+      maxLength: 4096
+      description: Identity conflict preventing Promotion cancellation. Present only while blocked.
 
 SearchResults:
   type: object

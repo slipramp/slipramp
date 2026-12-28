@@ -119,7 +119,7 @@ func (d *Database) ReportPromotionReconciliation(
 		return promotion.Promotion{}, err
 	}
 
-	if !transition.IdentityBound && !transition.OutcomeRecorded {
+	if !transition.IdentityBound && !transition.OutcomeRecorded && !transition.CancellationBlocked {
 		if err := transaction.Commit(ctx); err != nil {
 			return promotion.Promotion{}, fmt.Errorf("commit repeated Promotion reconciliation report: %w", err)
 		}
@@ -144,6 +144,7 @@ func (d *Database) ReportPromotionReconciliation(
 		ctx,
 		storedb.UpdatePromotionReconciliationParams{
 			CancellationConfirmedAt:   optionalDatabaseTime(transition.Promotion.Cancellation.ConfirmedAt),
+			CancellationConflict:      transition.Promotion.Cancellation.BlockedReason,
 			Status:                    string(transition.Promotion.Lifecycle.State),
 			Message:                   transition.Promotion.Message,
 			KargoPromotionUid:         transition.Promotion.KargoExecution.PromotionUID,

@@ -3001,6 +3001,8 @@ internal struct Client: APIProtocol {
     }
     /// Request operator cancellation of a Promotion
     ///
+    /// Retry a blocked cancellation after checking the Kargo identity. The first request time and actor are preserved. Other repeated requests are idempotent.
+    ///
     /// - Remark: HTTP `POST /api/v1/promotions/{promotionId}/cancel`.
     /// - Remark: Generated from `#/paths//api/v1/promotions/{promotionId}/cancel/post(cancelPromotion)`.
     internal func cancelPromotion(_ input: Operations.CancelPromotion.Input) async throws -> Operations.CancelPromotion.Output {

@@ -252,11 +252,20 @@ struct PromotionDetailView: View {
                     symbol: promotion.statusSymbol
                 )
             }
+            if let reason = promotion.cancellation.blockedReason {
+                Label(reason, systemImage: "exclamationmark.triangle.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(SliprampTone.danger.color)
+                Text("Verify the Kargo Promotion’s identity before retrying cancellation.")
+                    .font(.subheadline)
+            }
             if promotion.canCancel {
-                Button("Cancel Promotion", role: .destructive) { confirmCancel = true }
+                let retry = promotion.cancellation.state == .blocked
+                let action = retry ? "Retry cancellation" : "Cancel Promotion"
+                Button(action, role: .destructive) { confirmCancel = true }
                     .disabled(model.isMutating)
-                    .confirmationDialog("Cancel this Promotion?", isPresented: $confirmCancel) {
-                        Button("Cancel Promotion", role: .destructive) {
+                    .confirmationDialog(retry ? "Retry cancellation?" : "Cancel this Promotion?", isPresented: $confirmCancel) {
+                        Button(action, role: .destructive) {
                             Task { if await model.cancel() { onPromotionChanged() } }
                         }
                     }

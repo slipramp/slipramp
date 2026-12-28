@@ -1752,9 +1752,9 @@ export const reportKargoPromotionDispatch = <ThrowOnError extends boolean = fals
   });
 
 /**
- * Report Kargo Promotion identity or terminal outcome
+ * Report Kargo Promotion identity, terminal outcome, or cancellation conflict
  *
- * Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. Repeated identity and terminal reports are idempotent; conflicting terminal facts are rejected without changing the immutable approval decision.
+ * Binds the exact Kubernetes UID for a Kargo-originated Promotion or reports a terminal phase for either Promotion source. Identity is checked against the durable namespace, name, Stage, and any previously bound UID. An identity conflict during cancellation blocks further attempts until an operator retries. Repeated identity and terminal reports are idempotent. Conflicting terminal facts are rejected without changing the immutable approval decision.
  */
 export const reportKargoPromotionReconciliation = <ThrowOnError extends boolean = false>(
   options: Options<ReportKargoPromotionReconciliationData, ThrowOnError>,
@@ -2967,6 +2967,8 @@ export const overridePromotionGate = <ThrowOnError extends boolean = false>(
 
 /**
  * Request operator cancellation of a Promotion
+ *
+ * Retry a blocked cancellation after checking the Kargo identity. The first request time and actor are preserved. Other repeated requests are idempotent.
  */
 export const cancelPromotion = <ThrowOnError extends boolean = false>(
   options: Options<CancelPromotionData, ThrowOnError>,

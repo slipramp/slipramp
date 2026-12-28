@@ -151,7 +151,7 @@ facts on one row. Guarded updates to these facts commit atomically.
 | Creation dispatch | attempt, next/last attempt, delivered, failed, and diagnostic fields | Slipramp-originated Kargo object delivery and its bounded retry budget |
 | Review preparation | preparation Repository, catalog revision, Run, retry, completion, and Artifact columns | Revision reservation, the single idempotent Run, validated review Artifacts, and coordination failure |
 | Kargo execution | `kargo_promotion_uid`, reconciliation timestamps, and Kargo outcome columns | Kubernetes identity binding, repeated observation, and the first terminal Kargo phase |
-| Operator cancellation | request time, requesting Principal, confirmation time, and next cancellation attempt | Independent operator intent, retry scheduling, and confirmation |
+| Operator cancellation | request time, requesting Principal, confirmation time, next cancellation attempt, and identity conflict | Independent operator intent, retry scheduling, and confirmation |
 
 Delivery, preparation, execution, and cancellation phases are derived from these fields;
 Slipramp does not persist parallel phase columns. Domain transition functions
@@ -195,7 +195,8 @@ Promotion and records the first actor and timestamp, stops further delivery,
 preparation, review decisions, and gate release, and requests cancellation of
 any linked preparation Run in the same transaction. A recorded approval or
 decision remains available for audit. Repeated requests return the current
-Promotion. A first request after expiry or another terminal result returns 409.
+Promotion unless cancellation is blocked. A first request after expiry or
+another terminal result returns 409.
 
 A Slipramp-originated Promotion whose creation was never claimed completes
 cancellation immediately. Its delivery phase becomes `stopped`. If a creation
@@ -215,6 +216,19 @@ phase. A matching marker and `Aborted` complete cancellation. A competing
 terminal phase or independent Kargo abort overtakes it. While cancellation
 is outstanding, callbacks return the non-releasing `canceling` status.
 Kargo steps that already took effect retain their effects.
+
+An identity conflict blocks cancellation. This includes a different Stage or
+bound UID, a conflicting `slipramp.com/promotion-id` annotation, a missing
+annotation on a Slipramp-created object, or ambiguous creation recovery. The
+Controller reports the requested name and a bounded reason without asserting
+an observed UID or phase. The Server preserves any previously verified identity,
+clears the next attempt and exposes `cancellation.state = blocked` with
+`blockedReason`. A verified terminal outcome takes precedence over a conflict
+in either arrival order. Transient lookup failures remain eligible for retry.
+
+Repeating the cancellation request while blocked clears the reason and schedules
+a fresh identity check. It preserves the original actor and timestamp and leaves
+review, preparation and Gate release closed. A retry never overrides ownership.
 
 ## Controller materialization and reconciliation
 

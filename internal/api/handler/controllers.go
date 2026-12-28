@@ -406,7 +406,8 @@ func (h *Handler) ReportKargoPromotionReconciliation(
 		promotion.ReconciliationReport{
 			PromotionID:              request.PromotionID,
 			KargoName:                request.Body.KargoName,
-			KargoUID:                 request.Body.KargoUID,
+			KargoUID:                 valueOrEmptyString(request.Body.KargoUID),
+			CancellationConflict:     request.Body.CancellationConflict,
 			Phase:                    optionalKargoPhase(request.Body.Phase),
 			CancellationAcknowledged: request.Body.CancellationAcknowledged != nil && *request.Body.CancellationAcknowledged,
 			Diagnostic:               request.Body.Diagnostic,

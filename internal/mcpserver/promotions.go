@@ -44,7 +44,7 @@ type listPromotionsInput struct {
 	promotionInventoryInput
 	StageID           string                   `json:"stageId,omitempty" jsonschema:"Optional destination Stage UUID from list_promotion_stages."`
 	Status            promotion.LifecycleState `json:"status,omitempty" jsonschema:"Optional review lifecycle: creating, preparing, pending, approved, rejected, expired, or error."`
-	CancellationState cancellation.State       `json:"cancellationState,omitempty" jsonschema:"Optional cancellation state: not-requested, requested, completed, or overtaken."`
+	CancellationState cancellation.State       `json:"cancellationState,omitempty" jsonschema:"Filter by not-requested, requested, blocked, completed, or overtaken."`
 }
 
 type promotionIDInput struct {
@@ -89,19 +89,20 @@ type promotionOutput struct {
 
 type promotionReviewOutput struct {
 	promotionOutput
-	RequestedBy         api.ActorSnapshot      `json:"requestedBy"`
-	SelectedFreightName string                 `json:"selectedFreightName,omitempty"`
-	RepositoryID        *uuid.UUID             `json:"repositoryId,omitempty"`
-	RepositoryName      string                 `json:"repositoryName,omitempty"`
-	TargetBranch        string                 `json:"targetBranch,omitempty"`
-	BaseRevision        string                 `json:"baseRevision,omitempty"`
-	CandidateRevision   string                 `json:"candidateRevision,omitempty"`
-	CandidateBranch     string                 `json:"candidateBranch,omitempty"`
-	PreparationRunID    *uuid.UUID             `json:"preparationRunId,omitempty"`
-	GitDiffArtifactID   *uuid.UUID             `json:"gitDiffArtifactId,omitempty"`
-	ArgoDiffArtifactID  *uuid.UUID             `json:"argoDiffArtifactId,omitempty"`
-	Decision            *api.PromotionDecision `json:"decision,omitempty"`
-	KargoOutcome        promotion.KargoPhase   `json:"kargoOutcome,omitempty"`
+	CancellationBlockedReason *string                `json:"cancellationBlockedReason,omitempty"`
+	RequestedBy               api.ActorSnapshot      `json:"requestedBy"`
+	SelectedFreightName       string                 `json:"selectedFreightName,omitempty"`
+	RepositoryID              *uuid.UUID             `json:"repositoryId,omitempty"`
+	RepositoryName            string                 `json:"repositoryName,omitempty"`
+	TargetBranch              string                 `json:"targetBranch,omitempty"`
+	BaseRevision              string                 `json:"baseRevision,omitempty"`
+	CandidateRevision         string                 `json:"candidateRevision,omitempty"`
+	CandidateBranch           string                 `json:"candidateBranch,omitempty"`
+	PreparationRunID          *uuid.UUID             `json:"preparationRunId,omitempty"`
+	GitDiffArtifactID         *uuid.UUID             `json:"gitDiffArtifactId,omitempty"`
+	ArgoDiffArtifactID        *uuid.UUID             `json:"argoDiffArtifactId,omitempty"`
+	Decision                  *api.PromotionDecision `json:"decision,omitempty"`
+	KargoOutcome              promotion.KargoPhase   `json:"kargoOutcome,omitempty"`
 }
 
 func (s *toolHandler) listPromotionStages(ctx context.Context, _ *mcp.CallToolRequest, input promotionInventoryInput) (
@@ -242,11 +243,12 @@ func newPromotionOutput(record promotion.Promotion) promotionOutput {
 func newPromotionReviewOutput(review promotion.PromotionReview) promotionReviewOutput {
 	record := review.Promotion
 	out := promotionReviewOutput{
-		promotionOutput:    newPromotionOutput(record),
-		RequestedBy:        api.NewActorSnapshot(record.RequestedBySnapshot),
-		PreparationRunID:   record.Preparation.RunID,
-		GitDiffArtifactID:  record.Preparation.GitDiffArtifactID,
-		ArgoDiffArtifactID: record.Preparation.ArgoDiffArtifactID,
+		promotionOutput:           newPromotionOutput(record),
+		CancellationBlockedReason: record.Cancellation.BlockedReason,
+		RequestedBy:               api.NewActorSnapshot(record.RequestedBySnapshot),
+		PreparationRunID:          record.Preparation.RunID,
+		GitDiffArtifactID:         record.Preparation.GitDiffArtifactID,
+		ArgoDiffArtifactID:        record.Preparation.ArgoDiffArtifactID,
 	}
 	if freight := record.SelectedFreightSnapshot; freight != nil {
 		out.SelectedFreightName = freight.Name

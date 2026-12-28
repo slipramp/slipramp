@@ -352,6 +352,7 @@ type Promotion struct {
 	NextCancelAttemptAt             pgtype.Timestamptz
 	CallbackReleased                bool
 	ServerGateReleaseEvidence       []byte
+	CancellationConflict            *string
 }
 
 type PromotionCandidateBranchCleanup struct {
