@@ -756,59 +756,50 @@ figure footer a:hover {
   padding-bottom: 2rem;
 }
 
+.run-path {
+  display: block;
+  width: 100%;
+  aspect-ratio: 800 / 418;
+  margin: clamp(1.5rem, 3vw, 3rem) auto;
+  fill: #2b2142;
+  font-size: 15px;
+  font-weight: 780;
+  letter-spacing: -0.02em;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.run-path .narrow {
+  display: none;
+}
+
+@media (width < 46rem) {
+  .run-path {
+    max-width: 24rem;
+    aspect-ratio: 320 / 793;
+  }
+
+  .run-path .wide {
+    display: none;
+  }
+
+  .run-path .narrow {
+    display: block;
+  }
+}
+
 .workflow ol {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 5%;
   padding: 0;
-  margin-top: 3rem;
   list-style: none;
 }
 
 .workflow li {
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-}
-
-.pose {
-  width: 8.5rem;
-  aspect-ratio: 1;
-  margin-bottom: 1.2rem;
-  background-size: 400% auto;
-  background-repeat: no-repeat;
-}
-
-.blueprint {
-  background-image: url("../app/features/mascot/assets/slipramp-axolotl-blueprint-review.webp");
-}
-
-.marshal {
-  background-image: url("../app/features/mascot/assets/slipramp-axolotl-runway-marshal.webp");
-  background-position-x: calc(100% / 3);
-}
-
-.server {
-  background-image: url("../app/features/mascot/assets/slipramp-axolotl-server-hug.webp");
-}
-
-@media (width >= 62rem) {
-  .workflow li + li::before {
-    content: "";
-    position: absolute;
-    top: 3.5rem;
-    right: calc(50% + 5rem);
-    width: calc(100% - 7.5rem);
-    height: 2rem;
-    border-top: 2px dashed #b2bddd;
-    border-radius: 50%;
-    transform: rotate(-6deg);
-  }
-
-  .workflow li:last-child::before {
-    transform: scaleY(-1) rotate(-6deg);
-  }
 }
 
 .workflow h3 {
@@ -1015,18 +1006,8 @@ figure footer a:hover {
   .workflow ol {
     gap: 2.75rem;
     grid-template-columns: 1fr;
-  }
-
-  .workflow li {
-    align-items: start;
-    text-align: left;
-    padding-left: 10rem;
-  }
-
-  .pose {
-    position: absolute;
-    top: 0;
-    left: 0;
+    max-width: 38rem;
+    margin-inline: auto;
   }
 
   .workflow li p {
@@ -1244,18 +1225,6 @@ figure footer a:hover {
 
   .approval {
     font-size: 0.8rem;
-  }
-
-  .workflow li {
-    padding-left: 0;
-    align-items: center;
-    text-align: center;
-  }
-
-  .pose {
-    position: static;
-    width: 7rem;
-    margin-bottom: 0.8rem;
   }
 
   .kargo {
