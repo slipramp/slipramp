@@ -26,12 +26,24 @@ if (toggle && nav) {
   });
 }
 
-const motion = document.querySelector<HTMLButtonElement>(".motion");
-if (motion) {
+for (const motion of document.querySelectorAll<HTMLButtonElement>(".motion")) {
   motion.hidden = false;
   motion.addEventListener("click", () => {
     motion.setAttribute("aria-pressed", String(motion.getAttribute("aria-pressed") !== "true"));
   });
+}
+
+const diagram = document.querySelector(".run-diagram");
+if (diagram) {
+  const visibility = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        entry.target.classList.toggle("in-view", entry.isIntersecting);
+      }
+    },
+    { threshold: 0.2 },
+  );
+  visibility.observe(diagram);
 }
 
 const examples = Array.from(document.querySelectorAll<HTMLAnchorElement>(".features nav a"));

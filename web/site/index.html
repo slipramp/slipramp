@@ -401,38 +401,85 @@
           <svg class="icon" aria-hidden="true"><use href="/icons.svg#pines" /></svg> How it works
         </p>
         <h2>Close your laptop. The work keeps going.</h2>
-        <svg
-          class="run-path"
-          role="img"
-          aria-label="The web app, CLI, API and MCP connect to the Slipramp Server, which reads definitions from Git. Inside your Kubernetes cluster, the Controller polls the Server for Runs and creates Jobs. Each Job checks out its code from Git. The Harness runs Terraform or Ansible to manage cloud or on-premises infrastructure."
-        >
-          <defs>
-            <symbol id="server" viewBox="0 0 1 1">
-              <image
-                href="../app/features/mascot/assets/slipramp-axolotl-server-hug.webp"
-                width="4"
-                height="1"
-              />
-            </symbol>
-            <symbol id="controller" viewBox="1 0 1 1">
-              <image
-                href="../app/features/mascot/assets/slipramp-axolotl-runway-marshal.webp"
-                width="4"
-                height="1"
-              />
-            </symbol>
-          </defs>
-          <svg class="wide" viewBox="0 0 800 418">
-            <use href="/run-path.svg#wide" />
-            <use href="#server" x="138" y="130" width="90" height="90" />
-            <use href="#controller" x="295" y="132" width="86" height="86" />
+        <div class="run-diagram">
+          <svg
+            class="run-path"
+            role="img"
+            aria-label="The web app, CLI, API and MCP connect to the Slipramp Server, which reads definitions from Git. Inside your Kubernetes cluster, the Controller polls the Server for Runs and creates Jobs. Each Job checks out its code from Git. The Harness runs Terraform or Ansible to manage cloud or on-premises infrastructure."
+          >
+            <defs>
+              <symbol id="server" viewBox="0 0 1 1">
+                <image
+                  href="../app/features/mascot/assets/slipramp-axolotl-server-hug.webp"
+                  width="4"
+                  height="1"
+                />
+              </symbol>
+              <symbol id="controller" viewBox="1 0 1 1">
+                <image
+                  href="../app/features/mascot/assets/slipramp-axolotl-runway-marshal.webp"
+                  width="4"
+                  height="1"
+                />
+              </symbol>
+            </defs>
+            <svg class="wide" viewBox="0 0 800 418">
+              <use href="/run-path.svg#wide" />
+              <g class="flow">
+                <use class="request" href="/run-path.svg#wide-request" />
+                <use class="definitions" href="/run-path.svg#wide-definitions" />
+                <use class="poll" href="/run-path.svg#wide-poll" />
+                <use class="run" href="/run-path.svg#wide-run" />
+                <use class="code" href="/run-path.svg#wide-code" />
+                <g class="tf">
+                  <use class="job" href="/run-path.svg#wide-tf-job" />
+                  <use class="image" href="/run-path.svg#wide-tf-image" />
+                  <use class="infra" href="/run-path.svg#wide-tf-infra" />
+                </g>
+                <g class="ansible">
+                  <use class="job" href="/run-path.svg#wide-ansible-job" />
+                  <use class="image" href="/run-path.svg#wide-ansible-image" />
+                  <use class="infra" href="/run-path.svg#wide-ansible-infra" />
+                </g>
+              </g>
+              <use href="#server" x="138" y="130" width="90" height="90" />
+              <use href="#controller" x="295" y="132" width="86" height="86" />
+            </svg>
+            <svg class="narrow" viewBox="0 0 320 793">
+              <use href="/run-path.svg#narrow" />
+              <g class="flow">
+                <use class="request" href="/run-path.svg#narrow-request" />
+                <use class="definitions" href="/run-path.svg#narrow-definitions" />
+                <use class="poll" href="/run-path.svg#narrow-poll" />
+                <use class="run" href="/run-path.svg#narrow-run" />
+                <use class="code" href="/run-path.svg#narrow-code" />
+                <use class="dispatch" href="/run-path.svg#narrow-dispatch" />
+                <g class="tf">
+                  <use class="job" href="/run-path.svg#narrow-tf-job" />
+                  <use class="image" href="/run-path.svg#narrow-tf-image" />
+                  <use class="infra" href="/run-path.svg#narrow-tf-infra" />
+                </g>
+                <g class="ansible">
+                  <use class="job" href="/run-path.svg#narrow-ansible-job" />
+                  <use class="image" href="/run-path.svg#narrow-ansible-image" />
+                  <use class="infra" href="/run-path.svg#narrow-ansible-infra" />
+                </g>
+              </g>
+              <use href="#server" x="36" y="118" width="80" height="80" />
+              <use href="#controller" x="39" y="290" width="74" height="74" />
+            </svg>
           </svg>
-          <svg class="narrow" viewBox="0 0 320 793">
-            <use href="/run-path.svg#narrow" />
-            <use href="#server" x="36" y="118" width="80" height="80" />
-            <use href="#controller" x="39" y="290" width="74" height="74" />
-          </svg>
-        </svg>
+          <button
+            class="motion"
+            type="button"
+            aria-label="Pause Run animation"
+            aria-pressed="false"
+            hidden
+          >
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#pause" /></svg>
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#play" /></svg>
+          </button>
+        </div>
         <ol>
           <li>
             <h3>Give your scripts a harness</h3>

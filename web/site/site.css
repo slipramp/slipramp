@@ -756,11 +756,27 @@ figure footer a:hover {
   padding-bottom: 2rem;
 }
 
+.run-diagram {
+  position: relative;
+  max-width: 60rem;
+  margin: clamp(1.25rem, 2.5vw, 2.5rem) auto;
+}
+
+.run-diagram .motion {
+  right: 0;
+  bottom: 0.75rem;
+  background: #ede8fb;
+  color: var(--violet);
+}
+
+.run-diagram .motion:hover {
+  background: #dfd5f8;
+}
+
 .run-path {
   display: block;
   width: 100%;
   aspect-ratio: 800 / 418;
-  margin: clamp(1.5rem, 3vw, 3rem) auto;
   fill: #2b2142;
   font-size: 15px;
   font-weight: 780;
@@ -769,13 +785,139 @@ figure footer a:hover {
   dominant-baseline: central;
 }
 
-.run-path .narrow {
+.run-path .narrow,
+.run-path .flow {
   display: none;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .run-diagram {
+    --playback: paused;
+  }
+
+  .run-diagram.in-view:has(.motion[aria-pressed="false"]) {
+    --playback: running;
+  }
+
+  .run-path .flow {
+    display: block;
+    fill: none;
+    stroke: #5022c4;
+    stroke-linecap: round;
+    stroke-width: 6.5;
+    stroke-dasharray: 0.1 101;
+  }
+
+  /* Each connector has pathLength="100". Trace one per second, then rest. */
+  .flow use {
+    opacity: 0;
+    animation: trace 8s linear infinite var(--playback);
+  }
+
+  .flow .definitions,
+  .flow .code {
+    stroke: var(--pine);
+  }
+
+  .flow .poll {
+    animation-delay: 1s;
+  }
+
+  .flow .run {
+    animation-delay: 2s;
+  }
+
+  .flow .code,
+  .flow .dispatch {
+    animation-delay: 3s;
+  }
+
+  .flow .job {
+    animation-delay: 4s;
+  }
+
+  .flow .image {
+    animation-delay: 5s;
+  }
+
+  .flow .infra {
+    animation-delay: 6s;
+  }
+
+  .flow .tf,
+  .flow .ansible {
+    animation: alternate-job 16s step-end infinite var(--playback);
+  }
+
+  .flow .ansible {
+    animation-delay: -8s;
+  }
+
+  #server image {
+    animation: hug 8s step-end infinite var(--playback);
+  }
+
+  #controller image {
+    animation: signal 8s step-end infinite var(--playback);
+  }
+}
+
+@keyframes trace {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  1.5%,
+  11% {
+    opacity: 1;
+  }
+  12.5%,
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+
+@keyframes alternate-job {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* The sprite strips have four one-unit frames each. */
+@keyframes hug {
+  12% {
+    transform: translateX(-1px);
+  }
+  15% {
+    transform: translateX(-2px);
+  }
+  23% {
+    transform: translateX(-3px);
+  }
+  26% {
+    transform: none;
+  }
+}
+
+@keyframes signal {
+  0%,
+  68% {
+    transform: translateX(1px);
+  }
+  36% {
+    transform: none;
+  }
+  61% {
+    transform: translateX(-2px);
+  }
+}
+
 @media (width < 46rem) {
+  .run-diagram {
+    max-width: 20rem;
+  }
+
   .run-path {
-    max-width: 24rem;
     aspect-ratio: 320 / 793;
   }
 
